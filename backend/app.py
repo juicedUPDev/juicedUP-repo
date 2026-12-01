@@ -8,9 +8,9 @@ import os
 from mangum import Mangum
 
 app = FastAPI(
-    title="Maypo AI Consulting Platform",
-    description="Enterprise-grade AI consulting powered by advanced prompt engineering",
-    version="1.0.0"
+    title="ejesse.com — AI Consulting & Master Prompt Library",
+    description="Enterprise AI consulting platform merged with the canonical Master Prompt Library (382 verified prompts, live rendering, and Tri-Surface sync).",
+    version="2.0.0"
 )
 
 # Add CORS middleware
@@ -40,8 +40,8 @@ templates = Jinja2Templates(directory=str(templates_path))
 
 @app.get("/", response_class=HTMLResponse)
 async def root(request: Request):
-    """Serve the main dashboard with Vercel Web Analytics"""
-    return templates.TemplateResponse("index.html", {"request": request})
+    """Serve the ejesse.com Master Prompt Library & AI Consulting platform."""
+    return templates.TemplateResponse(request=request, name="index.html")
 
 
 @app.get("/health")
@@ -49,8 +49,8 @@ async def health_check():
     """Health check endpoint"""
     return {
         "status": "healthy",
-        "message": "Maypo AI Consulting Platform is running",
-        "version": "1.0.0",
+        "message": "ejesse.com AI Consulting & Master Prompt Library is running",
+        "version": "2.0.0",
         "analytics": "Vercel Web Analytics enabled",
         "speed_insights": "Vercel Speed Insights enabled"
     }
@@ -98,7 +98,12 @@ try:
     app.include_router(v1_router)
 except ImportError as e:
     print(f"Warning: Could not import v1 router: {e}")
-    from routes.chat import router as chat_router
+
+try:
+    try:
+        from routes.chat import router as chat_router
+    except ImportError:
+        from backend.routes.chat import router as chat_router
     app.include_router(chat_router)
 except ImportError as e:
     print(f"Warning: Could not import chat router: {e}")
