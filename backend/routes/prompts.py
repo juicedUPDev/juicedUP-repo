@@ -126,11 +126,7 @@ def _render_template(
     missing_required: List[str] = []
 
     for name, spec in var_specs.items():
-        if (
-            name in supplied
-            and supplied[name] is not None
-            and str(supplied[name]) != ""
-        ):
+        if name in supplied and supplied[name] is not None and str(supplied[name]) != "":
             resolved[name] = str(supplied[name])
         elif spec.get("default") is not None and str(spec.get("default")) != "":
             resolved[name] = str(spec["default"])
@@ -216,38 +212,22 @@ async def list_categories() -> Dict[str, Any]:
     stats = await get_library_stats()
     return {
         "categories": [
-            {"name": name, "count": count}
-            for name, count in stats["categories"].items()
+            {"name": name, "count": count} for name, count in stats["categories"].items()
         ],
         "ecosystems": [
-            {"name": name, "count": count}
-            for name, count in stats["ecosystems"].items()
+            {"name": name, "count": count} for name, count in stats["ecosystems"].items()
         ],
     }
 
 
 @router.get("/")
 async def list_prompts(
-    q: Optional[str] = Query(
-        default=None,
-        description="Search across id, title, description, tags, subcategory",
-    ),
-    category: Optional[str] = Query(
-        default=None, description="Filter by category (case-insensitive)"
-    ),
-    ecosystem: Optional[str] = Query(
-        default=None,
-        description="Filter by ecosystem (ejesse.com, juicedUP, HustleHack, Cross-Ecosystem)",
-    ),
+    q: Optional[str] = Query(default=None, description="Search across id, title, description, tags, subcategory"),
+    category: Optional[str] = Query(default=None, description="Filter by category (case-insensitive)"),
+    ecosystem: Optional[str] = Query(default=None, description="Filter by ecosystem (ejesse.com, juicedUP, HustleHack, Cross-Ecosystem)"),
     tag: Optional[str] = Query(default=None, description="Filter by exact tag"),
-    prompt_status: Optional[str] = Query(
-        default=None,
-        alias="status",
-        description="Filter by status (stable, draft, deprecated)",
-    ),
-    include_template: bool = Query(
-        default=False, description="Include full template text in list items"
-    ),
+    prompt_status: Optional[str] = Query(default=None, alias="status", description="Filter by status (stable, draft, deprecated)"),
+    include_template: bool = Query(default=False, description="Include full template text in list items"),
     limit: int = Query(default=48, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ) -> Dict[str, Any]:
@@ -294,11 +274,7 @@ async def list_prompts(
 
     items = [
         (
-            {
-                **_summarize_prompt(p),
-                "template": p.get("template", ""),
-                "variable_specs": p.get("variables", []),
-            }
+            {**_summarize_prompt(p), "template": p.get("template", ""), "variable_specs": p.get("variables", [])}
             if include_template
             else _summarize_prompt(p)
         )
@@ -332,21 +308,14 @@ async def create_prompt(prompt: PromptRequest) -> Dict[str, Any]:
         "category": prompt.category,
         "subcategory": "Session Custom",
         "tags": prompt.tags or ["ejesse-com", "custom"],
-        "description": prompt.description
-        or "Custom session prompt created via ejesse.com API.",
+        "description": prompt.description or "Custom session prompt created via ejesse.com API.",
         "version": prompt.version,
         "status": "draft",
         "quality_score": 100,
         "template": prompt.content,
         "output_format": "Markdown",
         "variables": [
-            {
-                "name": name,
-                "required": True,
-                "default": None,
-                "description": f"Value for {name}",
-                "example": "",
-            }
+            {"name": name, "required": True, "default": None, "description": f"Value for {name}", "example": ""}
             for name in placeholders
         ],
     }
