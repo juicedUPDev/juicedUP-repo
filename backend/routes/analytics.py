@@ -1,8 +1,6 @@
 """Analytics API routes."""
-
-from datetime import datetime
-
 from fastapi import APIRouter
+from datetime import datetime
 
 router = APIRouter(prefix="/api/analytics", tags=["analytics"])
 
@@ -16,7 +14,11 @@ async def get_dashboard():
         "total_prompts": 0,
         "total_cost": 0.0,
         "average_response_time": 0,
-        "charts": {"daily_usage": [], "cost_trend": [], "model_usage": []},
+        "charts": {
+            "daily_usage": [],
+            "cost_trend": [],
+            "model_usage": []
+        }
     }
 
 
@@ -27,7 +29,7 @@ async def get_cost_analytics():
         "monthly_total": 0.0,
         "daily_breakdown": [],
         "model_breakdown": {},
-        "budget_remaining": 0.0,
+        "budget_remaining": 0.0
     }
 
 
@@ -38,5 +40,5 @@ async def get_usage_analytics():
         "total_requests": 0,
         "total_tokens_used": 0,
         "peak_hour": None,
-        "top_models": [],
+        "top_models": []
     }

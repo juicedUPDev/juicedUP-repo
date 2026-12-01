@@ -1,5 +1,4 @@
 """V1 API routes for Maypo platform with RESTful design."""
-
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 from uuid import uuid4
@@ -128,8 +127,6 @@ SUBMISSIONS: Dict[str, Dict[str, Any]] = {
         "id": "sub_123",
         "status": "completed",
         "type": "general",
-        "data_keys": ["payload"],
-        "message": "Processing completed successfully",
         "result": "Processing completed successfully",
         "created_at": "2026-08-29T11:00:00Z",
         "completed_at": "2026-08-29T11:05:00Z",
@@ -167,7 +164,7 @@ def _new_submission_id() -> str:
 def _store_consultation(record: Dict[str, Any]) -> Dict[str, Any]:
     try:
         service = FirestoreService("consultations")
-        return service.create(record["id"], record)
+        return service.create(record, record["id"])
     except RuntimeError:
         CONSULTATIONS[record["id"]] = record
         return record
@@ -184,9 +181,7 @@ def _list_consultations(skip: int = 0, limit: int = 10) -> List[Dict[str, Any]]:
     try:
         return FirestoreService("consultations").list(skip=skip, limit=limit)
     except RuntimeError:
-        ordered = sorted(
-            CONSULTATIONS.values(), key=lambda item: item["created_at"], reverse=True
-        )
+        ordered = sorted(CONSULTATIONS.values(), key=lambda item: item["created_at"], reverse=True)
         return ordered[skip : skip + limit]
 
 
@@ -200,7 +195,7 @@ def _count_consultations() -> int:
 def _store_submission(record: Dict[str, Any]) -> Dict[str, Any]:
     try:
         service = FirestoreService("submissions")
-        return service.create(record["id"], record)
+        return service.create(record, record["id"])
     except RuntimeError:
         SUBMISSIONS[record["id"]] = record
         return record
@@ -216,7 +211,7 @@ def _get_submission_by_id(submission_id: str) -> Optional[Dict[str, Any]]:
 def _store_prompt(record: Dict[str, Any]) -> Dict[str, Any]:
     try:
         service = FirestoreService("prompts")
-        return service.create(record["id"], record)
+        return service.create(record, record["id"])
     except RuntimeError:
         PROMPTS[record["id"]] = record
         return record
@@ -436,9 +431,7 @@ async def get_usage_analytics(
     include_in_schema=False,
     status_code=status.HTTP_200_OK,
 )
-async def get_consult_legacy(
-    query: Optional[str] = Query(None, description="Consultation query")
-):
+async def get_consult_legacy(query: Optional[str] = Query(None, description="Consultation query")):
     """Backward-compatible alias for the original consultation endpoint."""
     return {
         "status": "success",
