@@ -1,0 +1,9 @@
+{
+  "version": "2.1.0",
+  "tag": "v2.1.0-ejesse-production-restore",
+  "last_known_good_tag": "last-known-good",
+  "previous_working_vercel_sha": "1c2fd1d43125fff5c6af0c9a0ab5ebf709855e6b",
+  "previous_working_vercel_tag": "last-working-vercel-2026-07-07",
+  "updated_at": "2026-12-06T21:00:00Z",
+  "notes": "Production restoration: fixed Vercel FastAPI config, locked down /api/chat/*, synced 386-prompt SST, added SEO/security headers/caching, and established multi-layer rollback system."
+}

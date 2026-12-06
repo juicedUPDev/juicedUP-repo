@@ -14,7 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 
 router = APIRouter(prefix="/api/prompts", tags=["prompts"])
@@ -34,12 +34,12 @@ _CUSTOM_PROMPTS: Dict[str, Dict[str, Any]] = {}
 class PromptRequest(BaseModel):
     """Request model for creating a custom session prompt."""
 
-    title: str = Field(..., min_length=1)
-    content: str = Field(..., min_length=1)
-    version: str = "1.0.0"
-    category: str = "Custom"
-    description: str = ""
-    tags: List[str] = Field(default_factory=list)
+    title: str = Field(..., min_length=1, max_length=160)
+    content: str = Field(..., min_length=1, max_length=32_000)
+    version: str = Field(default="1.0.0", max_length=32)
+    category: str = Field(default="Custom", max_length=64)
+    description: str = Field(default="", max_length=1000)
+    tags: List[str] = Field(default_factory=list, max_length=16)
 
 
 class RenderRequest(BaseModel):
@@ -168,8 +168,11 @@ def _render_template(
 
 
 @router.get("/stats")
-async def get_library_stats() -> Dict[str, Any]:
+async def get_library_stats(response: Response) -> Dict[str, Any]:
     """Return live Master Prompt Library telemetry and sync status."""
+    response.headers["Cache-Control"] = (
+        "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400"
+    )
     manifest = _load_manifest()
     sync_state = _load_sync_state()
     prompts = manifest.get("prompts", [])
@@ -197,7 +200,7 @@ async def get_library_stats() -> Dict[str, Any]:
         "canonical_prompts": len(prompts),
         "custom_prompts": len(_CUSTOM_PROMPTS),
         "total_variables": total_variables,
-        "total_evals": sync_state.get("eval_count", 1071),
+        "total_evals": sync_state.get("eval_count", 1076),
         "avg_quality_score": manifest.get("avg_quality_score", 100.0),
         "catalog_status": manifest.get("catalog_status", "VERIFIED_LOCKED_CANON_100"),
         "version": manifest.get("version", ""),
@@ -211,9 +214,9 @@ async def get_library_stats() -> Dict[str, Any]:
 
 
 @router.get("/categories")
-async def list_categories() -> Dict[str, Any]:
+async def list_categories(response: Response) -> Dict[str, Any]:
     """List available categories and ecosystems with counts."""
-    stats = await get_library_stats()
+    stats = await get_library_stats(response)
     return {
         "categories": [
             {"name": name, "count": count}

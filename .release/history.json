@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "canonical_domain": "https://ejesse.com",
+  "last_known_good_tag": "last-known-good",
+  "releases": [
+    {
+      "version": "1.0.0-vercel-baseline",
+      "git_sha": "1c2fd1d43125fff5c6af0c9a0ab5ebf709855e6b",
+      "git_tag": "last-working-vercel-2026-07-07",
+      "timestamp": "2026-07-07T20:38:52Z",
+      "platform": "vercel",
+      "vercel_deployment_url": "https://maypo-qauzqomf6-juicedup.vercel.app",
+      "render_deploy_id": null,
+      "smoke_verified": true,
+      "status": "baseline-known-good",
+      "notes": "Last verified successful Vercel production deployment prior to vercel.json builds+functions conflict introduced on 2026-07-08."
+    },
+    {
+      "version": "2.0.0-pre-fix-snapshot",
+      "git_sha": "cc279875102f526df1a9af79e536ea6df19c3706",
+      "git_tag": "pre-fix-2026-12-06",
+      "timestamp": "2026-12-06T08:06:42Z",
+      "platform": "vercel",
+      "vercel_deployment_url": null,
+      "render_deploy_id": null,
+      "smoke_verified": false,
+      "status": "archived-broken",
+      "notes": "Pre-fix upstream/main snapshot preserved as immutable git tag before restoration."
+    }
+  ]
+}

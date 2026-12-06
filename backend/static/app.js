@@ -45,6 +45,13 @@
     outputMetrics: document.getElementById("output-metrics"),
     templateOutput: document.getElementById("template-output"),
     toast: document.getElementById("status-toast"),
+    copyCurlBtn: document.getElementById("copy-curl-btn"),
+    quickstartCurlCode: document.getElementById("quickstart-curl-code"),
+    consultForm: document.getElementById("consult-form"),
+    consultTopic: document.getElementById("consult-topic"),
+    consultQuery: document.getElementById("consult-query"),
+    consultSubmitBtn: document.getElementById("consult-submit-btn"),
+    consultResult: document.getElementById("consult-result"),
   };
 
   let toastTimer = null;
@@ -538,6 +545,73 @@
         e.preventDefault();
         await renderActivePrompt(false);
         await copyCurrentOutput();
+      }
+    });
+
+    els.copyCurlBtn?.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(
+          els.quickstartCurlCode?.textContent || ""
+        );
+        showToast("Copied quickstart curl commands.");
+      } catch (err) {
+        console.error("Copy curl failed:", err);
+        showToast("Clipboard copy unavailable.");
+      }
+    });
+
+    els.consultForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const topic = els.consultTopic?.value || "Prompt Engineering";
+      const query = (els.consultQuery?.value || "").trim();
+      if (query.length < 3) {
+        if (els.consultResult) {
+          els.consultResult.hidden = false;
+          els.consultResult.classList.add("is-error");
+          els.consultResult.textContent =
+            "Please enter at least 3 characters describing your project scope.";
+        }
+        els.consultQuery?.focus();
+        return;
+      }
+
+      if (els.consultSubmitBtn) {
+        els.consultSubmitBtn.disabled = true;
+        els.consultSubmitBtn.textContent = "Routing intake...";
+      }
+
+      try {
+        const res = await fetch("/api/v1/consultations", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ topic, query }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || `HTTP ${res.status}`);
+        }
+        if (els.consultResult) {
+          els.consultResult.hidden = false;
+          els.consultResult.classList.remove("is-error");
+          els.consultResult.innerHTML = `
+            <div class="consult-result-meta">ID ${escapeHtml(data.id)} · ${escapeHtml(data.topic)} · mode: ${escapeHtml(data.mode || "reference")}</div>
+            <div>${escapeHtml(data.recommendation)}</div>
+          `;
+        }
+        showToast(`Consultation ${data.id} recorded.`);
+      } catch (err) {
+        if (els.consultResult) {
+          els.consultResult.hidden = false;
+          els.consultResult.classList.add("is-error");
+          els.consultResult.textContent =
+            "Unable to submit consultation right now. Please retry shortly.";
+        }
+        console.error("Consultation submit failed:", err);
+      } finally {
+        if (els.consultSubmitBtn) {
+          els.consultSubmitBtn.disabled = false;
+          els.consultSubmitBtn.textContent = "Run Intake & Get Recommendation";
+        }
       }
     });
 

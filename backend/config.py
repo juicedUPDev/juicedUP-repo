@@ -11,10 +11,13 @@ def _init_firebase() -> Optional[firestore.Client]:
         return firestore.client()
 
     credentials_path = os.getenv("FIREBASE_CREDENTIALS_PATH")
-    if credentials_path:
-        cred = credentials.Certificate(credentials_path)
-        firebase_admin.initialize_app(cred)
-        return firestore.client()
+    if credentials_path and os.path.isfile(credentials_path):
+        try:
+            cred = credentials.Certificate(credentials_path)
+            firebase_admin.initialize_app(cred)
+            return firestore.client()
+        except Exception:
+            return None
 
     try:
         firebase_admin.initialize_app()

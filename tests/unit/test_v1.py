@@ -13,6 +13,7 @@ for path in (str(repo_root), str(backend_path)):
     if path not in sys.path:
         sys.path.insert(0, path)
 
+from backend import app as backend_app_module  # noqa: E402
 from backend import config as backend_config  # noqa: E402
 from backend.app import app  # noqa: E402
 from backend.routes import v1  # noqa: E402
@@ -21,8 +22,9 @@ from src.main import app as vercel_entrypoint_app  # noqa: E402
 client = TestClient(app)
 
 
-def test_vercel_entrypoint_exports_fastapi_app():
+def test_vercel_entrypoint_exports_fastapi_app_without_mangum():
     assert vercel_entrypoint_app is app
+    assert not hasattr(backend_app_module, "handler")
 
 
 def test_vercel_json_has_no_conflicting_legacy_keys():
@@ -30,6 +32,7 @@ def test_vercel_json_has_no_conflicting_legacy_keys():
     assert "builds" not in vercel_cfg
     assert "routes" not in vercel_cfg
     assert vercel_cfg["framework"] == "fastapi"
+    assert vercel_cfg["fluid"] is True
     assert "src/main.py" in vercel_cfg["functions"]
     assert "memory" not in vercel_cfg["functions"]["src/main.py"]
 
@@ -37,8 +40,11 @@ def test_vercel_json_has_no_conflicting_legacy_keys():
 def test_health_and_favicon_endpoints():
     health = client.get("/health")
     assert health.status_code == 200
-    assert health.json()["status"] == "healthy"
-    assert health.json()["version"] == "2.0.0"
+    body = health.json()
+    assert body["status"] == "healthy"
+    assert body["version"] == "2.1.0"
+    assert body["last_known_good_tag"] == "last-known-good"
+    assert body["prompt_count"] == 386
 
     fav = client.get("/favicon.ico")
     assert fav.status_code == 200
@@ -83,13 +89,15 @@ def test_create_and_get_consultation():
     assert create_res.status_code == 201
     created = create_res.json()
     assert created["id"].startswith("c_")
+    assert created["model"] == "ejesse-reference-router"
+    assert created["mode"] in {"reference-memory", "firestore"}
 
     get_res = client.get(f"/api/v1/consultations/{created['id']}")
     assert get_res.status_code == 200
     assert get_res.json()["query"] == "Optimize prompt latency"
 
 
-def test_create_and_get_submission():
+def test_create_submission_enforces_payload_bounds():
     create_res = client.post(
         "/api/v1/submissions",
         json={"data": {"prompt": "test"}, "type": "evaluation"},
@@ -103,6 +111,10 @@ def test_create_and_get_submission():
     assert get_res.status_code == 200
     assert get_res.json()["id"] == created["id"]
 
+    oversized = {f"k{i}": "x" * 1000 for i in range(40)}
+    too_big = client.post("/api/v1/submissions", json={"data": oversized})
+    assert too_big.status_code == 422
+
 
 def test_store_helpers_pass_document_id_before_payload():
     mock_service = MagicMock()
@@ -111,13 +123,17 @@ def test_store_helpers_pass_document_id_before_payload():
     record = {"id": "c_test123", "topic": "test"}
     with patch.object(v1, "FirestoreService", return_value=mock_service):
         v1._store_consultation(record)
-        mock_service.create.assert_called_once_with("c_test123", record)
+        mock_service.create.assert_called_once_with(
+            "c_test123", {**record, "mode": "firestore"}
+        )
 
     mock_service.reset_mock()
     sub_record = {"id": "sub_test123", "status": "received"}
     with patch.object(v1, "FirestoreService", return_value=mock_service):
         v1._store_submission(sub_record)
-        mock_service.create.assert_called_once_with("sub_test123", sub_record)
+        mock_service.create.assert_called_once_with(
+            "sub_test123", {**sub_record, "mode": "firestore"}
+        )
 
     mock_service.reset_mock()
     prompt_record = {"id": "p_test123", "name": "test"}

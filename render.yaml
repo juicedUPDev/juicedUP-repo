@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: ejesse-com
+    runtime: python
+    plan: free
+    region: oregon
+    branch: main
+    autoDeploy: true
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: uvicorn src.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: ENVIRONMENT
+        value: production
+      - key: ENABLE_OPENAPI_DOCS
+        value: "true"
+      - key: CHAT_RATE_LIMIT_PER_MINUTE
+        value: "20"

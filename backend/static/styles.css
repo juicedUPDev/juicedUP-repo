@@ -170,6 +170,16 @@ html {
   html {
     scroll-behavior: auto;
   }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+section[id] {
+  scroll-margin-top: 84px;
 }
 
 body {
@@ -540,6 +550,10 @@ a:hover {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -549,6 +563,11 @@ a:hover {
   text-align: left;
   content-visibility: auto;
   contain-intrinsic-block-size: auto 210px;
+}
+
+.prompt-card > div {
+  width: 100%;
+  min-width: 0;
 }
 
 .prompt-card:hover {
@@ -929,6 +948,154 @@ dialog::backdrop {
   box-shadow: var(--shadow-md);
 }
 
+.hero-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+/* Developer Quickstart */
+.quickstart-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.code-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.code-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+
+.code-card-title {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.code-pre {
+  margin: 0;
+  padding: 16px;
+  flex: 1;
+  background: var(--code-bg);
+  color: var(--code-ink);
+  color-scheme: dark;
+  font-family: var(--font-mono);
+  font-size: 0.79rem;
+  line-height: 1.55;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Interactive Consultation Section */
+.consult-section {
+  padding: 56px 0;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.consult-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.consult-note {
+  margin: 14px 0 0;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+  max-width: 60ch;
+}
+
+.consult-note a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.consult-panel {
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.consult-select {
+  width: 100%;
+}
+
+.consult-result {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 0.86rem;
+}
+
+.consult-result.is-error {
+  background: var(--surface-subtle);
+  border-color: var(--border-strong);
+}
+
+.consult-result-meta {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+  margin-bottom: 6px;
+}
+
+/* About & Ecosystem Section */
+.about-section {
+  padding: 56px 0;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.about-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.about-card {
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.about-card h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.about-card p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--ink-muted);
+}
+
 .site-footer {
   padding: 28px 0;
   border-top: 1px solid var(--border);
@@ -959,7 +1126,10 @@ dialog::backdrop {
 }
 
 @media (max-width: 960px) {
-  .hero-grid {
+  .hero-grid,
+  .quickstart-grid,
+  .consult-grid,
+  .about-grid {
     grid-template-columns: 1fr;
   }
   .prompt-grid {
@@ -971,12 +1141,33 @@ dialog::backdrop {
 }
 
 @media (max-width: 640px) {
+  .container {
+    padding: 0 16px;
+  }
+  .header-inner {
+    gap: 10px;
+  }
+  .brand-tag,
   .nav-links {
     display: none;
   }
+  .header-actions {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .header-actions .btn-sm {
+    padding: 6px 10px;
+    white-space: nowrap;
+  }
+  .telemetry-footer,
+  .endpoint-path,
+  .card-title {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
   .prompt-grid,
   .endpoint-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .hero {
     padding: 36px 0 28px;

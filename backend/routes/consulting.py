@@ -3,7 +3,11 @@
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-router = APIRouter(prefix="/api/consulting", tags=["consulting"])
+router = APIRouter(
+    prefix="/api/consulting",
+    tags=["consulting-legacy"],
+    include_in_schema=False,
+)
 
 
 class ConsultationRequest(BaseModel):

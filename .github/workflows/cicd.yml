@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [ main, develop ]
 
+permissions:
+  contents: write
+
 jobs:
   lint-and-format:
     name: Lint & Format Check
@@ -27,19 +30,19 @@ jobs:
         pip install -r requirements-dev.txt
 
     - name: Run Black formatter check
-      run: black --check backend/ src/ tests/
+      run: black --check backend/ src/ scripts/ tests/
 
     - name: Run isort import check
-      run: isort --check-only --profile black backend/ src/ tests/
+      run: isort --check-only --profile black backend/ src/ scripts/ tests/
 
     - name: Run Flake8 critical syntax/name check
-      run: flake8 backend/ src/ --count --select=E9,F63,F7,F82 --show-source --statistics
+      run: flake8 backend/ src/ scripts/ --count --select=E9,F63,F7,F82 --show-source --statistics
 
     - name: Run Flake8 full quality check
-      run: flake8 backend/ src/ --count --max-complexity=10 --max-line-length=127 --statistics
+      run: flake8 backend/ src/ scripts/ --count --max-complexity=10 --max-line-length=127 --statistics
 
   test:
-    name: Run Tests
+    name: Run Tests & Config Validation
     runs-on: ubuntu-latest
     needs: lint-and-format
 
@@ -58,8 +61,10 @@ jobs:
         python -m pip install --upgrade pip
         pip install -r requirements-dev.txt
 
-    - name: Validate vercel.json
-      run: python -c "import json; d=json.load(open('vercel.json')); assert 'builds' not in d and 'routes' not in d, 'Legacy builds/routes must not coexist with modern Vercel config'"
+    - name: Validate vercel.json & release ledger
+      run: |
+        python -c "import json; d=json.load(open('vercel.json')); assert 'builds' not in d and 'routes' not in d and d.get('framework') == 'fastapi'"
+        python -c "import json; h=json.load(open('.release/history.json')); assert h.get('last_known_good_tag') == 'last-known-good' and len(h.get('releases', [])) >= 1"
 
     - name: Run unit tests with coverage
       env:
@@ -95,34 +100,49 @@ jobs:
         pip install bandit
 
     - name: Run Bandit security scan
-      run: bandit -r backend/ src/ -ll
+      run: bandit -r backend/ src/ scripts/ -ll
 
-  deploy-to-vercel:
-    name: Deploy to Vercel
+  deploy-and-verify:
+    name: Deploy, Verify & Update last-known-good Tag
     runs-on: ubuntu-latest
     needs: [lint-and-format, test, security-scan]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
     steps:
-    - name: Checkout code
+    - name: Checkout code with tags
       uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
 
-    - name: Check Vercel deploy secrets
-      id: vercel_secrets
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: '3.12'
+
+    - name: Check deployment provider secrets
+      id: deploy_cfg
       env:
         VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
         VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+        RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+        VERIFY_URL: ${{ secrets.PRODUCTION_VERIFY_URL }}
       run: |
         if [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_PROJECT_ID" ]; then
-          echo "configured=true" >> "$GITHUB_OUTPUT"
+          echo "vercel=true" >> "$GITHUB_OUTPUT"
         else
-          echo "configured=false" >> "$GITHUB_OUTPUT"
-          echo "Skipping manual Vercel Action (secrets not set; rely on Vercel GitHub App integration)."
+          echo "vercel=false" >> "$GITHUB_OUTPUT"
         fi
+        if [ -n "$RENDER_API_KEY" ] && [ -n "$RENDER_SERVICE_ID" ]; then
+          echo "render=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "render=false" >> "$GITHUB_OUTPUT"
+        fi
+        echo "verify_url=${VERIFY_URL:-https://ejesse.com}" >> "$GITHUB_OUTPUT"
 
-    - name: Deploy to Vercel
-      if: steps.vercel_secrets.outputs.configured == 'true'
+    - name: Deploy to Vercel (when configured)
+      if: steps.deploy_cfg.outputs.vercel == 'true'
       uses: BetaHuhn/deploy-to-vercel-action@v1
       with:
         VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -130,3 +150,28 @@ jobs:
         VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         PRODUCTION: true
+
+    - name: Post-Deploy Smoke Check & Auto-Rollback Gate
+      if: steps.deploy_cfg.outputs.vercel == 'true' || steps.deploy_cfg.outputs.render == 'true'
+      env:
+        VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+        VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+        RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+      run: |
+        if python3 scripts/verify_live.py "${{ steps.deploy_cfg.outputs.verify_url }}"; then
+          echo "Live smoke verification passed — advancing last-known-good tag."
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f -a last-known-good "$GITHUB_SHA" -m "Verified live deployment $GITHUB_SHA"
+          git push origin refs/tags/last-known-good --force
+        else
+          echo "Live smoke verification FAILED — initiating automatic rollback!"
+          if [ "${{ steps.deploy_cfg.outputs.render }}" = "true" ]; then
+            python3 scripts/rollback.py --mode render --execute
+          elif [ "${{ steps.deploy_cfg.outputs.vercel }}" = "true" ]; then
+            python3 scripts/rollback.py --mode vercel --execute
+          fi
+          exit 1
+        fi

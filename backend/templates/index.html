@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#faf9f6" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111418" media="(prefers-color-scheme: dark)" />
   <script>
     try {
       var savedScheme = localStorage.getItem("color-scheme") || localStorage.getItem("ejesse_theme");
@@ -12,13 +14,60 @@
       }
     } catch (e) {}
   </script>
-  <title>ejesse.com — AI Consulting &amp; Master Prompt Library</title>
-  <meta name="description" content="ejesse.com AI Consulting Platform merged with the canonical Master Prompt Library: 382 verified prompts, 1,311 governed variables, live template rendering, and REST API." />
+  <title>ejesse.com — Master Prompt Library &amp; AI Systems Consulting</title>
+  <meta name="description" content="Explore, parameterize, and render {{ overview.prompt_count }} versioned prompts via REST API and live studio. Engineered by Jesse Campbell for ejesse.com, juicedUP, and HustleHack." />
+  <link rel="canonical" href="https://ejesse.com/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="ejesse.com" />
+  <meta property="og:url" content="https://ejesse.com/" />
+  <meta property="og:title" content="ejesse.com — Master Prompt Library &amp; AI Systems Consulting" />
+  <meta property="og:description" content="Browse {{ overview.prompt_count }} governed AI prompts with {{ overview.variable_count }} variables, live server-side rendering, FastAPI REST endpoints, and AI consulting intake." />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="ejesse.com — Master Prompt Library &amp; AI Systems Consulting" />
+  <meta name="twitter:description" content="{{ overview.prompt_count }} versioned AI prompts, live variable rendering studio, and FastAPI REST API by Jesse Campbell." />
   <link rel="icon" href="/favicon.ico" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://ejesse.com/#website",
+        "url": "https://ejesse.com/",
+        "name": "ejesse.com — Master Prompt Library & AI Systems Consulting",
+        "description": "Canonical Master Prompt Library, live template rendering studio, and FastAPI reference API across ejesse.com, juicedUP, and HustleHack.",
+        "publisher": { "@id": "https://ejesse.com/#person" }
+      },
+      {
+        "@type": "Person",
+        "@id": "https://ejesse.com/#person",
+        "name": "Jesse Campbell",
+        "url": "https://ejesse.com/",
+        "jobTitle": "AI Systems Architect & Prompt Engineer",
+        "sameAs": [
+          "https://prompts.ejesse.com/",
+          "https://github.com/hockhocking",
+          "https://github.com/juicedUPDev"
+        ]
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://ejesse.com/#app",
+        "name": "ejesse.com Master Prompt Library & API",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Web",
+        "url": "https://ejesse.com/",
+        "softwareVersion": "{{ release.version }}",
+        "license": "https://github.com/juicedUPDev/juicedUP-repo/blob/main/LICENSE",
+        "author": { "@id": "https://ejesse.com/#person" }
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
@@ -32,15 +81,15 @@
       <nav aria-label="Primary">
         <ul class="nav-links">
           <li><a href="#library">Prompt Library</a></li>
+          <li><a href="#quickstart">Quickstart</a></li>
+          <li><a href="#consult">Consult</a></li>
           <li><a href="#api">API Reference</a></li>
-          <li><a href="https://prompts.ejesse.com" target="_blank" rel="noopener">Prompt Workbench</a></li>
-          <li><a href="https://github.com/hockhocking/master-prompt-library" target="_blank" rel="noopener">GitHub Canon</a></li>
-          <li><a href="/docs" target="_blank" rel="noopener">OpenAPI Docs</a></li>
+          <li><a href="https://prompts.ejesse.com" target="_blank" rel="noopener">Workbench</a></li>
         </ul>
       </nav>
       <div class="header-actions">
         <button id="theme-toggle-btn" type="button" class="btn btn-sm" aria-label="Switch color theme">Theme</button>
-        <a href="#api" class="btn btn-primary btn-sm">REST API</a>
+        <a href="#consult" class="btn btn-primary btn-sm">Start Consultation</a>
       </div>
     </div>
   </header>
@@ -49,36 +98,41 @@
     <section class="hero">
       <div class="container hero-grid">
         <div>
-          <div class="hero-kicker">AI Consulting · Tri-Surface Prompt Governance</div>
-          <h1 id="main-heading" tabindex="-1">Production AI Consulting &amp; Master Prompt Library</h1>
+          <div class="hero-kicker">ejesse.com · juicedUP · HustleHack · v{{ release.version }}</div>
+          <h1 id="main-heading" tabindex="-1">Versioned AI Prompt Library &amp; Systems Consulting API</h1>
           <p class="hero-lead">
-            Explore, parameterize, and render every canonical prompt synchronized across
-            <strong>ejesse.com</strong>, <strong>juicedUP</strong>, and <strong>HustleHack</strong> —
-            backed by deterministic 10-dimension linting, automated evaluation rubrics, and live Google Workspace &amp; GitHub sync.
+            Search, parameterize, and render <strong>{{ overview.prompt_count }}</strong> governed prompts
+            built for <strong>ejesse.com</strong>, <strong>juicedUP</strong>, and <strong>HustleHack</strong> —
+            backed by SHA-256 bundle verification, a public FastAPI REST API, and hands-on AI architecture consulting by Jesse Campbell.
           </p>
+          <div class="hero-cta-row">
+            <a href="#library" class="btn btn-primary">Explore {{ overview.prompt_count }} Prompts</a>
+            <a href="#quickstart" class="btn">API Quickstart</a>
+            <a href="#consult" class="btn">Request Consultation</a>
+          </div>
         </div>
 
         <aside class="telemetry-panel" aria-label="Library telemetry">
           <div class="telemetry-grid">
             <div>
-              <div id="stat-prompts" class="metric-value">382</div>
+              <div id="stat-prompts" class="metric-value">{{ overview.prompt_count }}</div>
               <div class="metric-label">Verified Prompts</div>
             </div>
             <div>
-              <div id="stat-vars" class="metric-value">1,311</div>
+              <div id="stat-vars" class="metric-value">{{ "{:,}".format(overview.variable_count) }}</div>
               <div class="metric-label">Governed Variables</div>
             </div>
             <div>
-              <div id="stat-evals" class="metric-value">1,071</div>
+              <div id="stat-evals" class="metric-value">{{ "{:,}".format(overview.eval_count) }}</div>
               <div class="metric-label">Passing Evals</div>
             </div>
             <div>
-              <div id="stat-quality" class="metric-value">100.0/100</div>
+              <div id="stat-quality" class="metric-value">{{ "%.1f"|format(overview.avg_quality_score) }}/100</div>
               <div class="metric-label">Avg Quality Score</div>
             </div>
           </div>
           <div class="telemetry-footer">
-            <span id="stat-digest">SHA-256 verified · VERIFIED_LOCKED_CANON_100</span>
+            <span id="stat-digest">SHA-256 {{ overview.bundle_sha_short }} · {{ overview.catalog_status }}</span>
           </div>
         </aside>
       </div>
@@ -88,28 +142,31 @@
       <div class="container">
         <h2 class="visually-hidden">Canonical Prompt Catalog</h2>
 
-        <div class="controls-bar">
-          <div class="search-wrap">
-            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <circle cx="11" cy="11" r="8"></circle>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-            <input
-              id="prompt-search-input"
-              type="search"
-              class="search-input"
-              placeholder="Search 382 prompts by title, ID, capability, or tag (press / to focus)..."
-              aria-label="Search prompts"
-            />
+        <search aria-label="Filter prompt library">
+          <div class="controls-bar">
+            <div class="search-wrap">
+              <label for="prompt-search-input" class="visually-hidden">Search prompts by title, ID, capability, or tag</label>
+              <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input
+                id="prompt-search-input"
+                type="search"
+                class="search-input"
+                placeholder="Search {{ overview.prompt_count }} prompts by title, ID, capability, or tag (press / to focus)..."
+              />
+            </div>
+            <label for="ecosystem-filter" class="visually-hidden">Filter by ecosystem</label>
+            <select id="ecosystem-filter" class="select-control">
+              <option value="">All Ecosystems</option>
+              <option value="ejesse.com">ejesse.com</option>
+              <option value="juicedUP">juicedUP</option>
+              <option value="HustleHack">HustleHack</option>
+              <option value="Cross-Ecosystem">Cross-Ecosystem</option>
+            </select>
           </div>
-          <select id="ecosystem-filter" class="select-control" aria-label="Filter by ecosystem">
-            <option value="">All Ecosystems</option>
-            <option value="ejesse.com">ejesse.com</option>
-            <option value="juicedUP">juicedUP</option>
-            <option value="HustleHack">HustleHack</option>
-            <option value="Cross-Ecosystem">Cross-Ecosystem</option>
-          </select>
-        </div>
+        </search>
 
         <div id="category-strip" class="category-strip" role="group" aria-label="Filter by category"></div>
 
@@ -126,12 +183,101 @@
       </div>
     </section>
 
+    <section id="quickstart" class="reference-section">
+      <div class="container">
+        <h2 class="section-heading">API Quickstart</h2>
+        <p class="section-sub">
+          Query the canonical prompt bundle or render governed templates server-side with zero auth required for read-only catalog routes.
+          Live Gemini streaming (<code>/api/chat/stream</code>) is auth-gated via <code>CHAT_API_KEY</code> and rate-limited when <code>GEMINI_API_KEY</code> is active.
+        </p>
+
+        <div class="quickstart-grid">
+          <div class="code-card">
+            <div class="code-card-head">
+              <span id="quickstart-curl-label" class="code-card-title">1. Search &amp; Render via curl</span>
+              <button id="copy-curl-btn" type="button" class="btn btn-sm">Copy curl</button>
+            </div>
+            <pre class="code-pre" role="region" aria-labelledby="quickstart-curl-label" tabindex="0"><code id="quickstart-curl-code">curl -s "https://ejesse.com/api/prompts/?q=architecture&amp;limit=2"
+
+curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
+  -H "Content-Type: application/json" \
+  -d '{"variables":{"skill_name":"ejesse.com Router"},"use_examples_as_fallback":true}'</code></pre>
+          </div>
+
+          <div class="code-card">
+            <div class="code-card-head">
+              <span id="quickstart-response-label" class="code-card-title">2. Sample JSON Response</span>
+              <a href="/docs" class="btn btn-sm" target="_blank" rel="noopener">OpenAPI Docs</a>
+            </div>
+            <pre class="code-pre" role="region" aria-labelledby="quickstart-response-label" tabindex="0"><code>{
+  "canonical_prompts": {{ overview.prompt_count }},
+  "total_variables": {{ overview.variable_count }},
+  "avg_quality_score": {{ "%.1f"|format(overview.avg_quality_score) }},
+  "catalog_status": "{{ overview.catalog_status }}",
+  "bundle_sha256": "{{ overview.bundle_sha_short }}..."
+}</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="consult" class="consult-section">
+      <div class="container">
+        <div class="consult-grid">
+          <div>
+            <h2 class="section-heading">Request an AI Architecture Consultation</h2>
+            <p class="section-sub">
+              Need deterministic prompt pipelines, FastAPI / MCP backend architecture, or CI/CD governance for your team?
+              Submit a brief below to test the live <code>POST /api/v1/consultations</code> intake router and receive an immediate structured recommendation.
+            </p>
+            <p class="consult-note">
+              <strong>Transparency note:</strong> Consultation records persist to Firestore when Firebase credentials are attached,
+              and run in deterministic reference mode in stateless deployments. For direct inquiries, open an issue or reach out via
+              <a href="https://github.com/hockhocking" target="_blank" rel="noopener">GitHub (@hockhocking)</a>.
+            </p>
+          </div>
+
+          <div class="consult-panel">
+            <form id="consult-form" novalidate>
+              <div class="var-field">
+                <label for="consult-topic">Focus Area</label>
+                <select id="consult-topic" name="topic" class="select-control consult-select">
+                  <option value="Prompt Engineering">Prompt Engineering &amp; Evaluation</option>
+                  <option value="System Architecture">FastAPI &amp; Agent Architecture</option>
+                  <option value="Security & Governance">Security, Auth &amp; CI/CD Governance</option>
+                  <option value="Performance & Cost">Performance &amp; Model Cost Optimization</option>
+                </select>
+              </div>
+              <div class="var-field">
+                <label for="consult-query">Project Scope or Bottleneck</label>
+                <p id="consult-query-hint" class="var-help">Describe what you are building or fixing (minimum 3 characters).</p>
+                <textarea
+                  id="consult-query"
+                  name="query"
+                  class="var-input"
+                  rows="3"
+                  minlength="3"
+                  maxlength="2000"
+                  required
+                  aria-describedby="consult-query-hint"
+                  placeholder="Example: Standardize 50+ prompts across GitHub and Google Sheets with automated regression evals..."
+                ></textarea>
+              </div>
+              <div class="var-actions">
+                <button id="consult-submit-btn" type="submit" class="btn btn-primary">Run Intake &amp; Get Recommendation</button>
+              </div>
+            </form>
+            <div id="consult-result" class="consult-result" role="status" aria-live="polite" hidden></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="api" class="reference-section">
       <div class="container">
-        <h2 class="section-heading">Programmatic API &amp; Consulting Endpoints</h2>
+        <h2 class="section-heading">Verified API Endpoints</h2>
         <p class="section-sub">
-          Query the canonical prompt registry, render parameterized system directives on demand, or invoke
-          AI consulting &amp; streaming chat endpoints directly from your workflows.
+          Every endpoint below is backed by live FastAPI routes and automated TestClient checks in this repository.
         </p>
 
         <div class="endpoint-grid">
@@ -140,7 +286,7 @@
               <span class="method">GET</span>
               <span class="endpoint-path">/api/prompts/</span>
             </div>
-            <p class="endpoint-desc">Search and paginate the 382-prompt catalog using <code>q</code>, <code>category</code>, <code>ecosystem</code>, <code>tag</code>, and <code>limit</code>.</p>
+            <p class="endpoint-desc">Search and paginate the {{ overview.prompt_count }}-prompt catalog using <code>q</code>, <code>category</code>, <code>ecosystem</code>, <code>tag</code>, and <code>limit</code>.</p>
           </article>
 
           <article class="endpoint-card">
@@ -148,7 +294,7 @@
               <span class="method">GET</span>
               <span class="endpoint-path">/api/prompts/stats</span>
             </div>
-            <p class="endpoint-desc">Live catalog telemetry, SHA-256 bundle digest, category counts, and Tri-Surface sync metadata.</p>
+            <p class="endpoint-desc">Cached catalog telemetry, SHA-256 bundle digest, category counts, and Tri-Surface sync metadata.</p>
           </article>
 
           <article class="endpoint-card">
@@ -164,7 +310,7 @@
               <span class="method method-post">POST</span>
               <span class="endpoint-path">/api/prompts/{prompt_id}/render</span>
             </div>
-            <p class="endpoint-desc">Interpolate <code>{{variable}}</code> placeholders server-side with validation, defaults, and example fallback.</p>
+            <p class="endpoint-desc">Interpolate <code>{{ '{{' }}variable{{ '}}' }}</code> placeholders server-side with validation, defaults, and optional example fallback.</p>
           </article>
 
           <article class="endpoint-card">
@@ -172,7 +318,7 @@
               <span class="method method-post">POST</span>
               <span class="endpoint-path">/api/v1/consultations</span>
             </div>
-            <p class="endpoint-desc">Create structured AI consulting recommendations with topic context and confidence telemetry.</p>
+            <p class="endpoint-desc">Create structured AI consulting intake records with bounded input validation and Firestore persistence fallback.</p>
           </article>
 
           <article class="endpoint-card">
@@ -180,7 +326,46 @@
               <span class="method method-post">POST</span>
               <span class="endpoint-path">/api/chat/stream</span>
             </div>
-            <p class="endpoint-desc">Multimodal Server-Sent Events (SSE) chat stream with context caching via <code>/api/chat/cache</code>.</p>
+            <p class="endpoint-desc">Auth-gated, rate-limited Gemini SSE streaming (<code>google-genai</code>) with strict model allowlist and bounded context cache (<code>/api/chat/cache</code>).</p>
+          </article>
+
+          <article class="endpoint-card">
+            <div class="endpoint-line">
+              <span class="method">GET</span>
+              <span class="endpoint-path">/health</span>
+            </div>
+            <p class="endpoint-desc">Liveness probe exposing active <code>version</code>, <code>git_sha</code>, <code>platform</code>, <code>last_known_good_tag</code>, and prompt count.</p>
+          </article>
+
+          <article class="endpoint-card">
+            <div class="endpoint-line">
+              <span class="method">GET</span>
+              <span class="endpoint-path">/api/release</span>
+            </div>
+            <p class="endpoint-desc">Read-only release provenance and rollback ledger used by post-deploy smoke checks and instant rollback tooling.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="about" class="about-section">
+      <div class="container">
+        <h2 class="section-heading">About the ejesse.com Ecosystem</h2>
+        <p class="section-sub">
+          <strong>ejesse.com</strong> is built and maintained by <strong>Jesse Campbell</strong>. This portal unites three interlocking open and enterprise initiatives under one versioned architecture:
+        </p>
+        <div class="about-grid">
+          <article class="about-card">
+            <h3>Maypo / ejesse.com Portal</h3>
+            <p>Open-source (MIT) FastAPI portal and REST API hosted from <code>juicedUPDev/juicedUP-repo</code> (originally named <em>Maypo</em>), providing instant prompt search, rendering, and consulting intake.</p>
+          </article>
+          <article class="about-card">
+            <h3>Master Prompt Library</h3>
+            <p>The canonical single source of truth (<a href="https://prompts.ejesse.com" target="_blank" rel="noopener">prompts.ejesse.com</a>) synchronizing {{ overview.prompt_count }} linted prompts across GitHub, Google Sheets, and Google Docs.</p>
+          </article>
+          <article class="about-card">
+            <h3>juicedUP &amp; HustleHack</h3>
+            <p>Applied AI media pipelines (<em>juicedUP</em>) and structured strategy playbooks (<em>HustleHack</em>) powered by the same governed prompt &amp; rollback release infrastructure.</p>
           </article>
         </div>
       </div>
@@ -189,12 +374,14 @@
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <span>&copy; 2026 ejesse.com · Powered by Master Prompt Library &amp; FastAPI</span>
+      <span>&copy; 2026 ejesse.com · Built by Jesse Campbell · Release v{{ release.version }} (MIT License)</span>
       <div class="footer-links">
         <a href="https://prompts.ejesse.com" target="_blank" rel="noopener">Prompt Workbench</a>
         <a href="https://github.com/hockhocking/master-prompt-library" target="_blank" rel="noopener">Master Prompt Library</a>
-        <a href="https://github.com/juicedUPDev/juicedUP-repo" target="_blank" rel="noopener">ejesse.com Repo</a>
-        <a href="/health">Health Check</a>
+        <a href="https://github.com/juicedUPDev/juicedUP-repo" target="_blank" rel="noopener">Source Repo</a>
+        <a href="https://github.com/juicedUPDev/juicedUP-repo/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+        <a href="/health">Health</a>
+        <a href="/api/release">Release Ledger</a>
       </div>
     </div>
   </footer>
@@ -225,7 +412,7 @@
       <div class="output-panel">
         <div class="output-toolbar">
           <div class="output-heading-group">
-            <h2>Template / Rendered Output</h2>
+            <h2 id="output-heading">Template / Rendered Output</h2>
             <span id="output-metrics" class="output-metrics"></span>
           </div>
           <div class="output-actions">
@@ -234,7 +421,7 @@
             <button id="copy-prompt-btn" type="button" class="btn btn-primary btn-sm">Copy</button>
           </div>
         </div>
-        <pre id="template-output" class="template-pre"></pre>
+        <pre class="template-pre" role="region" aria-labelledby="output-heading" tabindex="0"><code id="template-output"></code></pre>
       </div>
     </div>
   </dialog>
@@ -242,11 +429,13 @@
   <div id="status-toast" class="status-toast" role="status" aria-live="polite" hidden></div>
 
   <script defer src="/static/app.js"></script>
+  {% if is_vercel %}
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };
   </script>
   <script defer src="/_vercel/insights/script.js"></script>
   <script defer src="/_vercel/speed-insights/script.js"></script>
+  {% endif %}
 </body>
 </html>

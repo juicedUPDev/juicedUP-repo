@@ -4,7 +4,11 @@ from datetime import datetime
 
 from fastapi import APIRouter
 
-router = APIRouter(prefix="/api/analytics", tags=["analytics"])
+router = APIRouter(
+    prefix="/api/analytics",
+    tags=["analytics-legacy"],
+    include_in_schema=False,
+)
 
 
 @router.get("/dashboard")
