@@ -4,6 +4,7 @@
   "last_known_good_tag": "last-known-good",
   "previous_working_vercel_sha": "1c2fd1d43125fff5c6af0c9a0ab5ebf709855e6b",
   "previous_working_vercel_tag": "last-working-vercel-2026-07-07",
-  "updated_at": "2026-12-06T21:00:00Z",
-  "notes": "Production restoration: fixed Vercel FastAPI config, locked down /api/chat/*, synced 386-prompt SST, added SEO/security headers/caching, and established multi-layer rollback system."
+  "updated_at": "2026-12-06T21:14:45Z",
+  "notes": "Live Render production deploy verified 9/9 smoke checks at https://ejesse-com.onrender.com (service srv-dcasvmh7lnhs73co2mig).",
+  "render_deploy_id": "dep-dcasvmp7lnhs73co2neg"
 }
