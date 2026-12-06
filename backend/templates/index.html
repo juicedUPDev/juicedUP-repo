@@ -3,36 +3,43 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    try {
+      var savedScheme = localStorage.getItem("color-scheme") || localStorage.getItem("ejesse_theme");
+      if (savedScheme === "light" || savedScheme === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = savedScheme;
+      }
+    } catch (e) {}
+  </script>
   <title>ejesse.com — AI Consulting &amp; Master Prompt Library</title>
   <meta name="description" content="ejesse.com AI Consulting Platform merged with the canonical Master Prompt Library: 382 verified prompts, 1,311 governed variables, live template rendering, and REST API." />
+  <link rel="icon" href="/favicon.ico" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css" />
-  <script>
-    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
-    window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };
-  </script>
-  <script defer src="/_vercel/insights/script.js"></script>
-  <script defer src="/_vercel/speed-insights/script.js"></script>
 </head>
 <body>
+  <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
+
   <header class="site-header">
     <div class="container header-inner">
       <a href="/" class="brand">
         <span>ejesse.com</span>
         <span class="brand-tag">Master Prompt Library</span>
       </a>
-      <nav aria-label="Primary navigation">
+      <nav aria-label="Primary">
         <ul class="nav-links">
           <li><a href="#library">Prompt Library</a></li>
           <li><a href="#api">API Reference</a></li>
+          <li><a href="https://prompts.ejesse.com" target="_blank" rel="noopener">Prompt Workbench</a></li>
           <li><a href="https://github.com/hockhocking/master-prompt-library" target="_blank" rel="noopener">GitHub Canon</a></li>
           <li><a href="/docs" target="_blank" rel="noopener">OpenAPI Docs</a></li>
         </ul>
       </nav>
       <div class="header-actions">
-        <button id="theme-toggle-btn" type="button" class="btn btn-sm" aria-label="Toggle color theme">Theme</button>
+        <button id="theme-toggle-btn" type="button" class="btn btn-sm" aria-label="Switch color theme">Theme</button>
         <a href="#api" class="btn btn-primary btn-sm">REST API</a>
       </div>
     </div>
@@ -43,7 +50,7 @@
       <div class="container hero-grid">
         <div>
           <div class="hero-kicker">AI Consulting · Tri-Surface Prompt Governance</div>
-          <h1>Production AI Consulting &amp; Master Prompt Library</h1>
+          <h1 id="main-heading" tabindex="-1">Production AI Consulting &amp; Master Prompt Library</h1>
           <p class="hero-lead">
             Explore, parameterize, and render every canonical prompt synchronized across
             <strong>ejesse.com</strong>, <strong>juicedUP</strong>, and <strong>HustleHack</strong> —
@@ -79,6 +86,8 @@
 
     <section id="library" class="explorer">
       <div class="container">
+        <h2 class="visually-hidden">Canonical Prompt Catalog</h2>
+
         <div class="controls-bar">
           <div class="search-wrap">
             <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -89,7 +98,7 @@
               id="prompt-search-input"
               type="search"
               class="search-input"
-              placeholder="Search 382 prompts by title, ID, capability, or tag (e.g. rag, swot, carb-rtr-001)..."
+              placeholder="Search 382 prompts by title, ID, capability, or tag (press / to focus)..."
               aria-label="Search prompts"
             />
           </div>
@@ -105,14 +114,14 @@
         <div id="category-strip" class="category-strip" role="group" aria-label="Filter by category"></div>
 
         <div class="results-meta">
-          <span id="results-summary">Loading canonical prompt catalog...</span>
+          <span id="results-summary" aria-live="polite">Loading canonical prompt catalog...</span>
           <span>Click any prompt card to open the live variable studio</span>
         </div>
 
         <div id="prompt-grid" class="prompt-grid"></div>
 
         <div class="load-more-wrap">
-          <button id="load-more-btn" type="button" class="btn" style="display: none;">Load More Prompts</button>
+          <button id="load-more-btn" type="button" class="btn" hidden>Load More Prompts</button>
         </div>
       </div>
     </section>
@@ -180,51 +189,64 @@
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <span>&copy; 2026 ejesse.com · Powered by Master Prompt Library &amp; FastAPI on Vercel</span>
-      <div>
+      <span>&copy; 2026 ejesse.com · Powered by Master Prompt Library &amp; FastAPI</span>
+      <div class="footer-links">
+        <a href="https://prompts.ejesse.com" target="_blank" rel="noopener">Prompt Workbench</a>
         <a href="https://github.com/hockhocking/master-prompt-library" target="_blank" rel="noopener">Master Prompt Library</a>
-        &nbsp;·&nbsp;
         <a href="https://github.com/juicedUPDev/juicedUP-repo" target="_blank" rel="noopener">ejesse.com Repo</a>
-        &nbsp;·&nbsp;
         <a href="/health">Health Check</a>
       </div>
     </div>
   </footer>
 
-  <!-- Interactive Prompt Studio Modal -->
-  <div id="prompt-modal-backdrop" class="modal-backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-    <div class="modal-dialog">
-      <div class="modal-header">
-        <div>
-          <h2 id="modal-title" class="modal-title">Prompt Studio</h2>
-          <div id="modal-meta" class="modal-meta"></div>
-        </div>
-        <button id="modal-close-btn" type="button" class="btn btn-sm" aria-label="Close modal">Close</button>
+  <!-- Native Modal Prompt Studio -->
+  <dialog id="prompt-modal" class="prompt-dialog" closedby="any" aria-labelledby="modal-title">
+    <div class="modal-header">
+      <div>
+        <h1 id="modal-title" class="modal-title">Prompt Studio</h1>
+        <div id="modal-meta" class="modal-meta"></div>
       </div>
-      <div class="modal-body">
-        <div class="var-form-panel">
-          <h3>Governed Variables</h3>
-          <p id="modal-desc" class="var-help" style="margin-bottom: 14px;"></p>
-          <div id="var-form-fields"></div>
-          <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;">
-            <button id="fill-examples-btn" type="button" class="btn btn-sm">Fill Examples</button>
-            <button id="render-prompt-btn" type="button" class="btn btn-primary btn-sm">Render Prompt</button>
-          </div>
-        </div>
-        <div class="output-panel">
-          <div class="output-toolbar">
-            <h3 style="margin:0;">Template / Rendered Output</h3>
-            <div style="display:flex;gap:8px;">
-              <button id="toggle-raw-btn" type="button" class="btn btn-sm">Show Raw</button>
-              <button id="copy-prompt-btn" type="button" class="btn btn-primary btn-sm">Copy</button>
-            </div>
-          </div>
-          <pre id="template-output" class="template-pre"></pre>
-        </div>
+      <div class="modal-header-actions">
+        <button id="copy-link-btn" type="button" class="btn btn-sm">Share Link</button>
+        <button id="modal-close-btn" type="button" class="btn btn-sm" aria-label="Close prompt studio">Close</button>
       </div>
     </div>
-  </div>
+    <div class="modal-body">
+      <div class="var-form-panel">
+        <h2>Governed Variables</h2>
+        <p id="modal-desc" class="var-help modal-desc"></p>
+        <div id="var-form-fields"></div>
+        <div class="var-actions">
+          <button id="fill-examples-btn" type="button" class="btn btn-sm">Fill Examples</button>
+          <button id="render-prompt-btn" type="button" class="btn btn-primary btn-sm">Render Prompt</button>
+        </div>
+        <p class="shortcut-hint">Tip: Press <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd> to render &amp; copy.</p>
+      </div>
+      <div class="output-panel">
+        <div class="output-toolbar">
+          <div class="output-heading-group">
+            <h2>Template / Rendered Output</h2>
+            <span id="output-metrics" class="output-metrics"></span>
+          </div>
+          <div class="output-actions">
+            <button id="toggle-raw-btn" type="button" class="btn btn-sm">Show Raw</button>
+            <button id="download-md-btn" type="button" class="btn btn-sm">Download .md</button>
+            <button id="copy-prompt-btn" type="button" class="btn btn-primary btn-sm">Copy</button>
+          </div>
+        </div>
+        <pre id="template-output" class="template-pre"></pre>
+      </div>
+    </div>
+  </dialog>
 
-  <script src="/static/app.js"></script>
+  <div id="status-toast" class="status-toast" role="status" aria-live="polite" hidden></div>
+
+  <script defer src="/static/app.js"></script>
+  <script>
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+    window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };
+  </script>
+  <script defer src="/_vercel/insights/script.js"></script>
+  <script defer src="/_vercel/speed-insights/script.js"></script>
 </body>
 </html>

@@ -1,24 +1,48 @@
-from pathlib import Path
 import os
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from mangum import Mangum
 
+_DEFAULT_CORS_ORIGINS = [
+    "https://ejesse.com",
+    "https://www.ejesse.com",
+    "https://prompts.ejesse.com",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+]
+
+
+def _get_allowed_origins() -> list[str]:
+    raw = os.getenv("CORS_ALLOW_ORIGINS", "").strip()
+    if not raw:
+        return _DEFAULT_CORS_ORIGINS
+    return [origin.strip() for origin in raw.split(",") if origin.strip()]
+
+
+_FAVICON_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+    '<rect width="64" height="64" rx="14" fill="#0f6b56"/>'
+    '<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" '
+    'fill="#faf9f6" font-family="system-ui,sans-serif" font-size="34" font-weight="700">e</text>'
+    "</svg>"
+)
+
 app = FastAPI(
-    title="Maypo AI Consulting Platform",
-    description="Enterprise-grade AI consulting powered by advanced prompt engineering",
-    version="1.0.0",
+    title="ejesse.com — AI Consulting & Master Prompt Library",
+    description="Production AI consulting platform and canonical Master Prompt Library powered by FastAPI",
+    version="2.0.0",
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_get_allowed_origins(),
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -36,7 +60,17 @@ templates = Jinja2Templates(directory=str(templates_path))
 @app.get("/", response_class=HTMLResponse)
 async def root(request: Request):
     """Serve the main dashboard."""
-    return templates.TemplateResponse("index.html", {"request": request})
+    return templates.TemplateResponse(request, "index.html")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    """Serve an inline SVG favicon to avoid browser 404 errors."""
+    return Response(
+        content=_FAVICON_SVG,
+        media_type="image/svg+xml",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
 
 
 @app.get("/health")
@@ -110,5 +144,6 @@ handler = Mangum(app)
 if __name__ == "__main__":
     import uvicorn
 
+    host = os.getenv("HOST", "127.0.0.1")
     port = int(os.getenv("PORT", 8000))
-    uvicorn.run(app, host="0.0.0.0", port=port)
+    uvicorn.run(app, host=host, port=port)

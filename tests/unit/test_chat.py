@@ -1,6 +1,8 @@
 """Unit tests for chat router."""
+
 import sys
 from pathlib import Path
+
 from fastapi.testclient import TestClient
 
 # Add backend directory to sys.path
@@ -18,8 +20,8 @@ def test_create_context_cache():
         json={
             "model": "gemini-1.5-pro",
             "contents": ["System instructions and context docs"],
-            "ttl_minutes": 10
-        }
+            "ttl_minutes": 10,
+        },
     )
     assert response.status_code == 200
     data = response.json()
@@ -34,11 +36,11 @@ def test_stream_multimodal_chat():
             "messages": [
                 {
                     "role": "user",
-                    "parts": [{"text": "Hello, testing Gemini streaming!"}]
+                    "parts": [{"text": "Hello, testing Gemini streaming!"}],
                 }
             ],
-            "model": "gemini-1.5-flash"
-        }
+            "model": "gemini-1.5-flash",
+        },
     )
     assert response.status_code == 200
     assert "text/event-stream" in response.headers["content-type"]

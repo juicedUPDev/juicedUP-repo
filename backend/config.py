@@ -61,7 +61,12 @@ class FirestoreService:
         return [doc.to_dict() for doc in docs]
 
     def count(self) -> int:
-        return len(list(self.collection.stream()))
+        if hasattr(self.collection, "count"):
+            results = self.collection.count().get()
+            if results and results[0]:
+                return int(results[0][0].value)
+            return 0
+        return sum(1 for _ in self.collection.stream())
 
     def delete(self, document_id: str) -> None:
         self.collection.document(document_id).delete()
