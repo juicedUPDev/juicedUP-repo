@@ -1,0 +1,468 @@
+"""HustleHack 138-Card Database & Stack Engine API routes.
+
+Loads the SHA-256-verified canonical manifest synced from the Google Sheet
+`Periodic Table of Hustle - 138-Card Master Sheet` and exposes:
+  - Search & multi-facet filtering (`GET /api/cards`)
+  - Telemetry & aggregations (`GET /api/cards/stats`)
+  - Sync state inspection (`GET /api/cards/sync/status`)
+  - Live automated re-sync from Google Sheets (`POST /api/cards/sync`)
+  - Stack Engine synergy multiplier calculator (`POST /api/cards/loadout/calculate`)
+  - Preset loadouts (`GET /api/cards/presets`)
+  - Individual card inspection with synergy pairings (`GET /api/cards/{card_id}`)
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from fastapi import APIRouter, HTTPException, Query, status
+from pydantic import BaseModel, Field
+
+router = APIRouter(prefix="/api/cards", tags=["hustlehack-cards"])
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+REPO_ROOT = BACKEND_DIR.parent
+DATA_DIR = BACKEND_DIR / "data"
+MANIFEST_PATH = DATA_DIR / "hustlehack_cards_manifest.json"
+SYNC_STATE_PATH = DATA_DIR / "hustlehack_sync_state.json"
+
+PRESET_LOADOUTS: List[Dict[str, Any]] = [
+    {
+        "id": "arbitrage-sprint",
+        "name": "Arbitrage Sprint",
+        "description": "High-velocity inventory flipping and market inefficiency capture.",
+        "card_ids": ["HH005", "HH006", "HH013", "HH027", "HH101"],
+    },
+    {
+        "id": "burnout-shield",
+        "name": "Burnout Shield",
+        "description": "Sustainable ambition, deep sleep, and emotional discipline stack.",
+        "card_ids": ["HH007", "HH023", "HH040", "HH065", "HH080"],
+    },
+    {
+        "id": "juice-mode",
+        "name": "Juice Mode (Apex)",
+        "description": "Capstone + Secret Juice Edition + Legendary institutional leverage.",
+        "card_ids": ["HH001", "HH080", "HH132", "HH136", "HH138"],
+    },
+]
+
+
+class LoadoutRequest(BaseModel):
+    """Request payload for Stack Engine synergy calculation."""
+
+    card_ids: List[str] = Field(
+        ...,
+        min_length=1,
+        max_length=5,
+        description="Between 1 and 5 HustleHack card IDs (e.g. ['HH001', 'HH005', 'HH080']).",
+    )
+
+
+@lru_cache(maxsize=1)
+def _load_manifest() -> Dict[str, Any]:
+    if not MANIFEST_PATH.exists():
+        return {
+            "schema_version": "unavailable",
+            "title": "HustleHack 138-Card Database",
+            "spreadsheet_id": "",
+            "spreadsheet_url": "",
+            "synced_at": "",
+            "sheet_digest_sha256": "",
+            "bundle_sha256": "",
+            "total_cards": 0,
+            "aggregations": {
+                "blocks": {},
+                "rarities": {},
+                "series": {},
+                "periods": {},
+                "categories": {},
+            },
+            "cards": [],
+        }
+    return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def _load_sync_state() -> Dict[str, Any]:
+    if not SYNC_STATE_PATH.exists():
+        return {}
+    return json.loads(SYNC_STATE_PATH.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def _card_index() -> Dict[str, Dict[str, Any]]:
+    manifest = _load_manifest()
+    return {c["card_id"].upper(): c for c in manifest.get("cards", []) if "card_id" in c}
+
+
+def clear_card_caches() -> None:
+    """Clear LRU caches after a live sync updates the JSON manifest."""
+    _load_manifest.cache_clear()
+    _load_sync_state.cache_clear()
+    _card_index.cache_clear()
+
+
+def _tier_from_multiplier(multiplier: float) -> str:
+    if multiplier >= 5.0:
+        return "Apex Juice Tier"
+    if multiplier >= 3.5:
+        return "Legendary Stack Tier"
+    if multiplier >= 2.2:
+        return "Rare Synergy Tier"
+    return "Standard Tier"
+
+
+def calculate_loadout_synergy(cards: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Calculate compounding Stack Engine synergy multiplier for 1-5 cards."""
+    if not cards:
+        return {
+            "card_count": 0,
+            "base_multiplier": 1.0,
+            "block_diversity_bonus": 0.0,
+            "series_harmony_bonus": 0.0,
+            "compound_multiplier": 1.0,
+            "tier": "Standard Tier",
+            "blocks_covered": [],
+            "cards": [],
+        }
+
+    # Geometric-style weighted average of rarity multipliers scaled by stack size
+    rarity_sum = sum(float(c.get("rarity_multiplier", 1.0)) for c in cards)
+    base_multiplier = round(1.0 + (rarity_sum / max(len(cards), 1) - 0.5) * (0.45 + 0.25 * len(cards)), 2)
+
+    blocks = sorted({c.get("block", "") for c in cards if c.get("block")})
+    series_list = [c.get("series", "") for c in cards if c.get("series")]
+
+    # Cross-block diversity rewards balanced stacks (s + d + p + f)
+    block_diversity_bonus = round(max(0, len(blocks) - 1) * 0.45, 2)
+    # Series harmony rewards pairing cards from the same operational series
+    repeated_series = len(series_list) - len(set(series_list))
+    series_harmony_bonus = round(repeated_series * 0.25, 2)
+    # Secret Juice / Capstone apex bonus
+    apex_bonus = round(
+        sum(0.35 for c in cards if c.get("rarity_tier") in {"CAPSTONE", "LEGENDARY", "SECRET JUICE EDITION"}),
+        2,
+    )
+
+    compound = round(base_multiplier + block_diversity_bonus + series_harmony_bonus + apex_bonus, 2)
+
+    return {
+        "card_count": len(cards),
+        "base_multiplier": base_multiplier,
+        "block_diversity_bonus": block_diversity_bonus,
+        "series_harmony_bonus": series_harmony_bonus,
+        "apex_bonus": apex_bonus,
+        "compound_multiplier": compound,
+        "tier": _tier_from_multiplier(compound),
+        "blocks_covered": blocks,
+        "cards": [
+            {
+                "card_id": c["card_id"],
+                "card_name": c["card_name"],
+                "block": c["block"],
+                "rarity_tier": c["rarity_tier"],
+                "rarity_multiplier": c["rarity_multiplier"],
+                "elemental_symbol": c["elemental_symbol"],
+            }
+            for c in cards
+        ],
+    }
+
+
+def recommend_cards_for_consultation(
+    topic: str,
+    query: str,
+    limit: int = 3,
+) -> Dict[str, Any]:
+    """Match a consultation topic & query to top HustleHack cards + Stack Engine loadout."""
+    all_cards = _load_manifest().get("cards", [])
+    if not all_cards:
+        return {"cards": [], "loadout": calculate_loadout_synergy([])}
+
+    combined = f"{topic} {query}".lower()
+    tokens = {
+        tok
+        for tok in combined.replace("-", " ").replace("/", " ").split()
+        if len(tok) >= 3
+    }
+
+    topic_block_boosts: Dict[str, int] = {}
+    if any(k in combined for k in ("prompt", "api", "fastapi", "agent", "auto", "system", "code", "tech")):
+        topic_block_boosts["d"] = 4
+    if any(k in combined for k in ("cost", "flip", "monetiz", "revenue", "ebay", "arbitrage", "market", "capital")):
+        topic_block_boosts["p"] = 4
+        topic_block_boosts["d"] = max(topic_block_boosts.get("d", 0), 3)
+    if any(k in combined for k in ("security", "governance", "burnout", "focus", "mindset", "discipline", "sleep")):
+        topic_block_boosts["s"] = 4
+    if any(k in combined for k in ("hustle", "card", "loadout", "juice", "scale", "enterprise", "institutional")):
+        topic_block_boosts["f"] = 4
+
+    scored = []
+    for card in all_cards:
+        haystack = " ".join(
+            [
+                card.get("card_id", ""),
+                card.get("card_name", ""),
+                card.get("series_label", ""),
+                card.get("category", ""),
+                card.get("mission", ""),
+                card.get("quick_win", ""),
+                card.get("success_metric", ""),
+            ]
+        ).lower()
+
+        score = topic_block_boosts.get(card.get("block", ""), 0)
+        for tok in tokens:
+            if tok in haystack:
+                score += 3
+        if card.get("rarity_tier") in {"CAPSTONE", "LEGENDARY", "SECRET JUICE EDITION"}:
+            score += 2
+        elif card.get("rarity_tier") == "RARE":
+            score += 1
+        scored.append((score, card))
+
+    scored.sort(key=lambda item: (-item[0], item[1]["card_id"]))
+
+    # Encourage block diversity when selecting top cards
+    selected: List[Dict[str, Any]] = []
+    used_blocks = set()
+    for _, card in scored:
+        if len(selected) >= limit:
+            break
+        if len(selected) < limit - 1 and card["block"] in used_blocks and len(used_blocks) < 3:
+            continue
+        selected.append(card)
+        used_blocks.add(card["block"])
+
+    if len(selected) < limit:
+        selected_ids = {c["card_id"] for c in selected}
+        for _, card in scored:
+            if len(selected) >= limit:
+                break
+            if card["card_id"] not in selected_ids:
+                selected.append(card)
+                selected_ids.add(card["card_id"])
+
+    loadout = calculate_loadout_synergy(selected)
+    return {
+        "cards": [
+            {
+                "card_id": c["card_id"],
+                "card_name": c["card_name"],
+                "block": c["block"],
+                "block_label": c["block_label"],
+                "rarity_tier": c["rarity_tier"],
+                "rarity_multiplier": c["rarity_multiplier"],
+                "elemental_symbol": c["elemental_symbol"],
+                "quick_win": c["quick_win"],
+                "mission": c["mission"],
+            }
+            for c in selected
+        ],
+        "loadout": {
+            "card_ids": [c["card_id"] for c in selected],
+            "compound_multiplier": loadout["compound_multiplier"],
+            "tier": loadout["tier"],
+            "blocks_covered": loadout["blocks_covered"],
+            "cards_url": f"/cards?loadout={','.join(c['card_id'] for c in selected)}",
+        },
+    }
+
+
+def _recommended_pairings(card: Dict[str, Any], limit: int = 3) -> List[Dict[str, Any]]:
+    """Suggest complementary cards in the same series or complementary blocks."""
+    all_cards = _load_manifest().get("cards", [])
+    scored = []
+    for candidate in all_cards:
+        if candidate["card_id"] == card["card_id"]:
+            continue
+        score = 0
+        if candidate.get("series") == card.get("series"):
+            score += 3
+        if candidate.get("block") != card.get("block"):
+            score += 2
+        if candidate.get("period") == card.get("period"):
+            score += 1
+        if candidate.get("rarity_tier") in {"CAPSTONE", "LEGENDARY", "SECRET JUICE EDITION"}:
+            score += 1
+        scored.append((score, candidate))
+    scored.sort(key=lambda item: (-item[0], item[1]["card_id"]))
+    return [
+        {
+            "card_id": c["card_id"],
+            "card_name": c["card_name"],
+            "block": c["block"],
+            "series": c["series"],
+            "rarity_tier": c["rarity_tier"],
+            "elemental_symbol": c["elemental_symbol"],
+        }
+        for _, c in scored[:limit]
+    ]
+
+
+@router.get("/stats")
+async def get_card_stats():
+    """Return live telemetry and facet aggregations for the 138-card database."""
+    manifest = _load_manifest()
+    sync_state = _load_sync_state()
+    return {
+        "title": manifest.get("title"),
+        "schema_version": manifest.get("schema_version"),
+        "total_cards": manifest.get("total_cards", 0),
+        "synced_at": manifest.get("synced_at") or sync_state.get("last_synced_at", ""),
+        "sheet_digest_sha256": manifest.get("sheet_digest_sha256", ""),
+        "bundle_sha256": manifest.get("bundle_sha256", ""),
+        "spreadsheet_id": manifest.get("spreadsheet_id", ""),
+        "spreadsheet_url": manifest.get("spreadsheet_url", ""),
+        "aggregations": manifest.get("aggregations", {}),
+    }
+
+
+@router.get("/sync/status")
+async def get_sync_status():
+    """Return the latest Google Sheets synchronization state."""
+    return _load_sync_state()
+
+
+@router.post("/sync")
+async def trigger_sync():
+    """Trigger an automated live sync from the Google Sheet into backend/data/."""
+    scripts_dir = str(REPO_ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    try:
+        import sync_hustlehack_cards  # type: ignore
+
+        result = sync_hustlehack_cards.run_sync()
+        clear_card_caches()
+        return result
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Automated Google Sheets sync failed: {exc}",
+        ) from exc
+
+
+@router.get("/presets")
+async def get_preset_loadouts():
+    """Return curated Stack Engine loadout presets with pre-calculated synergy."""
+    index = _card_index()
+    enriched = []
+    for preset in PRESET_LOADOUTS:
+        resolved = [index[cid] for cid in preset["card_ids"] if cid in index]
+        synergy = calculate_loadout_synergy(resolved)
+        enriched.append(
+            {
+                **preset,
+                "compound_multiplier": synergy["compound_multiplier"],
+                "tier": synergy["tier"],
+            }
+        )
+    return {"presets": enriched}
+
+
+@router.post("/loadout/calculate")
+async def calculate_loadout(payload: LoadoutRequest):
+    """Calculate Stack Engine synergy multiplier for 1-5 selected card IDs."""
+    index = _card_index()
+    seen = set()
+    selected: List[Dict[str, Any]] = []
+    missing: List[str] = []
+
+    for raw_id in payload.card_ids:
+        cid = raw_id.strip().upper()
+        if cid in seen:
+            continue
+        seen.add(cid)
+        card = index.get(cid)
+        if card is None:
+            missing.append(cid)
+        else:
+            selected.append(card)
+
+    if missing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Unknown card ID(s): {', '.join(missing)}",
+        )
+
+    return calculate_loadout_synergy(selected)
+
+
+@router.get("")
+@router.get("/")
+async def list_cards(
+    q: Optional[str] = Query(default=None, description="Full-text search across ID, name, mission, quick win, symbol"),
+    block: Optional[str] = Query(default=None, description="Filter by periodic block (s, d, p, f)"),
+    rarity: Optional[str] = Query(default=None, description="Filter by rarity pool tier"),
+    series: Optional[str] = Query(default=None, description="Filter by series code (100-700)"),
+    period: Optional[int] = Query(default=None, ge=1, le=7, description="Filter by periodic table period"),
+    group: Optional[int] = Query(default=None, ge=1, le=18, description="Filter by periodic table group"),
+    category: Optional[str] = Query(default=None, description="Filter by category"),
+    limit: int = Query(default=138, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+):
+    """Search and filter the HustleHack 138-Card Database."""
+    manifest = _load_manifest()
+    cards = manifest.get("cards", [])
+
+    if block:
+        b = block.strip().lower()
+        cards = [c for c in cards if c.get("block", "").lower() == b]
+    if rarity:
+        r = rarity.strip().upper()
+        cards = [c for c in cards if c.get("rarity_tier", "").upper() == r]
+    if series:
+        s = series.strip()
+        cards = [c for c in cards if str(c.get("series", "")) == s]
+    if period is not None:
+        cards = [c for c in cards if c.get("period") == period]
+    if group is not None:
+        cards = [c for c in cards if c.get("group") == group]
+    if category:
+        cat = category.strip().lower()
+        cards = [c for c in cards if cat in c.get("category", "").lower()]
+    if q:
+        needle = q.strip().lower()
+        cards = [
+            c
+            for c in cards
+            if needle in c.get("card_id", "").lower()
+            or needle in c.get("card_name", "").lower()
+            or needle in c.get("unified_index", "").lower()
+            or needle in c.get("elemental_symbol", "").lower()
+            or needle in c.get("mission", "").lower()
+            or needle in c.get("quick_win", "").lower()
+            or needle in c.get("category", "").lower()
+            or needle in c.get("series_label", "").lower()
+        ]
+
+    total = len(cards)
+    sliced = cards[offset : offset + limit]
+    return {
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "synced_at": manifest.get("synced_at", ""),
+        "cards": sliced,
+    }
+
+
+@router.get("/{card_id}")
+async def get_card_detail(card_id: str):
+    """Fetch a single HustleHack card by ID along with recommended synergy pairings."""
+    card = _card_index().get(card_id.strip().upper())
+    if card is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Card '{card_id}' not found in HustleHack 138-Card Database.",
+        )
+    return {
+        **card,
+        "recommended_pairings": _recommended_pairings(card),
+    }

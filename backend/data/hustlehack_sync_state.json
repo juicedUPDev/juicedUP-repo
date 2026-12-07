@@ -1,0 +1,31 @@
+{
+  "spreadsheet_id": "1KyXw0iL7kmoeLXrQi97A1aKupuNKwU3mkyeac13Hha0",
+  "spreadsheet_url": "https://docs.google.com/spreadsheets/d/1KyXw0iL7kmoeLXrQi97A1aKupuNKwU3mkyeac13Hha0/edit",
+  "drive_folder_id": "1d8lLhAr5kizkZeQnfg9RUePFFIBE2QMp",
+  "last_synced_at": "2026-12-07T03:06:46Z",
+  "sheet_digest_sha256": "7df41b8602050cb3fa639feda074b997af5a295d53079b88f21cc11c038bea4b",
+  "bundle_sha256": "2449bb35965dad7a914a409e5760001bea20700348d6cb826fbe9ca00490b869",
+  "card_count": 138,
+  "blocks": {
+    "d": 53,
+    "p": 31,
+    "s": 41,
+    "f": 13
+  },
+  "rarities": {
+    "CAPSTONE": 1,
+    "BASE": 99,
+    "RARE": 25,
+    "SECRET JUICE EDITION": 12,
+    "LEGENDARY": 1
+  },
+  "series": {
+    "100": 28,
+    "200": 12,
+    "300": 27,
+    "400": 26,
+    "500": 25,
+    "600": 7,
+    "700": 13
+  }
+}
