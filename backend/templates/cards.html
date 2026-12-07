@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/cards.css" />
+  <link rel="stylesheet" href="/static/cards.css?v={{ release.git_sha_short }}" />
 </head>
 <body>
   <header class="site-header">
@@ -194,6 +194,6 @@
     </div>
   </dialog>
 
-  <script src="/static/cards.js" defer></script>
+  <script src="/static/cards.js?v={{ release.git_sha_short }}" defer></script>
 </body>
 </html>

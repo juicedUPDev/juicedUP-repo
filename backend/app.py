@@ -228,7 +228,12 @@ async def root(request: Request):
 @app.get("/cards", response_class=HTMLResponse)
 async def hustlehack_cards_page(request: Request):
     """Serve the HustleHack 138-Card Database & Stack Engine UI."""
-    response = templates.TemplateResponse(request=request, name="cards.html")
+    release = _load_release_metadata()
+    response = templates.TemplateResponse(
+        request=request,
+        name="cards.html",
+        context={"release": release},
+    )
     response.headers["Cache-Control"] = (
         "public, max-age=120, s-maxage=86400, stale-while-revalidate=604800"
     )

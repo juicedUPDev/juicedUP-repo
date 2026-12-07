@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="/static/styles.css?v={{ release.git_sha_short }}" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -430,7 +430,7 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
 
   <div id="status-toast" class="status-toast" role="status" aria-live="polite" hidden></div>
 
-  <script defer src="/static/app.js"></script>
+  <script defer src="/static/app.js?v={{ release.git_sha_short }}"></script>
   {% if is_vercel %}
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
