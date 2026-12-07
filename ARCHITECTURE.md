@@ -65,7 +65,7 @@ graph LR
 
   %% Async flows (explicit)
   PROCESS -->|enqueue (async)| QUEUE
-  QUEUE -->>|worker pull| PROCESS
+  QUEUE -.->|worker pull| PROCESS
   PROCESS -->|store media| STORAGE
   PROCESS -->|call| EXTSVC
 
