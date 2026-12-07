@@ -97,7 +97,9 @@ def _load_sync_state() -> Dict[str, Any]:
 @lru_cache(maxsize=1)
 def _card_index() -> Dict[str, Dict[str, Any]]:
     manifest = _load_manifest()
-    return {c["card_id"].upper(): c for c in manifest.get("cards", []) if "card_id" in c}
+    return {
+        c["card_id"].upper(): c for c in manifest.get("cards", []) if "card_id" in c
+    }
 
 
 def clear_card_caches() -> None:
@@ -133,7 +135,9 @@ def calculate_loadout_synergy(cards: List[Dict[str, Any]]) -> Dict[str, Any]:
 
     # Geometric-style weighted average of rarity multipliers scaled by stack size
     rarity_sum = sum(float(c.get("rarity_multiplier", 1.0)) for c in cards)
-    base_multiplier = round(1.0 + (rarity_sum / max(len(cards), 1) - 0.5) * (0.45 + 0.25 * len(cards)), 2)
+    base_multiplier = round(
+        1.0 + (rarity_sum / max(len(cards), 1) - 0.5) * (0.45 + 0.25 * len(cards)), 2
+    )
 
     blocks = sorted({c.get("block", "") for c in cards if c.get("block")})
     series_list = [c.get("series", "") for c in cards if c.get("series")]
@@ -145,11 +149,17 @@ def calculate_loadout_synergy(cards: List[Dict[str, Any]]) -> Dict[str, Any]:
     series_harmony_bonus = round(repeated_series * 0.25, 2)
     # Secret Juice / Capstone apex bonus
     apex_bonus = round(
-        sum(0.35 for c in cards if c.get("rarity_tier") in {"CAPSTONE", "LEGENDARY", "SECRET JUICE EDITION"}),
+        sum(
+            0.35
+            for c in cards
+            if c.get("rarity_tier") in {"CAPSTONE", "LEGENDARY", "SECRET JUICE EDITION"}
+        ),
         2,
     )
 
-    compound = round(base_multiplier + block_diversity_bonus + series_harmony_bonus + apex_bonus, 2)
+    compound = round(
+        base_multiplier + block_diversity_bonus + series_harmony_bonus + apex_bonus, 2
+    )
 
     return {
         "card_count": len(cards),
@@ -174,6 +184,116 @@ def calculate_loadout_synergy(cards: List[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
+_BLOCK_KEYWORD_BOOSTS = (
+    ("d", 4, ("prompt", "api", "fastapi", "agent", "auto", "system", "code", "tech")),
+    (
+        "p",
+        4,
+        (
+            "cost",
+            "flip",
+            "monetiz",
+            "revenue",
+            "ebay",
+            "arbitrage",
+            "market",
+            "capital",
+        ),
+    ),
+    (
+        "d",
+        3,
+        (
+            "cost",
+            "flip",
+            "monetiz",
+            "revenue",
+            "ebay",
+            "arbitrage",
+            "market",
+            "capital",
+        ),
+    ),
+    (
+        "s",
+        4,
+        (
+            "security",
+            "governance",
+            "burnout",
+            "focus",
+            "mindset",
+            "discipline",
+            "sleep",
+        ),
+    ),
+    (
+        "f",
+        4,
+        ("hustle", "card", "loadout", "juice", "scale", "enterprise", "institutional"),
+    ),
+)
+
+
+def _compute_topic_block_boosts(combined: str) -> Dict[str, int]:
+    boosts: Dict[str, int] = {}
+    for block, pts, keywords in _BLOCK_KEYWORD_BOOSTS:
+        if any(k in combined for k in keywords):
+            boosts[block] = max(boosts.get(block, 0), pts)
+    return boosts
+
+
+def _score_consultation_card(
+    card: Dict[str, Any],
+    tokens: set,
+    topic_block_boosts: Dict[str, int],
+) -> int:
+    haystack = " ".join(
+        [
+            card.get("card_id", ""),
+            card.get("card_name", ""),
+            card.get("series_label", ""),
+            card.get("category", ""),
+            card.get("mission", ""),
+            card.get("quick_win", ""),
+            card.get("success_metric", ""),
+        ]
+    ).lower()
+    score = topic_block_boosts.get(card.get("block", ""), 0)
+    score += 3 * sum(1 for tok in tokens if tok in haystack)
+    rarity = card.get("rarity_tier")
+    if rarity in {"CAPSTONE", "LEGENDARY", "SECRET JUICE EDITION"}:
+        score += 2
+    elif rarity == "RARE":
+        score += 1
+    return score
+
+
+def _select_diverse_cards(scored: List[tuple], limit: int) -> List[Dict[str, Any]]:
+    selected: List[Dict[str, Any]] = []
+    used_blocks = set()
+    for _, card in scored:
+        if len(selected) >= limit:
+            return selected
+        if (
+            len(selected) < limit - 1
+            and card["block"] in used_blocks
+            and len(used_blocks) < 3
+        ):
+            continue
+        selected.append(card)
+        used_blocks.add(card["block"])
+
+    selected_ids = {c["card_id"] for c in selected}
+    for _, card in scored:
+        if len(selected) >= limit:
+            break
+        if card["card_id"] not in selected_ids:
+            selected.append(card)
+            selected_ids.add(card["card_id"])
+    return selected
+
+
 def recommend_cards_for_consultation(
     topic: str,
     query: str,
@@ -190,63 +310,13 @@ def recommend_cards_for_consultation(
         for tok in combined.replace("-", " ").replace("/", " ").split()
         if len(tok) >= 3
     }
-
-    topic_block_boosts: Dict[str, int] = {}
-    if any(k in combined for k in ("prompt", "api", "fastapi", "agent", "auto", "system", "code", "tech")):
-        topic_block_boosts["d"] = 4
-    if any(k in combined for k in ("cost", "flip", "monetiz", "revenue", "ebay", "arbitrage", "market", "capital")):
-        topic_block_boosts["p"] = 4
-        topic_block_boosts["d"] = max(topic_block_boosts.get("d", 0), 3)
-    if any(k in combined for k in ("security", "governance", "burnout", "focus", "mindset", "discipline", "sleep")):
-        topic_block_boosts["s"] = 4
-    if any(k in combined for k in ("hustle", "card", "loadout", "juice", "scale", "enterprise", "institutional")):
-        topic_block_boosts["f"] = 4
-
-    scored = []
-    for card in all_cards:
-        haystack = " ".join(
-            [
-                card.get("card_id", ""),
-                card.get("card_name", ""),
-                card.get("series_label", ""),
-                card.get("category", ""),
-                card.get("mission", ""),
-                card.get("quick_win", ""),
-                card.get("success_metric", ""),
-            ]
-        ).lower()
-
-        score = topic_block_boosts.get(card.get("block", ""), 0)
-        for tok in tokens:
-            if tok in haystack:
-                score += 3
-        if card.get("rarity_tier") in {"CAPSTONE", "LEGENDARY", "SECRET JUICE EDITION"}:
-            score += 2
-        elif card.get("rarity_tier") == "RARE":
-            score += 1
-        scored.append((score, card))
-
+    topic_block_boosts = _compute_topic_block_boosts(combined)
+    scored = [
+        (_score_consultation_card(card, tokens, topic_block_boosts), card)
+        for card in all_cards
+    ]
     scored.sort(key=lambda item: (-item[0], item[1]["card_id"]))
-
-    # Encourage block diversity when selecting top cards
-    selected: List[Dict[str, Any]] = []
-    used_blocks = set()
-    for _, card in scored:
-        if len(selected) >= limit:
-            break
-        if len(selected) < limit - 1 and card["block"] in used_blocks and len(used_blocks) < 3:
-            continue
-        selected.append(card)
-        used_blocks.add(card["block"])
-
-    if len(selected) < limit:
-        selected_ids = {c["card_id"] for c in selected}
-        for _, card in scored:
-            if len(selected) >= limit:
-                break
-            if card["card_id"] not in selected_ids:
-                selected.append(card)
-                selected_ids.add(card["card_id"])
+    selected = _select_diverse_cards(scored, limit)
 
     loadout = calculate_loadout_synergy(selected)
     return {
@@ -288,7 +358,11 @@ def _recommended_pairings(card: Dict[str, Any], limit: int = 3) -> List[Dict[str
             score += 2
         if candidate.get("period") == card.get("period"):
             score += 1
-        if candidate.get("rarity_tier") in {"CAPSTONE", "LEGENDARY", "SECRET JUICE EDITION"}:
+        if candidate.get("rarity_tier") in {
+            "CAPSTONE",
+            "LEGENDARY",
+            "SECRET JUICE EDITION",
+        }:
             score += 1
         scored.append((score, candidate))
     scored.sort(key=lambda item: (-item[0], item[1]["card_id"]))
@@ -397,12 +471,25 @@ async def calculate_loadout(payload: LoadoutRequest):
 @router.get("")
 @router.get("/")
 async def list_cards(
-    q: Optional[str] = Query(default=None, description="Full-text search across ID, name, mission, quick win, symbol"),
-    block: Optional[str] = Query(default=None, description="Filter by periodic block (s, d, p, f)"),
-    rarity: Optional[str] = Query(default=None, description="Filter by rarity pool tier"),
-    series: Optional[str] = Query(default=None, description="Filter by series code (100-700)"),
-    period: Optional[int] = Query(default=None, ge=1, le=7, description="Filter by periodic table period"),
-    group: Optional[int] = Query(default=None, ge=1, le=18, description="Filter by periodic table group"),
+    q: Optional[str] = Query(
+        default=None,
+        description="Full-text search across ID, name, mission, quick win, symbol",
+    ),
+    block: Optional[str] = Query(
+        default=None, description="Filter by periodic block (s, d, p, f)"
+    ),
+    rarity: Optional[str] = Query(
+        default=None, description="Filter by rarity pool tier"
+    ),
+    series: Optional[str] = Query(
+        default=None, description="Filter by series code (100-700)"
+    ),
+    period: Optional[int] = Query(
+        default=None, ge=1, le=7, description="Filter by periodic table period"
+    ),
+    group: Optional[int] = Query(
+        default=None, ge=1, le=18, description="Filter by periodic table group"
+    ),
     category: Optional[str] = Query(default=None, description="Filter by category"),
     limit: int = Query(default=138, ge=1, le=200),
     offset: int = Query(default=0, ge=0),

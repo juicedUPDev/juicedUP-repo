@@ -74,8 +74,8 @@ def _detect_platform() -> str:
 
 def _load_release_metadata() -> Dict[str, Any]:
     data: Dict[str, Any] = {
-        "version": "2.1.0",
-        "tag": "v2.1.0-ejesse-production-restore",
+        "version": "2.1.1",
+        "tag": "v2.1.1-canon-sync",
         "last_known_good_tag": "last-known-good",
         "previous_working_vercel_sha": "1c2fd1d43125fff5c6af0c9a0ab5ebf709855e6b",
         "previous_working_vercel_tag": "last-working-vercel-2026-07-07",

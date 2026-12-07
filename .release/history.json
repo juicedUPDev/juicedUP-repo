@@ -38,6 +38,18 @@
       "smoke_verified": true,
       "status": "verified-known-good",
       "notes": "Live Render production deploy verified 9/9 smoke checks at https://ejesse-com.onrender.com (service srv-dcasvmh7lnhs73co2mig)."
+    },
+    {
+      "version": "2.1.1",
+      "git_sha": "a3ab5c9",
+      "git_tag": "v2.1.1-canon-sync",
+      "timestamp": "2026-12-07T06:11:30Z",
+      "platform": "render",
+      "vercel_deployment_url": null,
+      "render_deploy_id": "dep-dcasvmp7lnhs73co2neg",
+      "smoke_verified": true,
+      "status": "verified-known-good",
+      "notes": "Synchronized Master Prompt Library SST v2026.12.6 (386 prompts, 13 governed .agents/skills/) and restored 100% green CI/CD pipeline."
     }
   ]
 }

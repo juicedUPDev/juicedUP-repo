@@ -1,7 +1,7 @@
 """Unit & API tests for the HustleHack 138-Card Database & Stack Engine."""
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -11,8 +11,9 @@ if str(REPO_ROOT) not in sys.path:
 if str(REPO_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-from backend.app import app  # noqa: E402
 import sync_hustlehack_cards  # noqa: E402
+
+from backend.app import app  # noqa: E402
 
 client = TestClient(app)
 
