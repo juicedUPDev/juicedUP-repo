@@ -42,7 +42,7 @@ def test_health_and_favicon_endpoints():
     assert health.status_code == 200
     body = health.json()
     assert body["status"] == "healthy"
-    assert body["version"] == "2.1.0"
+    assert body["version"] == "2.1.1"
     assert body["last_known_good_tag"] == "last-known-good"
     assert body["prompt_count"] == 386
 

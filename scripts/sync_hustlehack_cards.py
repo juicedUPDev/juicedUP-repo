@@ -68,10 +68,20 @@ def _parse_int(value: Optional[str], default: int = 0) -> int:
 
 def export_sheet_to_csv(spreadsheet_id: str = SPREADSHEET_ID) -> Path:
     """Export the Google Sheet to a temporary CSV file using the gdrive CLI."""
-    tmp = tempfile.NamedTemporaryFile(prefix="hustlehack_138_", suffix=".csv", delete=False)
+    tmp = tempfile.NamedTemporaryFile(
+        prefix="hustlehack_138_", suffix=".csv", delete=False
+    )
     tmp.close()
     out_path = Path(tmp.name)
-    cmd = ["gdrive", "readonly", "export", spreadsheet_id, str(out_path), "--format", "csv"]
+    cmd = [
+        "gdrive",
+        "readonly",
+        "export",
+        spreadsheet_id,
+        str(out_path),
+        "--format",
+        "csv",
+    ]
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         out_path.unlink(missing_ok=True)
@@ -107,7 +117,9 @@ def parse_cards_csv(csv_path: Path) -> Tuple[List[Dict[str, Any]], str]:
                 "card_id": card_id,
                 "unified_index": (row.get("Unified Index") or "").strip(),
                 "card_name": (row.get("Card Name") or "").strip(),
-                "rarity_display": (row.get("Rarity Display Label") or rarity_tier).strip(),
+                "rarity_display": (
+                    row.get("Rarity Display Label") or rarity_tier
+                ).strip(),
                 "rarity_tier": rarity_tier,
                 "rarity_multiplier": RARITY_MULTIPLIERS.get(rarity_tier, 1.00),
                 "series": series,
@@ -127,7 +139,11 @@ def parse_cards_csv(csv_path: Path) -> Tuple[List[Dict[str, Any]], str]:
             }
             cards.append(card)
 
-    cards.sort(key=lambda c: int(c["card_id"].replace("HH", "")) if c["card_id"][2:].isdigit() else 9999)
+    cards.sort(
+        key=lambda c: (
+            int(c["card_id"].replace("HH", "")) if c["card_id"][2:].isdigit() else 9999
+        )
+    )
     return cards, digest
 
 
@@ -143,9 +159,13 @@ def build_manifest(
     rarity_counts = dict(Counter(c["rarity_tier"] for c in cards))
     series_counts = dict(sorted(Counter(c["series"] for c in cards).items()))
     period_counts = dict(sorted(Counter(str(c["period"]) for c in cards).items()))
-    category_counts = dict(sorted(Counter(c["category"] for c in cards if c["category"]).items()))
+    category_counts = dict(
+        sorted(Counter(c["category"] for c in cards if c["category"]).items())
+    )
 
-    canonical_json = json.dumps(cards, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    canonical_json = json.dumps(cards, sort_keys=True, separators=(",", ":")).encode(
+        "utf-8"
+    )
     bundle_sha256 = hashlib.sha256(canonical_json).hexdigest()
 
     manifest = {
@@ -207,9 +227,9 @@ def run_sync(
         previous_digest = ""
         if SYNC_STATE_PATH.exists():
             try:
-                previous_digest = json.loads(SYNC_STATE_PATH.read_text(encoding="utf-8")).get(
-                    "bundle_sha256", ""
-                )
+                previous_digest = json.loads(
+                    SYNC_STATE_PATH.read_text(encoding="utf-8")
+                ).get("bundle_sha256", "")
             except json.JSONDecodeError:
                 previous_digest = ""
 
@@ -217,8 +237,14 @@ def run_sync(
 
         if not dry_run and not check_only:
             DATA_DIR.mkdir(parents=True, exist_ok=True)
-            MANIFEST_PATH.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-            SYNC_STATE_PATH.write_text(json.dumps(sync_state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            MANIFEST_PATH.write_text(
+                json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+            SYNC_STATE_PATH.write_text(
+                json.dumps(sync_state, indent=2, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
 
         return {
             "status": "drift_detected" if (check_only and changed) else "synced",
@@ -236,11 +262,28 @@ def run_sync(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Sync HustleHack 138-Card Master Sheet into backend/data/.")
-    parser.add_argument("--spreadsheet-id", default=SPREADSHEET_ID, help="Google Sheet file ID")
-    parser.add_argument("--csv", type=Path, default=None, help="Optional local CSV path instead of live gdrive export")
-    parser.add_argument("--dry-run", action="store_true", help="Parse and validate without writing files")
-    parser.add_argument("--check", action="store_true", help="Exit with code 2 if remote sheet differs from local manifest")
+    parser = argparse.ArgumentParser(
+        description="Sync HustleHack 138-Card Master Sheet into backend/data/."
+    )
+    parser.add_argument(
+        "--spreadsheet-id", default=SPREADSHEET_ID, help="Google Sheet file ID"
+    )
+    parser.add_argument(
+        "--csv",
+        type=Path,
+        default=None,
+        help="Optional local CSV path instead of live gdrive export",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Parse and validate without writing files",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Exit with code 2 if remote sheet differs from local manifest",
+    )
     args = parser.parse_args()
 
     result = run_sync(

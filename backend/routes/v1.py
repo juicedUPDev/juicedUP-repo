@@ -317,7 +317,9 @@ async def create_consultation(request: ConsultationRequest):
             from backend.routes.cards import recommend_cards_for_consultation
         except ImportError:
             from routes.cards import recommend_cards_for_consultation
-        card_match = recommend_cards_for_consultation(request.topic, request.query, limit=3)
+        card_match = recommend_cards_for_consultation(
+            request.topic, request.query, limit=3
+        )
         recommended_cards = card_match.get("cards", [])
         recommended_loadout = card_match.get("loadout")
     except Exception:
