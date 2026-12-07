@@ -225,6 +225,16 @@ async def root(request: Request):
     return response
 
 
+@app.get("/cards", response_class=HTMLResponse)
+async def hustlehack_cards_page(request: Request):
+    """Serve the HustleHack 138-Card Database & Stack Engine UI."""
+    response = templates.TemplateResponse(request=request, name="cards.html")
+    response.headers["Cache-Control"] = (
+        "public, max-age=120, s-maxage=86400, stale-while-revalidate=604800"
+    )
+    return response
+
+
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():
     """Serve an inline SVG favicon to avoid browser 404 errors."""
@@ -261,6 +271,12 @@ async def sitemap_xml():
         "    <lastmod>2026-12-06</lastmod>\n"
         "    <changefreq>weekly</changefreq>\n"
         "    <priority>1.0</priority>\n"
+        "  </url>\n"
+        "  <url>\n"
+        "    <loc>https://ejesse.com/cards</loc>\n"
+        "    <lastmod>2026-12-06</lastmod>\n"
+        "    <changefreq>weekly</changefreq>\n"
+        "    <priority>0.9</priority>\n"
         "  </url>\n"
         "</urlset>\n"
     )
@@ -351,6 +367,15 @@ try:
     app.include_router(chat_router)
 except ImportError as e:
     print(f"Warning: Could not import chat router: {e}")
+
+try:
+    try:
+        from backend.routes.cards import router as cards_router
+    except ImportError:
+        from routes.cards import router as cards_router
+    app.include_router(cards_router)
+except ImportError as e:
+    print(f"Warning: Could not import cards router: {e}")
 
 
 if __name__ == "__main__":

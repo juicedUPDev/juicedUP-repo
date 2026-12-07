@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>HustleHack 138-Card Database &amp; Stack Engine · ejesse.com</title>
+  <meta name="description" content="Automated HustleHack 138-Card Database synced from the Periodic Table of Hustle Google Sheet with live Stack Engine synergy multiplier calculation." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/cards.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/cards" class="brand">
+        <span class="brand-mark">HH</span>
+        <span>HustleHack</span>
+        <span class="brand-tag">138-Card Database</span>
+      </a>
+      <nav aria-label="Primary navigation">
+        <ul class="nav-links">
+          <li><a href="/">Prompt Library</a></li>
+          <li><a href="/cards" aria-current="page">Card Database</a></li>
+          <li><a href="/docs" target="_blank" rel="noopener">OpenAPI Docs</a></li>
+        </ul>
+      </nav>
+      <div class="header-actions">
+        <button id="sync-now-btn" type="button" class="btn btn-primary btn-sm">
+          Sync from Google Sheets
+        </button>
+        <button id="export-json-btn" type="button" class="btn btn-sm">
+          Export JSON
+        </button>
+        <button id="theme-toggle-btn" type="button" class="btn btn-sm" aria-label="Toggle color theme">
+          Theme
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-shell">
+    <!-- Hero & Sync Telemetry -->
+    <section class="hero-band">
+      <div class="hero-copy">
+        <div class="kicker">PARADIGM_002 · PERIODIC TABLE OF HUSTLE</div>
+        <h1>HustleHack 138-Card Database &amp; Stack Engine</h1>
+        <p class="lead">
+          Canonical strategy taxonomy synced directly from your <strong>138-Card Master Google Sheet</strong>.
+          Search across 4 periodic blocks, inspect operational quick-win protocols, and stack up to 5 cards to compute live compounding synergy multipliers.
+        </p>
+        <div id="sync-banner" class="sync-banner" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="sync-status-text">Loading database telemetry…</span>
+        </div>
+      </div>
+
+      <aside class="telemetry-card" aria-label="Database telemetry">
+        <div class="telemetry-grid">
+          <div class="metric">
+            <div id="stat-total-cards" class="metric-value">138</div>
+            <div class="metric-label">Synced Cards</div>
+          </div>
+          <div class="metric">
+            <div id="stat-blocks-count" class="metric-value">4</div>
+            <div class="metric-label">Periodic Blocks</div>
+          </div>
+          <div class="metric">
+            <div id="stat-series-count" class="metric-value">7</div>
+            <div class="metric-label">Series (100–700)</div>
+          </div>
+          <div class="metric">
+            <div id="stat-rare-plus" class="metric-value">39</div>
+            <div class="metric-label">Rare / Apex Cards</div>
+          </div>
+        </div>
+        <div class="telemetry-meta">
+          <span id="stat-digest" class="mono">SHA-256: verifying…</span>
+          <a id="sheet-source-link" href="#" target="_blank" rel="noopener">Open Source Sheet ↗</a>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Active Loadout Dock (Stack Engine) -->
+    <section class="loadout-dock" aria-label="Active Loadout Stack Engine">
+      <div class="loadout-header">
+        <div>
+          <h2>Active Loadout Dock <span id="loadout-count" class="badge-pill">0 / 5</span></h2>
+          <p class="muted">Select up to 5 cards below or activate a preset to calculate compounding synergy.</p>
+        </div>
+        <div class="preset-bar" id="preset-buttons">
+          <!-- Populated dynamically from /api/cards/presets -->
+        </div>
+      </div>
+
+      <div class="loadout-body">
+        <div id="loadout-slots" class="loadout-slots">
+          <div class="slot-empty">No cards stacked yet — click "+ Stack" on any card or pick a preset above.</div>
+        </div>
+        <div class="synergy-readout">
+          <div class="synergy-label">Compound Synergy</div>
+          <div id="synergy-multiplier" class="synergy-value">1.00x</div>
+          <div id="synergy-tier" class="synergy-tier">Standard Tier</div>
+          <div id="synergy-breakdown" class="synergy-breakdown mono">Base 1.00x · Diversity +0.00</div>
+          <button id="clear-loadout-btn" type="button" class="btn btn-sm btn-ghost">Reset Loadout</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Search & Multi-Facet Filter Controls -->
+    <section class="controls-panel" aria-label="Search and filter cards">
+      <div class="search-row">
+        <div class="search-wrap">
+          <input
+            id="card-search-input"
+            type="search"
+            class="search-input"
+            placeholder="Search 138 cards by ID (HH001), name, symbol (d-Sju), mission, or quick win…"
+            aria-label="Search HustleHack cards"
+          />
+        </div>
+        <select id="rarity-filter" class="select-control" aria-label="Filter by rarity">
+          <option value="">All Rarities</option>
+          <option value="BASE">BASE</option>
+          <option value="RARE">RARE</option>
+          <option value="SECRET JUICE EDITION">SECRET JUICE EDITION</option>
+          <option value="LEGENDARY">LEGENDARY</option>
+          <option value="CAPSTONE">CAPSTONE</option>
+        </select>
+        <select id="series-filter" class="select-control" aria-label="Filter by series">
+          <option value="">All Series</option>
+          <option value="100">100 - Mindset &amp; Vision</option>
+          <option value="200">200 - Energy &amp; Recovery</option>
+          <option value="300">300 - Tech &amp; Productivity</option>
+          <option value="400">400 - Capital &amp; Liquidity</option>
+          <option value="500">500 - Market Arbitrage &amp; Flips</option>
+          <option value="600">600 - Evergreen Stability</option>
+          <option value="700">700 - Institutional &amp; Secret Juice</option>
+        </select>
+        <select id="period-filter" class="select-control" aria-label="Filter by period">
+          <option value="">All Periods</option>
+          <option value="1">Period 1</option>
+          <option value="2">Period 2</option>
+          <option value="3">Period 3</option>
+          <option value="4">Period 4</option>
+          <option value="5">Period 5</option>
+          <option value="6">Period 6</option>
+        </select>
+      </div>
+
+      <div class="filter-bar">
+        <div class="block-pills" role="group" aria-label="Filter by periodic block">
+          <button type="button" class="pill active" data-block="">ALL (138)</button>
+          <button type="button" class="pill pill-s" data-block="s">s-Block · Mindset</button>
+          <button type="button" class="pill pill-d" data-block="d">d-Block · Tech &amp; Capital</button>
+          <button type="button" class="pill pill-p" data-block="p">p-Block · Flips &amp; Stability</button>
+          <button type="button" class="pill pill-f" data-block="f">f-Block · Secret Juice</button>
+        </div>
+        <div class="results-meta">
+          <span id="results-count" class="mono">Showing 0 cards</span>
+          <button id="reset-filters-btn" type="button" class="btn btn-sm btn-ghost">Clear Filters</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Card Grid -->
+    <section aria-label="HustleHack card catalog">
+      <div id="cards-grid" class="cards-grid">
+        <!-- Cards rendered dynamically -->
+      </div>
+    </section>
+  </main>
+
+  <!-- Native Modal Dialog with Declarative Light-Dismiss (Modern Web Guidance) -->
+  <dialog id="card-detail-dialog" class="card-dialog" closedby="any" aria-labelledby="dialog-card-title">
+    <div class="dialog-shell">
+      <div class="dialog-header">
+        <div>
+          <div id="dialog-card-meta" class="mono dialog-kicker">HH001 · d-Block · CAPSTONE</div>
+          <h2 id="dialog-card-title">Card Title</h2>
+        </div>
+        <button id="dialog-close-btn" type="button" class="btn btn-sm" aria-label="Close card details">
+          Close ✕
+        </button>
+      </div>
+      <div id="dialog-card-body" class="dialog-body">
+        <!-- Populated dynamically -->
+      </div>
+      <div class="dialog-footer">
+        <button id="dialog-stack-btn" type="button" class="btn btn-primary">+ Add to Loadout</button>
+        <button id="dialog-dismiss-btn" type="button" class="btn btn-ghost">Dismiss</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="/static/cards.js" defer></script>
+</body>
+</html>

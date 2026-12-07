@@ -75,6 +75,8 @@ class ConsultationResponse(BaseModel):
     mode: str = "reference"
     status: str = "completed"
     created_at: str
+    recommended_cards: List[Dict[str, Any]] = Field(default_factory=list)
+    recommended_loadout: Optional[Dict[str, Any]] = None
 
 
 class ConsultationListResponse(BaseModel):
@@ -303,11 +305,24 @@ def _list_prompts() -> List[Dict[str, Any]]:
     status_code=status.HTTP_201_CREATED,
     response_model=ConsultationResponse,
     summary="Create a new AI consultation",
-    description="Submit a consulting query and receive a deterministic routing recommendation.",
+    description="Submit a consulting query and receive a deterministic routing recommendation with matched HustleHack strategy cards.",
 )
 async def create_consultation(request: ConsultationRequest):
     """Create a new AI consultation (persisted to Firestore when configured, else in-memory)."""
     consultation_id = _new_consultation_id()
+    recommended_cards: List[Dict[str, Any]] = []
+    recommended_loadout: Optional[Dict[str, Any]] = None
+    try:
+        try:
+            from backend.routes.cards import recommend_cards_for_consultation
+        except ImportError:
+            from routes.cards import recommend_cards_for_consultation
+        card_match = recommend_cards_for_consultation(request.topic, request.query, limit=3)
+        recommended_cards = card_match.get("cards", [])
+        recommended_loadout = card_match.get("loadout")
+    except Exception:
+        pass
+
     consultation = {
         "id": consultation_id,
         "topic": request.topic,
@@ -318,6 +333,8 @@ async def create_consultation(request: ConsultationRequest):
         "mode": "reference-memory",
         "status": "completed",
         "created_at": _utc_now_iso(),
+        "recommended_cards": recommended_cards,
+        "recommended_loadout": recommended_loadout,
     }
     return _store_consultation(consultation)
 

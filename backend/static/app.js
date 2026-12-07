@@ -593,9 +593,44 @@
         if (els.consultResult) {
           els.consultResult.hidden = false;
           els.consultResult.classList.remove("is-error");
+          const recCards = Array.isArray(data.recommended_cards) ? data.recommended_cards : [];
+          const loadout = data.recommended_loadout || null;
+          const cardsHtml = recCards.length
+            ? `
+              <div class="consult-cards">
+                <div class="consult-cards-head">
+                  <strong>Recommended HustleHack Card Stack</strong>
+                  ${
+                    loadout
+                      ? `<span class="consult-synergy-pill">${Number(loadout.compound_multiplier).toFixed(2)}x · ${escapeHtml(loadout.tier || "")}</span>`
+                      : ""
+                  }
+                </div>
+                <div class="consult-cards-list">
+                  ${recCards
+                    .map(
+                      (c) => `
+                        <div class="consult-card-item">
+                          <span class="consult-card-id">${escapeHtml(c.card_id)}</span>
+                          <span class="consult-card-name">${escapeHtml(c.card_name)}</span>
+                          <span class="consult-card-win">${escapeHtml(c.quick_win)}</span>
+                        </div>
+                      `
+                    )
+                    .join("")}
+                </div>
+                ${
+                  loadout?.cards_url
+                    ? `<a href="${escapeHtml(loadout.cards_url)}" class="btn btn-sm consult-loadout-link">Open Loadout in HustleHack 138-Card DB →</a>`
+                    : ""
+                }
+              </div>
+            `
+            : "";
           els.consultResult.innerHTML = `
             <div class="consult-result-meta">ID ${escapeHtml(data.id)} · ${escapeHtml(data.topic)} · mode: ${escapeHtml(data.mode || "reference")}</div>
             <div>${escapeHtml(data.recommendation)}</div>
+            ${cardsHtml}
           `;
         }
         showToast(`Consultation ${data.id} recorded.`);

@@ -1063,6 +1063,72 @@ dialog::backdrop {
   margin-bottom: 6px;
 }
 
+.consult-cards {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.consult-cards-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.consult-synergy-pill {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.consult-cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.consult-card-item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+
+.consult-card-id {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.consult-card-name {
+  font-weight: 600;
+}
+
+.consult-card-win {
+  grid-column: 1 / -1;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.consult-loadout-link {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
 /* About & Ecosystem Section */
 .about-section {
   padding: 56px 0;
