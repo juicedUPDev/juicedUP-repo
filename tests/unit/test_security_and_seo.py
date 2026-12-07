@@ -1,5 +1,7 @@
 """Unit tests for security headers, SEO endpoints, JSON-LD, and repo governance invariants."""
 
+import json
+import re
 import sys
 from pathlib import Path
 
@@ -16,6 +18,16 @@ from backend.app import app  # noqa: E402
 client = TestClient(app)
 
 
+def _extract_json_ld(html: str) -> dict:
+    match = re.search(
+        r'<script type="application/ld\+json">\s*(\{.*?\})\s*</script>',
+        html,
+        re.DOTALL,
+    )
+    assert match is not None, "JSON-LD script block not found"
+    return json.loads(match.group(1))
+
+
 def test_security_headers_present_on_homepage():
     res = client.get("/")
     assert res.status_code == 200
@@ -26,6 +38,9 @@ def test_security_headers_present_on_homepage():
     assert headers["referrer-policy"] == "strict-origin-when-cross-origin"
     assert "camera=()" in headers["permissions-policy"]
     assert "frame-ancestors 'none'" in headers["content-security-policy-report-only"]
+    assert headers["link"] == '<https://ejesse.com/>; rel="canonical"'
+    assert headers["content-language"] == "en"
+    assert "x-robots-tag" not in headers
 
 
 def test_seo_metadata_and_structured_data():
@@ -33,15 +48,97 @@ def test_seo_metadata_and_structured_data():
     assert res.status_code == 200
     html = res.text
     assert '<link rel="canonical" href="https://ejesse.com/" />' in html
+    assert (
+        'name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"'
+        in html
+    )
     assert 'property="og:title"' in html
-    assert 'name="twitter:card"' in html
+    assert (
+        'property="og:image" content="https://ejesse.com/static/og-image.png"' in html
+    )
+    assert 'name="twitter:card" content="summary_large_image"' in html
+    assert 'rel="manifest" href="/site.webmanifest"' in html
     assert 'type="application/ld+json"' in html
     assert "<search " in html
+    assert 'class="prompt-card"' in html  # Wave-1 SSR prompts
     # Vercel analytics scripts should NOT be injected outside Vercel runtime
     assert "/_vercel/insights/script.js" not in html
 
+    ld = _extract_json_ld(html)
+    graph = {node["@type"]: node for node in ld["@graph"]}
+    assert {
+        "WebSite",
+        "WebPage",
+        "Person",
+        "SoftwareApplication",
+        "Dataset",
+        "BreadcrumbList",
+    } <= set(graph.keys())
+    assert (
+        graph["WebSite"]["potentialAction"]["target"]["urlTemplate"]
+        == "https://ejesse.com/?q={search_term_string}"
+    )
+    assert graph["SoftwareApplication"]["offers"]["price"] == "0"
+    assert (
+        graph["Dataset"]["distribution"][0]["contentUrl"]
+        == "https://ejesse.com/api/prompts/"
+    )
 
-def test_robots_sitemap_and_release_endpoints():
+
+def test_cards_page_google_search_protocol_metadata():
+    res = client.get("/cards")
+    assert res.status_code == 200
+    headers = {k.lower(): v for k, v in res.headers.items()}
+    assert headers["link"] == '<https://ejesse.com/cards>; rel="canonical"'
+    assert "x-robots-tag" not in headers
+
+    html = res.text
+    assert '<link rel="canonical" href="https://ejesse.com/cards" />' in html
+    assert (
+        'property="og:image" content="https://ejesse.com/static/og-cards.png"' in html
+    )
+    assert 'name="twitter:card" content="summary_large_image"' in html
+    assert "<search " in html
+    assert 'class="hh-card"' in html  # Wave-1 SSR cards
+
+    ld = _extract_json_ld(html)
+    graph = {node["@type"]: node for node in ld["@graph"]}
+    assert {"WebPage", "Dataset", "BreadcrumbList"} <= set(graph.keys())
+    assert (
+        graph["Dataset"]["distribution"][0]["contentUrl"]
+        == "https://ejesse.com/api/cards"
+    )
+    assert len(graph["BreadcrumbList"]["itemListElement"]) == 2
+
+
+def test_head_requests_and_crawl_hygiene():
+    for path in (
+        "/",
+        "/cards",
+        "/robots.txt",
+        "/sitemap.xml",
+        "/favicon.ico",
+        "/site.webmanifest",
+        "/ads.txt",
+        "/health",
+    ):
+        res = client.head(path)
+        assert res.status_code == 200, f"HEAD {path} returned {res.status_code}"
+
+    for noindex_path in (
+        "/api/prompts/",
+        "/health",
+        "/openapi.json",
+        "/does-not-exist-404",
+    ):
+        res = client.get(noindex_path)
+        headers = {k.lower(): v for k, v in res.headers.items()}
+        assert (
+            headers.get("x-robots-tag") == "noindex, nofollow"
+        ), f"Missing X-Robots-Tag on {noindex_path}"
+
+
+def test_robots_sitemap_manifest_and_release_endpoints():
     robots = client.get("/robots.txt")
     assert robots.status_code == 200
     assert "Sitemap: https://ejesse.com/sitemap.xml" in robots.text
@@ -50,6 +147,17 @@ def test_robots_sitemap_and_release_endpoints():
     sitemap = client.get("/sitemap.xml")
     assert sitemap.status_code == 200
     assert "https://ejesse.com/" in sitemap.text
+    assert "https://ejesse.com/cards" in sitemap.text
+    assert "<lastmod>" in sitemap.text
+
+    manifest = client.get("/site.webmanifest")
+    assert manifest.status_code == 200
+    assert manifest.json()["short_name"] == "ejesse.com"
+
+    og = client.get("/static/og-image.png?v=test")
+    assert og.status_code == 200
+    assert og.headers["content-type"] == "image/png"
+    assert "immutable" in og.headers.get("cache-control", "")
 
     release = client.get("/api/release")
     assert release.status_code == 200
