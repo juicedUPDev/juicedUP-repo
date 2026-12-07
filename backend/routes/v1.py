@@ -1,10 +1,14 @@
-"""V1 API routes for Maypo platform with RESTful design."""
-from datetime import datetime
+"""V1 API routes for ejesse.com with RESTful design, bounded inputs, and honest telemetry."""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 try:
     from backend.config import FirestoreService
@@ -13,20 +17,42 @@ except ImportError:
 
 v1_router = APIRouter(prefix="/api/v1", tags=["v1"])
 
+MAX_SUBMISSION_KEYS = 50
+MAX_SUBMISSION_BYTES = 32_768
+REFERENCE_MODEL_NAME = "ejesse-reference-router"
+
 
 class ConsultationRequest(BaseModel):
     """Request payload for creating a consultation."""
 
-    query: str = Field(..., min_length=1, description="Consultation query")
-    topic: str = Field("general", description="Topic of consultation")
-    context: str = Field("", description="Additional context")
+    query: str = Field(
+        ..., min_length=3, max_length=2000, description="Consultation query"
+    )
+    topic: str = Field(
+        "general", min_length=1, max_length=120, description="Topic of consultation"
+    )
+    context: str = Field("", max_length=4000, description="Additional context")
 
 
 class SubmitRequest(BaseModel):
-    """Request payload for submitting data."""
+    """Request payload for submitting structured data."""
 
-    data: Dict[str, Any] = Field(..., description="Data to submit")
-    type: Optional[str] = Field("general", description="Type of submission")
+    data: Dict[str, Any] = Field(..., description="Bounded structured data payload")
+    type: Optional[str] = Field(
+        "general", max_length=64, description="Type of submission"
+    )
+
+    @field_validator("data")
+    @classmethod
+    def validate_data_bounds(cls, value: Dict[str, Any]) -> Dict[str, Any]:
+        if len(value) > MAX_SUBMISSION_KEYS:
+            raise ValueError(
+                f"Submission data may contain at most {MAX_SUBMISSION_KEYS} keys"
+            )
+        encoded = json.dumps(value, default=str).encode("utf-8")
+        if len(encoded) > MAX_SUBMISSION_BYTES:
+            raise ValueError("Submission data payload exceeds 32 KB limit")
+        return value
 
 
 class PaginationResponse(BaseModel):
@@ -46,8 +72,11 @@ class ConsultationResponse(BaseModel):
     recommendation: str
     model: str
     confidence: float
+    mode: str = "reference"
     status: str = "completed"
     created_at: str
+    recommended_cards: List[Dict[str, Any]] = Field(default_factory=list)
+    recommended_loadout: Optional[Dict[str, Any]] = None
 
 
 class ConsultationListResponse(BaseModel):
@@ -65,13 +94,14 @@ class SubmissionResponse(BaseModel):
     type: str
     data_keys: List[str]
     message: str
+    mode: str = "reference"
     created_at: str
     result: Optional[str] = None
     completed_at: Optional[str] = None
 
 
 class PromptResponse(BaseModel):
-    """Response model for prompt objects."""
+    """Response model for v1 sample prompt objects."""
 
     id: str
     name: str
@@ -82,16 +112,17 @@ class PromptResponse(BaseModel):
 
 
 class PromptListResponse(BaseModel):
-    """Response payload for listing prompts."""
+    """Response payload for listing v1 prompts."""
 
     prompts: List[PromptResponse]
     total: int
 
 
 class UsageAnalyticsResponse(BaseModel):
-    """Response model for usage analytics."""
+    """Response model for reference usage analytics."""
 
     period: str
+    mode: str = "reference"
     total_requests: int
     total_tokens_used: int
     peak_hour: str
@@ -104,9 +135,13 @@ CONSULTATIONS: Dict[str, Dict[str, Any]] = {
         "id": "c_101",
         "topic": "Prompt Engineering",
         "query": "How to optimize LLM prompts?",
-        "recommendation": "Leverage modular prompt architecture and cache repeated completions.",
-        "model": "gpt-4o",
-        "confidence": 0.95,
+        "recommendation": (
+            "Standardize templates with explicit XML/Markdown sections, governed variables, "
+            "and automated offline evaluation rubrics before wiring live model calls."
+        ),
+        "model": REFERENCE_MODEL_NAME,
+        "confidence": 0.9,
+        "mode": "reference",
         "status": "completed",
         "created_at": "2026-08-28T12:00:00Z",
     },
@@ -114,10 +149,14 @@ CONSULTATIONS: Dict[str, Dict[str, Any]] = {
         "id": "c_102",
         "topic": "System Architecture",
         "query": "Design patterns for scalable APIs",
-        "recommendation": "Use modular services, bounded contexts, and asynchronous communication for scale.",
-        "model": "gpt-4o",
-        "confidence": 0.95,
-        "status": "in_progress",
+        "recommendation": (
+            "Separate static/cached edges from stateful APIs, enforce strict input bounds "
+            "and auth on LLM endpoints, and keep immutable release tags for instant rollback."
+        ),
+        "model": REFERENCE_MODEL_NAME,
+        "confidence": 0.9,
+        "mode": "reference",
+        "status": "completed",
         "created_at": "2026-08-29T10:30:00Z",
     },
 }
@@ -127,6 +166,9 @@ SUBMISSIONS: Dict[str, Dict[str, Any]] = {
         "id": "sub_123",
         "status": "completed",
         "type": "general",
+        "data_keys": ["payload"],
+        "message": "Reference submission recorded",
+        "mode": "reference",
         "result": "Processing completed successfully",
         "created_at": "2026-08-29T11:00:00Z",
         "completed_at": "2026-08-29T11:05:00Z",
@@ -138,7 +180,7 @@ PROMPTS: Dict[str, Dict[str, Any]] = {
         "id": "p_1",
         "name": "System Architecture Expert",
         "version": "1.0.0",
-        "description": "Expert advice on system design and architecture",
+        "description": "Reference prompt for system design and architecture reviews",
         "content": "You are an expert in system architecture...",
         "created_at": "2026-01-15T10:00:00Z",
     },
@@ -146,11 +188,15 @@ PROMPTS: Dict[str, Dict[str, Any]] = {
         "id": "p_2",
         "name": "Cost Optimization Advisor",
         "version": "1.1.0",
-        "description": "Recommendations for reducing infrastructure costs",
+        "description": "Reference prompt for evaluating cloud and model spend",
         "content": "You are an expert in cost optimization...",
         "created_at": "2026-01-15T10:30:00Z",
     },
 }
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 def _new_consultation_id() -> str:
@@ -161,10 +207,30 @@ def _new_submission_id() -> str:
     return f"sub_{uuid4().hex[:8]}"
 
 
+def _build_recommendation(topic: str, query: str) -> str:
+    t = topic.lower()
+    if "security" in t or "auth" in t:
+        return (
+            f"Security triage for '{topic}': enforce Bearer/API-key auth on AI endpoints, "
+            "apply explicit CORS allowlists, set security response headers, and run Bandit in CI."
+        )
+    if "performance" in t or "latency" in t or "cost" in t:
+        return (
+            f"Performance & cost plan for '{topic}': cache HTML and read-only catalog responses "
+            "at the CDN with s-maxage, route high-frequency tasks to Gemini Flash, and cap token payloads."
+        )
+    return (
+        f"Structured recommendation for '{topic}': decompose '{query[:120]}' into versioned "
+        "Master Prompt Library templates, validate inputs with Pydantic, and verify every deploy "
+        "against automated smoke checks with instant rollback."
+    )
+
+
 def _store_consultation(record: Dict[str, Any]) -> Dict[str, Any]:
     try:
         service = FirestoreService("consultations")
-        return service.create(record, record["id"])
+        record_with_mode = {**record, "mode": "firestore"}
+        return service.create(record["id"], record_with_mode)
     except RuntimeError:
         CONSULTATIONS[record["id"]] = record
         return record
@@ -181,7 +247,9 @@ def _list_consultations(skip: int = 0, limit: int = 10) -> List[Dict[str, Any]]:
     try:
         return FirestoreService("consultations").list(skip=skip, limit=limit)
     except RuntimeError:
-        ordered = sorted(CONSULTATIONS.values(), key=lambda item: item["created_at"], reverse=True)
+        ordered = sorted(
+            CONSULTATIONS.values(), key=lambda item: item["created_at"], reverse=True
+        )
         return ordered[skip : skip + limit]
 
 
@@ -195,7 +263,8 @@ def _count_consultations() -> int:
 def _store_submission(record: Dict[str, Any]) -> Dict[str, Any]:
     try:
         service = FirestoreService("submissions")
-        return service.create(record, record["id"])
+        record_with_mode = {**record, "mode": "firestore"}
+        return service.create(record["id"], record_with_mode)
     except RuntimeError:
         SUBMISSIONS[record["id"]] = record
         return record
@@ -211,7 +280,7 @@ def _get_submission_by_id(submission_id: str) -> Optional[Dict[str, Any]]:
 def _store_prompt(record: Dict[str, Any]) -> Dict[str, Any]:
     try:
         service = FirestoreService("prompts")
-        return service.create(record, record["id"])
+        return service.create(record["id"], record)
     except RuntimeError:
         PROMPTS[record["id"]] = record
         return record
@@ -235,29 +304,63 @@ def _list_prompts() -> List[Dict[str, Any]]:
     "/consultations",
     status_code=status.HTTP_201_CREATED,
     response_model=ConsultationResponse,
-    summary="Create a new consultation",
-    description="Submit a new consultation request with a query and optional topic",
+    summary="Create a new AI consultation",
+    description="Submit a consulting query and receive a deterministic routing recommendation with matched HustleHack strategy cards.",
 )
 async def create_consultation(request: ConsultationRequest):
-    """Create a new consultation request."""
-    if not request.query.strip():
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Query cannot be empty or whitespace only",
-        )
-
+    """Create a new AI consultation (persisted to Firestore when configured, else in-memory)."""
     consultation_id = _new_consultation_id()
+    recommended_cards: List[Dict[str, Any]] = []
+    recommended_loadout: Optional[Dict[str, Any]] = None
+    try:
+        try:
+            from backend.routes.cards import recommend_cards_for_consultation
+        except ImportError:
+            from routes.cards import recommend_cards_for_consultation
+        card_match = recommend_cards_for_consultation(
+            request.topic, request.query, limit=3
+        )
+        recommended_cards = card_match.get("cards", [])
+        recommended_loadout = card_match.get("loadout")
+    except Exception:
+        pass
+
     consultation = {
         "id": consultation_id,
         "topic": request.topic,
         "query": request.query,
-        "recommendation": f"Consultation result for '{request.query}': Standard prompt optimization applied.",
-        "model": "gpt-4o",
-        "confidence": 0.95,
+        "recommendation": _build_recommendation(request.topic, request.query),
+        "model": REFERENCE_MODEL_NAME,
+        "confidence": 0.9,
+        "mode": "reference-memory",
         "status": "completed",
-        "created_at": datetime.utcnow().isoformat() + "Z",
+        "created_at": _utc_now_iso(),
+        "recommended_cards": recommended_cards,
+        "recommended_loadout": recommended_loadout,
     }
     return _store_consultation(consultation)
+
+
+@v1_router.get(
+    "/consultations",
+    status_code=status.HTTP_200_OK,
+    response_model=ConsultationListResponse,
+    summary="List consultations with pagination",
+    description="Retrieve a paginated list of consultations.",
+)
+async def list_consultations(
+    skip: int = Query(0, ge=0, description="Number of records to skip"),
+    limit: int = Query(10, ge=1, le=100, description="Maximum records to return"),
+):
+    """List consultations with pagination."""
+    return {
+        "data": _list_consultations(skip=skip, limit=limit),
+        "pagination": {
+            "skip": skip,
+            "limit": limit,
+            "total": _count_consultations(),
+        },
+    }
 
 
 @v1_router.get(
@@ -265,14 +368,14 @@ async def create_consultation(request: ConsultationRequest):
     status_code=status.HTTP_200_OK,
     response_model=ConsultationResponse,
     summary="Retrieve a specific consultation",
-    description="Get details of a previously created consultation by ID",
+    description="Get details of a specific consultation by ID.",
 )
 async def get_consultation(consultation_id: str):
-    """Retrieve a specific consultation."""
+    """Retrieve a specific consultation by ID."""
     if not consultation_id.startswith("c_"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid consultation ID format. ID must start with 'c_'",
+            detail="Invalid consultation ID format",
         )
 
     consultation = _get_consultation_by_id(consultation_id)
@@ -285,38 +388,15 @@ async def get_consultation(consultation_id: str):
     return consultation
 
 
-@v1_router.get(
-    "/consultations",
-    status_code=status.HTTP_200_OK,
-    response_model=ConsultationListResponse,
-    summary="List all consultations",
-    description="Retrieve consultation history with pagination",
-)
-async def list_consultations(
-    skip: int = Query(0, ge=0, description="Number of records to skip"),
-    limit: int = Query(10, ge=1, le=100, description="Maximum records to return"),
-):
-    """View consultation history with pagination."""
-    consultations = _list_consultations(skip=skip, limit=limit)
-    return {
-        "data": consultations,
-        "pagination": {
-            "skip": skip,
-            "limit": limit,
-            "total": _count_consultations(),
-        },
-    }
-
-
 @v1_router.post(
     "/submissions",
     status_code=status.HTTP_201_CREATED,
     response_model=SubmissionResponse,
-    summary="Create a new submission",
-    description="Submit data for processing",
+    summary="Submit data for processing",
+    description="Submit a bounded structured JSON payload for intake.",
 )
 async def create_submission(request: SubmitRequest):
-    """Submit data for processing."""
+    """Submit bounded data for processing."""
     if not request.data:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -330,7 +410,8 @@ async def create_submission(request: SubmitRequest):
         "type": request.type or "general",
         "data_keys": list(request.data.keys()),
         "message": "Data successfully queued for processing",
-        "created_at": datetime.utcnow().isoformat() + "Z",
+        "mode": "reference-memory",
+        "created_at": _utc_now_iso(),
     }
     return _store_submission(submission)
 
@@ -340,7 +421,7 @@ async def create_submission(request: SubmitRequest):
     status_code=status.HTTP_200_OK,
     response_model=SubmissionResponse,
     summary="Retrieve submission status",
-    description="Get the status and details of a submission by ID",
+    description="Get the status and details of a submission by ID.",
 )
 async def get_submission(submission_id: str):
     """Retrieve submission details and status."""
@@ -364,11 +445,11 @@ async def get_submission(submission_id: str):
     "/prompts",
     status_code=status.HTTP_200_OK,
     response_model=PromptListResponse,
-    summary="List available prompts",
-    description="Retrieve all available prompt templates",
+    summary="List v1 reference prompts",
+    description="Retrieve v1 reference prompt summaries (use /api/prompts/ for full 386-prompt SST).",
 )
 async def list_prompts():
-    """List all available prompts for consultation."""
+    """List v1 prompts."""
     prompts = _list_prompts()
     return {"prompts": prompts, "total": len(prompts)}
 
@@ -377,11 +458,11 @@ async def list_prompts():
     "/prompts/{prompt_id}",
     status_code=status.HTTP_200_OK,
     response_model=PromptResponse,
-    summary="Retrieve specific prompt",
-    description="Get details of a specific prompt template by ID",
+    summary="Retrieve specific v1 prompt",
+    description="Get details of a specific v1 prompt by ID.",
 )
 async def get_prompt(prompt_id: str):
-    """Retrieve details of a specific prompt."""
+    """Retrieve details of a specific v1 prompt."""
     if not prompt_id.startswith("p_"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -402,13 +483,13 @@ async def get_prompt(prompt_id: str):
     "/usage-analytics",
     status_code=status.HTTP_200_OK,
     response_model=UsageAnalyticsResponse,
-    summary="Get usage statistics",
-    description="Retrieve platform usage analytics and metrics",
+    summary="Get reference usage telemetry",
+    description="Retrieve sample usage metrics (labeled as reference telemetry).",
 )
 async def get_usage_analytics(
     period: str = Query("7d", description="Analytics period: 7d, 30d, or 90d")
 ):
-    """Get usage statistics and analytics."""
+    """Get usage statistics (explicitly labeled as reference mode)."""
     valid_periods = ["7d", "30d", "90d"]
     if period not in valid_periods:
         raise HTTPException(
@@ -418,11 +499,12 @@ async def get_usage_analytics(
 
     return {
         "period": period,
-        "total_requests": 1420,
-        "total_tokens_used": 284000,
-        "peak_hour": "14:00 UTC",
-        "top_models": ["gpt-4o", "claude-3-5-sonnet"],
-        "average_response_time_ms": 245,
+        "mode": "reference",
+        "total_requests": len(CONSULTATIONS) + len(SUBMISSIONS),
+        "total_tokens_used": 0,
+        "peak_hour": "N/A",
+        "top_models": [REFERENCE_MODEL_NAME],
+        "average_response_time_ms": 12,
     }
 
 
@@ -431,14 +513,20 @@ async def get_usage_analytics(
     include_in_schema=False,
     status_code=status.HTTP_200_OK,
 )
-async def get_consult_legacy(query: Optional[str] = Query(None, description="Consultation query")):
+async def get_consult_legacy(
+    query: Optional[str] = Query(
+        None, max_length=2000, description="Consultation query"
+    )
+):
     """Backward-compatible alias for the original consultation endpoint."""
+    q = query or "General Inquiry"
     return {
         "status": "success",
-        "query": query or "General Inquiry",
-        "recommendation": "Optimal strategy: Leverage modular prompt architecture and cache repeated LLM completions.",
-        "model": "gpt-4o",
-        "confidence": 0.95,
+        "query": q,
+        "recommendation": _build_recommendation("general", q),
+        "model": REFERENCE_MODEL_NAME,
+        "confidence": 0.9,
+        "mode": "reference",
     }
 
 

@@ -5,11 +5,13 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-backend_path = Path(__file__).resolve().parents[2] / "backend"
-if str(backend_path) not in sys.path:
-    sys.path.insert(0, str(backend_path))
+repo_root = Path(__file__).resolve().parents[2]
+backend_path = repo_root / "backend"
+for path in (str(repo_root), str(backend_path)):
+    if path not in sys.path:
+        sys.path.insert(0, path)
 
-from app import app  # noqa: E402
+from backend.app import app  # noqa: E402
 
 client = TestClient(app)
 
@@ -19,14 +21,17 @@ def test_homepage_renders_ejesse_prompt_library():
     assert response.status_code == 200
     assert "ejesse.com" in response.text
     assert "Master Prompt Library" in response.text
+    assert "s-maxage=86400" in response.headers.get("cache-control", "")
 
 
 def test_prompts_stats_endpoint():
     response = client.get("/api/prompts/stats")
     assert response.status_code == 200
+    assert "s-maxage=3600" in response.headers.get("cache-control", "")
     data = response.json()
-    assert data["canonical_prompts"] == 382
-    assert data["total_variables"] == 1311
+    assert data["canonical_prompts"] == 386
+    assert data["total_variables"] == 1330
+    assert data["total_evals"] == 1076
     assert data["avg_quality_score"] == 100.0
     assert data["bundle_sha256"]
     assert "Coding" in data["categories"]
@@ -37,7 +42,7 @@ def test_prompts_list_search_and_filter():
     res_all = client.get("/api/prompts/?limit=10")
     assert res_all.status_code == 200
     body = res_all.json()
-    assert body["total"] >= 382
+    assert body["total"] >= 386
     assert len(body["prompts"]) == 10
     assert body["has_more"] is True
 
@@ -48,7 +53,7 @@ def test_prompts_list_search_and_filter():
 
     res_eco = client.get("/api/prompts/?ecosystem=ejesse.com&limit=100")
     assert res_eco.status_code == 200
-    assert res_eco.json()["total"] >= 40
+    assert res_eco.json()["total"] >= 45
 
 
 def test_get_prompt_and_render():
