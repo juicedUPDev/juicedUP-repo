@@ -50,12 +50,28 @@ def test_robots_sitemap_and_release_endpoints():
     sitemap = client.get("/sitemap.xml")
     assert sitemap.status_code == 200
     assert "https://ejesse.com/" in sitemap.text
+    assert "https://ejesse.com/cards" in sitemap.text
+    assert "https://ejesse.com/docs" in sitemap.text
+    assert "Disallow: /health" in robots.text
 
     release = client.get("/api/release")
     assert release.status_code == 200
     body = release.json()
     assert body["current"]["last_known_good_tag"] == "last-known-good"
     assert len(body["history"]["releases"]) >= 2
+
+
+def test_legacy_table_redirects_to_cards():
+    res = client.get("/table.html", follow_redirects=False)
+    assert res.status_code == 301
+    assert res.headers["location"] == "/cards"
+
+
+def test_cards_page_has_canonical():
+    res = client.get("/cards")
+    assert res.status_code == 200
+    assert '<link rel="canonical" href="https://ejesse.com/cards" />' in res.text
+
 
 
 def test_legacy_duplicate_routers_excluded_from_openapi():
