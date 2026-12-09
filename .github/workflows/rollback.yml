@@ -1,0 +1,106 @@
+name: Emergency Rollback to Last Working Version
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_platform:
+        description: 'Rollback layer to execute'
+        type: choice
+        required: true
+        default: 'render'
+        options:
+          - render
+          - vercel
+          - git-revert-pr
+      target_ref:
+        description: 'Git tag/SHA (for git-revert-pr) or explicit deploy ID (optional for render/vercel)'
+        type: string
+        required: false
+        default: 'last-known-good'
+      verify_url:
+        description: 'Live URL to verify after rollback'
+        type: string
+        required: false
+        default: 'https://ejesse.com'
+      dry_run:
+        description: 'Preview rollback plan without mutating production'
+        type: boolean
+        required: true
+        default: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  rollback:
+    name: Execute Rollback (${{ inputs.target_platform }})
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout full git history & tags
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Execute Render Instant Rollback
+        if: inputs.target_platform == 'render'
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+        run: |
+          ARGS="--mode render"
+          if [ "${{ inputs.target_ref }}" != "last-known-good" ] && [ -n "${{ inputs.target_ref }}" ]; then
+            ARGS="$ARGS --deploy-id ${{ inputs.target_ref }}"
+          fi
+          if [ "${{ inputs.dry_run }}" = "false" ]; then
+            ARGS="$ARGS --execute"
+          fi
+          python3 scripts/rollback.py $ARGS
+
+      - name: Execute Vercel Instant Edge Rollback
+        if: inputs.target_platform == 'vercel'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          ARGS="--mode vercel --domain ejesse.com"
+          if [ "${{ inputs.target_ref }}" != "last-known-good" ] && [ -n "${{ inputs.target_ref }}" ]; then
+            ARGS="$ARGS --deploy-id ${{ inputs.target_ref }}"
+          fi
+          if [ "${{ inputs.dry_run }}" = "false" ]; then
+            ARGS="$ARGS --execute"
+          fi
+          python3 scripts/rollback.py $ARGS
+
+      - name: Execute Non-Destructive Git Revert PR
+        if: inputs.target_platform == 'git-revert-pr'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            python3 scripts/rollback.py --mode git --target-ref "${{ inputs.target_ref }}"
+          else
+            OUTPUT=$(python3 scripts/rollback.py --mode git --target-ref "${{ inputs.target_ref }}" --execute)
+            echo "$OUTPUT"
+            BRANCH=$(echo "$OUTPUT" | python3 -c "import json,sys; print(json.load(sys.stdin)['rollback_branch'])")
+            git push -u origin "$BRANCH"
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "revert: restore ejesse.com to ${{ inputs.target_ref }}" \
+              --body "Automated non-destructive rollback branch restoring tree of \`${{ inputs.target_ref }}\`."
+          fi
+
+      - name: Post-Rollback Live Verification
+        if: inputs.dry_run == false && inputs.target_platform != 'git-revert-pr'
+        run: |
+          python3 scripts/verify_live.py "${{ inputs.verify_url }}"

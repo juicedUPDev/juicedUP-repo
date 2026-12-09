@@ -1,18 +1,25 @@
 """Consulting API routes."""
+
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-router = APIRouter(prefix="/api/consulting", tags=["consulting"])
+router = APIRouter(
+    prefix="/api/consulting",
+    tags=["consulting-legacy"],
+    include_in_schema=False,
+)
 
 
 class ConsultationRequest(BaseModel):
     """Consultation request model."""
+
     topic: str
     context: str = ""
 
 
 class ConsultationResponse(BaseModel):
     """Consultation response model."""
+
     id: str
     status: str
     recommendation: str
@@ -31,7 +38,7 @@ async def create_consultation(request: ConsultationRequest):
         "id": "consultation_1",
         "status": "processing",
         "topic": request.topic,
-        "message": "Consultation request received"
+        "message": "Consultation request received",
     }
 
 

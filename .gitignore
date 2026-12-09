@@ -1,4 +1,5 @@
 # Python
+.venv/
 __pycache__/
 *.py[cod]
 *.pyo
@@ -20,3 +21,9 @@ yarn-error.log
 .env.development
 .env.test
 .env.production
+
+# Test coverage artifacts
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
