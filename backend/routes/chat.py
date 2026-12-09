@@ -25,12 +25,18 @@ from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
-try:
-    from google import genai
-    from google.genai import types as genai_types
-except ImportError:  # pragma: no cover - optional in minimal test envs
-    genai = None  # type: ignore[assignment]
-    genai_types = None  # type: ignore[assignment]
+from functools import lru_cache
+
+
+@lru_cache(maxsize=1)
+def _load_genai():
+    """Import google-genai lazily; catalog cold starts skip the SDK."""
+    try:
+        from google import genai
+        from google.genai import types as genai_types
+    except ImportError:  # pragma: no cover - optional in minimal test envs
+        return None, None
+    return genai, genai_types
 
 logger = logging.getLogger("ejesse.chat")
 
@@ -211,6 +217,7 @@ class ContextCacheRequest(BaseModel):
 
 def _build_genai_contents(messages: List[ChatMessage]) -> List[Any]:
     """Convert validated chat messages into google-genai Content objects."""
+    _, genai_types = _load_genai()
     if genai_types is None:
         return []
     formatted: List[Any] = []
@@ -233,6 +240,7 @@ def _build_genai_contents(messages: List[ChatMessage]) -> List[Any]:
 
 
 def _build_generate_config(req: StreamingChatRequest) -> Any:
+    _, genai_types = _load_genai()
     if genai_types is None:
         return None
     config_kwargs: Dict[str, Any] = {}
@@ -251,6 +259,7 @@ async def create_context_cache(req: ContextCacheRequest, request: Request):
     selected_model = _validate_model(req.model)
 
     gemini_key = _get_gemini_api_key()
+    genai, genai_types = _load_genai()
     if not gemini_key or genai is None or genai_types is None:
         digest = hashlib.sha256("\n".join(req.contents).encode("utf-8")).hexdigest()[
             :12
@@ -294,6 +303,7 @@ async def stream_multimodal_chat(req: StreamingChatRequest, request: Request):
     _enforce_chat_auth(request)
     selected_model = _validate_model(req.model or DEFAULT_CHAT_MODEL)
     gemini_key = _get_gemini_api_key()
+    genai, genai_types = _load_genai()
 
     async def generate_stream():
         if not gemini_key or genai is None or genai_types is None:

@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import json
 import os
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -110,7 +112,8 @@ def _load_release_history() -> Dict[str, Any]:
     return {"schema_version": 1, "releases": []}
 
 
-def _load_catalog_overview() -> Dict[str, Any]:
+@lru_cache(maxsize=1)
+def _load_catalog_overview_cached() -> Dict[str, Any]:
     data_dir = Path(__file__).parent / "data"
     manifest_path = data_dir / "prompt_library_master_manifest.json"
     sync_path = data_dir / "sync_state.json"
@@ -152,6 +155,11 @@ def _load_catalog_overview() -> Dict[str, Any]:
     return overview
 
 
+def _load_catalog_overview() -> Dict[str, Any]:
+    """Return a copy of the cached catalog overview (manifest parsed once)."""
+    return dict(_load_catalog_overview_cached())
+
+
 _RELEASE = _load_release_metadata()
 _SHOW_DOCS = _docs_enabled()
 
@@ -167,6 +175,7 @@ app = FastAPI(
     openapi_url="/openapi.json" if _SHOW_DOCS else None,
 )
 
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_get_allowed_origins(),
@@ -191,6 +200,9 @@ async def apply_security_headers(request: Request, call_next):
         "camera=(), microphone=(), geolocation=(), interest-cohort=()",
     )
     response.headers.setdefault("Content-Security-Policy-Report-Only", _CSP_REPORT_ONLY)
+    if request.url.path.startswith("/static/") and "v=" in request.url.query:
+        # Versioned static assets (?v=<git-sha>) never change in place.
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     return response
 
 
@@ -240,13 +252,6 @@ async def hustlehack_cards_page(request: Request):
     return response
 
 
-@app.get("/table.html", include_in_schema=False)
-@app.get("/table", include_in_schema=False)
-async def legacy_table_redirect():
-    """Redirect the retired Periodic Table URL to the card database."""
-    return RedirectResponse(url="/cards", status_code=301)
-
-
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():
     """Serve an inline SVG favicon to avoid browser 404 errors."""
@@ -264,7 +269,6 @@ async def robots_txt():
         "User-agent: *\n"
         "Allow: /\n"
         "Disallow: /api/chat/\n"
-        "Disallow: /health\n"
         "Sitemap: https://ejesse.com/sitemap.xml\n"
     )
     return PlainTextResponse(
@@ -281,21 +285,15 @@ async def sitemap_xml():
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         "  <url>\n"
         "    <loc>https://ejesse.com/</loc>\n"
-        "    <lastmod>2026-12-08</lastmod>\n"
+        "    <lastmod>2026-12-06</lastmod>\n"
         "    <changefreq>weekly</changefreq>\n"
         "    <priority>1.0</priority>\n"
         "  </url>\n"
         "  <url>\n"
         "    <loc>https://ejesse.com/cards</loc>\n"
-        "    <lastmod>2026-12-08</lastmod>\n"
+        "    <lastmod>2026-12-06</lastmod>\n"
         "    <changefreq>weekly</changefreq>\n"
         "    <priority>0.9</priority>\n"
-        "  </url>\n"
-        "  <url>\n"
-        "    <loc>https://ejesse.com/docs</loc>\n"
-        "    <lastmod>2026-12-08</lastmod>\n"
-        "    <changefreq>monthly</changefreq>\n"
-        "    <priority>0.6</priority>\n"
         "  </url>\n"
         "</urlset>\n"
     )

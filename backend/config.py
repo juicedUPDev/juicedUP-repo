@@ -1,12 +1,21 @@
 import os
 from typing import Any, Dict, List, Optional
 
-import firebase_admin
-from firebase_admin import credentials, firestore
+from functools import lru_cache
 
 
-def _init_firebase() -> Optional[firestore.Client]:
-    """Initialize Firebase Admin SDK using env-based credentials when available."""
+@lru_cache(maxsize=1)
+def _init_firebase():
+    """Initialize Firebase Admin SDK lazily on first use.
+
+    Importing firebase_admin is expensive; deferring it keeps catalog
+    page cold starts from paying for Firestore they never touch.
+    """
+    try:
+        import firebase_admin
+        from firebase_admin import credentials, firestore
+    except ImportError:
+        return None
     if firebase_admin._apps:
         return firestore.client()
 
@@ -26,14 +35,20 @@ def _init_firebase() -> Optional[firestore.Client]:
         return None
 
 
-db = _init_firebase()
+
+# Backward-compatible handle; None until first use (tests may patch it).
+db = None
+
+
+def _get_db():
+    return db if db is not None else _init_firebase()
 
 
 class FirestoreService:
     """Thin service wrapper for Firestore collections used by the API."""
 
     def __init__(self, collection_name: str):
-        if db is None:
+        if _get_db() is None:
             raise RuntimeError(
                 "Firebase Firestore is not configured. Set FIREBASE_CREDENTIALS_PATH "
                 "or provide application default credentials."
@@ -42,7 +57,7 @@ class FirestoreService:
 
     @property
     def collection(self):
-        return db.collection(self.collection_name)
+        return _get_db().collection(self.collection_name)
 
     def create(self, document_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
         self.collection.document(document_id).set(payload)
@@ -55,6 +70,8 @@ class FirestoreService:
         return doc.to_dict()
 
     def list(self, skip: int = 0, limit: int = 10) -> List[Dict[str, Any]]:
+        from firebase_admin import firestore
+
         docs = (
             self.collection.order_by("created_at", direction=firestore.Query.DESCENDING)
             .offset(skip)
@@ -105,3 +122,5 @@ class FirebaseService:
     def get_consultation(consultation_id):
         service = FirestoreService("consultations")
         return service.get(consultation_id)
+
+
