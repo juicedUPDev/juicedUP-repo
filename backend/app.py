@@ -246,7 +246,6 @@ app.add_middleware(
     allow_origins=_get_allowed_origins(),
     allow_credentials=True,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-API-Key", "X-Request-ID"],
 )
 
@@ -254,6 +253,8 @@ app.add_middleware(
 @app.middleware("http")
 async def apply_security_headers(request: Request, call_next):
     """Apply defence-in-depth security, crawl-hygiene, and static cache headers."""
+    nonce = secrets.token_urlsafe(16)
+    request.state.csp_nonce = nonce
     response = await call_next(request)
     response.headers.setdefault(
         "Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload"
@@ -273,7 +274,6 @@ async def apply_security_headers(request: Request, call_next):
     response.headers.setdefault(
         "Content-Security-Policy-Report-Only", _build_csp_policy(nonce)
     )
-    response.headers.setdefault("Content-Security-Policy-Report-Only", _CSP_REPORT_ONLY)
 
     path = request.url.path
     if _should_noindex_path(path, response.status_code):
