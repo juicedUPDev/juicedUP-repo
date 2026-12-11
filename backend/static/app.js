@@ -11,7 +11,8 @@
     limit: 36,
     total: 0,
     prompts: [],
-    activePrompt: null,
+     activePrompt: null,
+    escalatedPromptId: "",
     showingRaw: false,
     renderedText: "",
   };
@@ -39,6 +40,7 @@
     varForm: document.getElementById("var-form-fields"),
     fillExamplesBtn: document.getElementById("fill-examples-btn"),
     renderBtn: document.getElementById("render-prompt-btn"),
+    escalateConsultBtn: document.getElementById("escalate-consult-btn"),
     toggleRawBtn: document.getElementById("toggle-raw-btn"),
     downloadMdBtn: document.getElementById("download-md-btn"),
     copyBtn: document.getElementById("copy-prompt-btn"),
@@ -49,10 +51,18 @@
     quickstartCurlCode: document.getElementById("quickstart-curl-code"),
     consultForm: document.getElementById("consult-form"),
     consultTopic: document.getElementById("consult-topic"),
+    consultEmail: document.getElementById("consult-email"),
+    consultOrg: document.getElementById("consult-org"),
     consultQuery: document.getElementById("consult-query"),
     consultSubmitBtn: document.getElementById("consult-submit-btn"),
+    consultAnnouncer: document.getElementById("consult-form-announcer"),
     consultResult: document.getElementById("consult-result"),
   };
+
+  const supportsUserPseudo =
+    typeof CSS !== "undefined" &&
+    typeof CSS.supports === "function" &&
+    CSS.supports("selector(:user-invalid)");
 
   let toastTimer = null;
 
@@ -72,6 +82,96 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  function getCustomValidationMessage(input) {
+    if (input.validity.valueMissing) {
+      return "Please describe your project scope or bottleneck.";
+    }
+    if (input.validity.typeMismatch && input.type === "email") {
+      return "Please enter a valid work email address (e.g., you@company.com).";
+    }
+    if (input.validity.tooShort) {
+      return `Please enter at least ${input.minLength} characters.`;
+    }
+    return input.validationMessage || "Please check this field.";
+  }
+
+  function syncFieldError(input) {
+    if (!input) return true;
+    const errorId = input.dataset?.error;
+    const hintId = input.dataset?.hint;
+    const errorEl = errorId ? document.getElementById(errorId) : null;
+    const isValid = input.validity.valid;
+
+    if (!isValid) {
+      if (errorEl) errorEl.textContent = getCustomValidationMessage(input);
+      input.setAttribute("aria-invalid", "true");
+      const ids = [hintId, errorId].filter(Boolean).join(" ");
+      if (ids) input.setAttribute("aria-describedby", ids);
+      if (!supportsUserPseudo) {
+        input.classList.add("user-invalid-fallback");
+        input.classList.remove("user-valid-fallback");
+      }
+      return false;
+    }
+
+    if (errorEl) errorEl.textContent = "";
+    input.removeAttribute("aria-invalid");
+    if (hintId) input.setAttribute("aria-describedby", hintId);
+    else input.removeAttribute("aria-describedby");
+    if (!supportsUserPseudo && input.value.trim() !== "") {
+      input.classList.remove("user-invalid-fallback");
+      input.classList.add("user-valid-fallback");
+    }
+    return true;
+  }
+
+  function initPostInteractionValidation() {
+    [els.consultEmail, els.consultQuery].forEach((input) => {
+      if (!input) return;
+      input.addEventListener("blur", () => {
+        if (input.required || input.value.trim() !== "") {
+          syncFieldError(input);
+        }
+      });
+      input.addEventListener("input", () => {
+        if (input.hasAttribute("aria-invalid")) {
+          syncFieldError(input);
+        }
+      });
+    });
+  }
+
+  function escalateActivePromptToConsult() {
+    const prompt = state.activePrompt;
+    if (!prompt) return;
+    state.escalatedPromptId = prompt.id;
+    closeModal();
+
+    if (els.consultTopic) {
+      const cat = (prompt.category || "").toLowerCase();
+      if (cat.includes("security") || cat.includes("govern")) {
+        els.consultTopic.value = "Security & Governance";
+      } else if (cat.includes("coding") || cat.includes("arch")) {
+        els.consultTopic.value = "System Architecture";
+      } else {
+        els.consultTopic.value = "Prompt Engineering";
+      }
+    }
+    if (els.consultQuery) {
+      els.consultQuery.value =
+        `Deploy governed workflow [${prompt.id}] "${prompt.title}" into our production stack ` +
+        `with automated evaluation gates and Gemini 4 / Antigravity SDK integration.`;
+      syncFieldError(els.consultQuery);
+    }
+
+    const consultSection = document.getElementById("consult");
+    consultSection?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setTimeout(() => {
+      (els.consultEmail || els.consultQuery)?.focus();
+    }, 160);
+    showToast(`Pre-filled consultation brief from ${prompt.id}.`);
   }
 
   function readStoredScheme() {
@@ -523,6 +623,7 @@
 
     els.fillExamplesBtn?.addEventListener("click", fillExampleValues);
     els.renderBtn?.addEventListener("click", () => renderActivePrompt(false));
+    els.escalateConsultBtn?.addEventListener("click", escalateActivePromptToConsult);
     els.downloadMdBtn?.addEventListener("click", downloadCurrentMarkdown);
 
     els.toggleRawBtn?.addEventListener("click", () => {
@@ -562,18 +663,27 @@
 
     els.consultForm?.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const topic = els.consultTopic?.value || "Prompt Engineering";
-      const query = (els.consultQuery?.value || "").trim();
-      if (query.length < 3) {
-        if (els.consultResult) {
-          els.consultResult.hidden = false;
-          els.consultResult.classList.add("is-error");
-          els.consultResult.textContent =
-            "Please enter at least 3 characters describing your project scope.";
+      const emailValid = els.consultEmail ? syncFieldError(els.consultEmail) : true;
+      const queryValid = els.consultQuery ? syncFieldError(els.consultQuery) : true;
+      const invalidFields = [els.consultEmail, els.consultQuery].filter(
+        (el) => el && !el.validity.valid
+      );
+
+      if (!emailValid || !queryValid || invalidFields.length > 0) {
+        if (els.consultAnnouncer) {
+          els.consultAnnouncer.textContent = "";
+          requestAnimationFrame(() => {
+            els.consultAnnouncer.textContent = `Form submission failed. ${invalidFields.length} field${invalidFields.length === 1 ? "" : "s"} need attention.`;
+          });
         }
-        els.consultQuery?.focus();
+        invalidFields[0]?.focus();
         return;
       }
+
+      const topic = els.consultTopic?.value || "Prompt Engineering";
+      const query = (els.consultQuery?.value || "").trim();
+      const contactEmail = (els.consultEmail?.value || "").trim() || null;
+      const organization = (els.consultOrg?.value || "").trim() || null;
 
       if (els.consultSubmitBtn) {
         els.consultSubmitBtn.disabled = true;
@@ -584,7 +694,13 @@
         const res = await fetch("/api/v1/consultations", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ topic, query }),
+          body: JSON.stringify({
+            topic,
+            query,
+            contact_email: contactEmail,
+            organization,
+            source_prompt_id: state.escalatedPromptId || null,
+          }),
         });
         const data = await res.json();
         if (!res.ok) {
@@ -595,6 +711,12 @@
           els.consultResult.classList.remove("is-error");
           const recCards = Array.isArray(data.recommended_cards) ? data.recommended_cards : [];
           const loadout = data.recommended_loadout || null;
+          const tierBadge = data.lead_tier
+            ? `<span class="lead-tier-badge">${escapeHtml(data.lead_tier)} · Score ${escapeHtml(data.priority_score)}/100</span>`
+            : "";
+          const ctaLine = data.next_step_cta
+            ? `<div class="consult-next-cta">${escapeHtml(data.next_step_cta)}</div>`
+            : "";
           const cardsHtml = recCards.length
             ? `
               <div class="consult-cards">
@@ -628,8 +750,12 @@
             `
             : "";
           els.consultResult.innerHTML = `
-            <div class="consult-result-meta">ID ${escapeHtml(data.id)} · ${escapeHtml(data.topic)} · mode: ${escapeHtml(data.mode || "reference")}</div>
+            <div class="consult-result-meta">
+              <span>ID ${escapeHtml(data.id)} · ${escapeHtml(data.topic)} · mode: ${escapeHtml(data.mode || "reference")}</span>
+              ${tierBadge}
+            </div>
             <div>${escapeHtml(data.recommendation)}</div>
+            ${ctaLine}
             ${cardsHtml}
           `;
         }
@@ -663,6 +789,7 @@
   }
 
   initTheme();
+  initPostInteractionValidation();
   const initialPromptId = hydrateFromUrl();
   bindEvents();
   loadStats();

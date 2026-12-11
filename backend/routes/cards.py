@@ -13,15 +13,19 @@ Loads the SHA-256-verified canonical manifest synced from the Google Sheet
 
 from __future__ import annotations
 
+import hmac
 import json
+import logging
+import os
 import sys
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 
+logger = logging.getLogger("ejesse.cards")
 router = APIRouter(prefix="/api/cards", tags=["hustlehack-cards"])
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -379,11 +383,55 @@ def _recommended_pairings(card: Dict[str, Any], limit: int = 3) -> List[Dict[str
     ]
 
 
+def _get_sync_api_key() -> str:
+    return (
+        os.getenv("SYNC_API_KEY")
+        or os.getenv("CHAT_API_KEY")
+        or os.getenv("API_KEY")
+        or ""
+    ).strip()
+
+
+def _extract_sync_token(request: Request) -> str:
+    header_key = request.headers.get("x-api-key", "").strip()
+    if header_key:
+        return header_key
+    auth = request.headers.get("authorization", "").strip()
+    if auth.lower().startswith("bearer "):
+        return auth[7:].strip()
+    return ""
+
+
+def _is_sync_authorized(request: Request) -> bool:
+    expected = _get_sync_api_key()
+    provided = _extract_sync_token(request)
+    return bool(expected and provided and hmac.compare_digest(provided, expected))
+
+
+def _enforce_sync_auth(request: Request) -> None:
+    expected = _get_sync_api_key()
+    if not expected:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "Live Google Sheets sync is disabled until SYNC_API_KEY or "
+                "CHAT_API_KEY is configured."
+            ),
+        )
+    if not _is_sync_authorized(request):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Valid Authorization Bearer token or X-API-Key header required.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
 @router.get("/stats")
-async def get_card_stats():
+async def get_card_stats(request: Request):
     """Return live telemetry and facet aggregations for the 138-card database."""
     manifest = _load_manifest()
     sync_state = _load_sync_state()
+    authed = _is_sync_authorized(request)
     return {
         "title": manifest.get("title"),
         "schema_version": manifest.get("schema_version"),
@@ -391,21 +439,26 @@ async def get_card_stats():
         "synced_at": manifest.get("synced_at") or sync_state.get("last_synced_at", ""),
         "sheet_digest_sha256": manifest.get("sheet_digest_sha256", ""),
         "bundle_sha256": manifest.get("bundle_sha256", ""),
-        "spreadsheet_id": manifest.get("spreadsheet_id", ""),
-        "spreadsheet_url": manifest.get("spreadsheet_url", ""),
+        "spreadsheet_id": manifest.get("spreadsheet_id", "") if authed else "",
+        "spreadsheet_url": manifest.get("spreadsheet_url", "") if authed else "",
         "aggregations": manifest.get("aggregations", {}),
     }
 
 
 @router.get("/sync/status")
-async def get_sync_status():
+async def get_sync_status(request: Request):
     """Return the latest Google Sheets synchronization state."""
-    return _load_sync_state()
+    state = dict(_load_sync_state())
+    if not _is_sync_authorized(request):
+        state["spreadsheet_id"] = ""
+        state["spreadsheet_url"] = ""
+    return state
 
 
 @router.post("/sync")
-async def trigger_sync():
-    """Trigger an automated live sync from the Google Sheet into backend/data/."""
+async def trigger_sync(request: Request):
+    """Trigger an authenticated live sync from the Google Sheet into backend/data/."""
+    _enforce_sync_auth(request)
     scripts_dir = str(REPO_ROOT / "scripts")
     if scripts_dir not in sys.path:
         sys.path.insert(0, scripts_dir)
@@ -416,9 +469,10 @@ async def trigger_sync():
         clear_card_caches()
         return result
     except Exception as exc:
+        logger.exception("Automated Google Sheets sync failed")
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Automated Google Sheets sync failed: {exc}",
+            detail="Automated Google Sheets sync failed upstream.",
         ) from exc
 
 

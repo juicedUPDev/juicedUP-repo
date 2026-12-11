@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -30,17 +31,26 @@ _DEFAULT_CORS_ORIGINS = [
     "http://127.0.0.1:8000",
 ]
 
-_CSP_REPORT_ONLY = (
-    "default-src 'self'; "
-    "script-src 'self' 'unsafe-inline'; "
-    "style-src 'self' https://fonts.googleapis.com; "
-    "font-src 'self' https://fonts.gstatic.com; "
-    "img-src 'self' data:; "
-    "connect-src 'self'; "
-    "base-uri 'self'; "
-    "form-action 'self'; "
-    "frame-ancestors 'none'"
-)
+MAX_CSP_REPORT_BYTES = 8192
+MAX_CSP_DIRECTIVE_BUCKETS = 64
+_CSP_VIOLATION_SUMMARY: Dict[str, int] = {}
+
+
+def _build_csp_policy(nonce: str) -> str:
+    return (
+        "default-src 'self'; "
+        f"script-src 'self' 'nonce-{nonce}' 'strict-dynamic' 'report-sample'; "
+        "style-src 'self' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com; "
+        "img-src 'self' data:; "
+        "connect-src 'self'; "
+        "object-src 'none'; "
+        "base-uri 'none'; "
+        "form-action 'self'; "
+        "frame-ancestors 'none'; "
+        "report-to default"
+    )
+
 
 _FAVICON_SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
@@ -100,8 +110,8 @@ def _iso_date(raw_ts: str, fallback: str = "2026-12-07") -> str:
 
 def _load_release_metadata() -> Dict[str, Any]:
     data: Dict[str, Any] = {
-        "version": "2.1.1",
-        "tag": "v2.1.1-canon-sync",
+        "version": "2.2.0",
+        "tag": "v2.2.0-recursive-heal",
         "last_known_good_tag": "last-known-good",
         "previous_working_vercel_sha": "1c2fd1d43125fff5c6af0c9a0ab5ebf709855e6b",
         "previous_working_vercel_tag": "last-working-vercel-2026-07-07",
@@ -235,7 +245,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=_get_allowed_origins(),
     allow_credentials=True,
-    allow_methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-API-Key", "X-Request-ID"],
 )
 
@@ -243,6 +253,8 @@ app.add_middleware(
 @app.middleware("http")
 async def apply_security_headers(request: Request, call_next):
     """Apply defence-in-depth security, crawl-hygiene, and static cache headers."""
+    nonce = secrets.token_urlsafe(16)
+    request.state.csp_nonce = nonce
     response = await call_next(request)
     response.headers.setdefault(
         "Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload"
@@ -252,9 +264,16 @@ async def apply_security_headers(request: Request, call_next):
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault(
         "Permissions-Policy",
-        "camera=(), microphone=(), geolocation=(), interest-cohort=()",
+        "camera=(), microphone=(), geolocation=()",
     )
-    response.headers.setdefault("Content-Security-Policy-Report-Only", _CSP_REPORT_ONLY)
+    response.headers.setdefault(
+        "Cross-Origin-Opener-Policy", "same-origin-allow-popups"
+    )
+    response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+    response.headers.setdefault("Reporting-Endpoints", 'default="/api/csp-report"')
+    response.headers.setdefault(
+        "Content-Security-Policy-Report-Only", _build_csp_policy(nonce)
+    )
 
     path = request.url.path
     if _should_noindex_path(path, response.status_code):
@@ -264,6 +283,40 @@ async def apply_security_headers(request: Request, call_next):
             "Cache-Control", "public, max-age=31536000, immutable"
         )
     return response
+
+
+def _extract_csp_directive(payload: Any) -> str:
+    candidate: Any = payload[0] if isinstance(payload, list) and payload else payload
+    if not isinstance(candidate, dict):
+        return "unknown"
+    body = candidate.get("body") or candidate.get("csp-report") or candidate
+    if not isinstance(body, dict):
+        return "unknown"
+    raw = body.get("effectiveDirective") or body.get("violated-directive") or "unknown"
+    return str(raw).split()[0][:48]
+
+
+def _record_csp_directive(payload: Any) -> None:
+    directive = _extract_csp_directive(payload)
+    if (
+        directive not in _CSP_VIOLATION_SUMMARY
+        and len(_CSP_VIOLATION_SUMMARY) >= MAX_CSP_DIRECTIVE_BUCKETS
+    ):
+        oldest_key = next(iter(_CSP_VIOLATION_SUMMARY))
+        _CSP_VIOLATION_SUMMARY.pop(oldest_key, None)
+    _CSP_VIOLATION_SUMMARY[directive] = _CSP_VIOLATION_SUMMARY.get(directive, 0) + 1
+
+
+@app.post("/api/csp-report", status_code=204, include_in_schema=False)
+async def receive_csp_report(request: Request) -> Response:
+    """Ingest CSP violation reports into bounded PII-free directive counters."""
+    raw = await request.body()
+    if raw and len(raw) <= MAX_CSP_REPORT_BYTES:
+        try:
+            _record_csp_directive(json.loads(raw.decode("utf-8", errors="ignore")))
+        except (ValueError, TypeError):
+            _record_csp_directive({})
+    return Response(status_code=204)
 
 
 backend_path = Path(__file__).parent
@@ -296,6 +349,7 @@ async def root(request: Request):
             "last_modified": last_modified,
             "google_site_verification": _get_google_site_verification(),
             "is_vercel": release["platform"] == "vercel",
+            "csp_nonce": getattr(request.state, "csp_nonce", ""),
         },
     )
     response.headers["Cache-Control"] = (

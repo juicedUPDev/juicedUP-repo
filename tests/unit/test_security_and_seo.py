@@ -20,7 +20,7 @@ client = TestClient(app)
 
 def _extract_json_ld(html: str) -> dict:
     match = re.search(
-        r'<script type="application/ld\+json">\s*(\{.*?\})\s*</script>',
+        r'<script type="application/ld\+json"(?: nonce="[^"]*")?>\s*(\{.*?\})\s*</script>',
         html,
         re.DOTALL,
     )

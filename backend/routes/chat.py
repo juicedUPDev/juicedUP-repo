@@ -36,17 +36,25 @@ logger = logging.getLogger("ejesse.chat")
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
 
-ALLOWED_MODELS = frozenset(
+GEMINI_4_MODELS = frozenset(
     {
-        "gemini-2.5-flash",
-        "gemini-2.5-pro",
-        "gemini-2.0-flash",
-        "gemini-1.5-flash",
-        "gemini-1.5-pro",
+        "gemini-4-hydrogen",
+        "gemini-4-carbon",
+        "gemini-4-neon",
+        "gemini-4-argon",
+        "gemini-3.5-flash-lite",
     }
 )
-DEFAULT_CHAT_MODEL = "gemini-2.5-flash"
-DEFAULT_CACHE_MODEL = "gemini-2.5-pro"
+LEGACY_MODEL_ALIASES: Dict[str, str] = {
+    "gemini-2.5-flash": "gemini-4-hydrogen",
+    "gemini-2.0-flash": "gemini-4-hydrogen",
+    "gemini-1.5-flash": "gemini-4-hydrogen",
+    "gemini-2.5-pro": "gemini-4-carbon",
+    "gemini-1.5-pro": "gemini-4-carbon",
+}
+ALLOWED_MODELS = GEMINI_4_MODELS | frozenset(LEGACY_MODEL_ALIASES.keys())
+DEFAULT_CHAT_MODEL = "gemini-4-hydrogen"
+DEFAULT_CACHE_MODEL = "gemini-4-carbon"
 
 ALLOWED_INLINE_MIME_TYPES = frozenset(
     {
@@ -60,6 +68,7 @@ ALLOWED_INLINE_MIME_TYPES = frozenset(
 )
 MAX_INLINE_DATA_CHARS = 2_000_000
 RATE_WINDOW_SECONDS = 60.0
+MAX_RATE_BUCKETS = 2048
 
 _RATE_BUCKETS: Dict[str, Deque[float]] = {}
 
@@ -92,9 +101,26 @@ def _client_key(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def _prune_rate_buckets(now: float) -> None:
+    if len(_RATE_BUCKETS) < MAX_RATE_BUCKETS:
+        return
+    expired_keys = [
+        k
+        for k, dq in _RATE_BUCKETS.items()
+        if not dq or (now - dq[-1]) >= RATE_WINDOW_SECONDS
+    ]
+    for k in expired_keys:
+        _RATE_BUCKETS.pop(k, None)
+    while len(_RATE_BUCKETS) >= MAX_RATE_BUCKETS:
+        oldest_key = next(iter(_RATE_BUCKETS))
+        _RATE_BUCKETS.pop(oldest_key, None)
+
+
 def _enforce_rate_limit(request: Request) -> None:
     now = time.monotonic()
     key = _client_key(request)
+    if key not in _RATE_BUCKETS:
+        _prune_rate_buckets(now)
     limit = _get_rate_limit()
     bucket = _RATE_BUCKETS.setdefault(key, deque())
     while bucket and (now - bucket[0]) >= RATE_WINDOW_SECONDS:
@@ -151,6 +177,11 @@ def _validate_model(model_name: str) -> str:
             detail=f"Unsupported model '{cleaned}'. Allowed models: {allowed_list}",
         )
     return cleaned
+
+
+def _resolve_target_model(validated_model: str) -> str:
+    """Auto-heal deprecated Gemini 1.5/2.0/2.5 requests onto Gemini 4 models."""
+    return LEGACY_MODEL_ALIASES.get(validated_model, validated_model)
 
 
 class ChatMessagePart(BaseModel):
@@ -243,12 +274,63 @@ def _build_generate_config(req: StreamingChatRequest) -> Any:
     return genai_types.GenerateContentConfig(**config_kwargs) if config_kwargs else None
 
 
+def _build_interactions_input(messages: List[ChatMessage]) -> List[Dict[str, Any]]:
+    turns: List[Dict[str, Any]] = []
+    for msg in messages:
+        text_parts = [p.text for p in msg.parts if p.text]
+        if text_parts:
+            turns.append({"role": msg.role, "content": "\n".join(text_parts)})
+    return turns
+
+
+def _has_inline_media(messages: List[ChatMessage]) -> bool:
+    return any(p.inline_data is not None for m in messages for p in m.parts)
+
+
+def _iter_live_chunks(
+    client: Any, target_model: str, req: StreamingChatRequest
+) -> List[str]:
+    """Prefer Gemini 4 Interactions API (`store=False`), falling back to generate_content_stream."""
+    if (
+        hasattr(client, "interactions")
+        and not req.cache_id
+        and not _has_inline_media(req.messages)
+    ):
+        kwargs: Dict[str, Any] = {
+            "model": target_model,
+            "input": _build_interactions_input(req.messages),
+            "store": False,
+        }
+        if req.system_instruction:
+            kwargs["system_instruction"] = req.system_instruction
+        interaction = client.interactions.create(**kwargs)
+        outputs = getattr(interaction, "outputs", None) or []
+        texts = [
+            getattr(out, "text", "") for out in outputs if getattr(out, "text", None)
+        ]
+        if texts:
+            return texts
+    contents = _build_genai_contents(req.messages)
+    config = _build_generate_config(req)
+    stream = client.models.generate_content_stream(
+        model=target_model,
+        contents=contents,
+        config=config,
+    )
+    return [
+        str(getattr(chunk, "text", ""))
+        for chunk in stream
+        if getattr(chunk, "text", None)
+    ]
+
+
 @router.post("/cache")
 async def create_context_cache(req: ContextCacheRequest, request: Request):
     """Create or register bounded context caching for streaming sessions."""
     _enforce_rate_limit(request)
     _enforce_chat_auth(request)
     selected_model = _validate_model(req.model)
+    target_model = _resolve_target_model(selected_model)
 
     gemini_key = _get_gemini_api_key()
     if not gemini_key or genai is None or genai_types is None:
@@ -258,6 +340,7 @@ async def create_context_cache(req: ContextCacheRequest, request: Request):
         return {
             "cache_id": f"cached_context_demo_{digest}",
             "model": selected_model,
+            "resolved_model": target_model,
             "ttl_minutes": req.ttl_minutes,
             "status": "cached",
             "mode": "demo",
@@ -266,7 +349,7 @@ async def create_context_cache(req: ContextCacheRequest, request: Request):
     try:
         client = genai.Client(api_key=gemini_key)
         cache = client.caches.create(
-            model=selected_model,
+            model=target_model,
             config=genai_types.CreateCachedContentConfig(
                 contents=req.contents,
                 ttl=f"{req.ttl_minutes * 60}s",
@@ -275,6 +358,7 @@ async def create_context_cache(req: ContextCacheRequest, request: Request):
         return {
             "cache_id": getattr(cache, "name", "cached_context"),
             "model": selected_model,
+            "resolved_model": target_model,
             "ttl_minutes": req.ttl_minutes,
             "status": "cached",
             "mode": "live",
@@ -293,34 +377,37 @@ async def stream_multimodal_chat(req: StreamingChatRequest, request: Request):
     _enforce_rate_limit(request)
     _enforce_chat_auth(request)
     selected_model = _validate_model(req.model or DEFAULT_CHAT_MODEL)
+    target_model = _resolve_target_model(selected_model)
     gemini_key = _get_gemini_api_key()
 
     async def generate_stream():
         if not gemini_key or genai is None or genai_types is None:
             response_text = (
-                f"[Demo mode · {selected_model}] "
+                f"[Demo mode · {target_model}] "
                 "Live Gemini streaming is inactive until GEMINI_API_KEY and "
                 "CHAT_API_KEY are configured on the server."
             )
             for chunk in response_text.split(" "):
-                yield f"data: {json.dumps({'text': chunk + ' ', 'mode': 'demo'})}\n\n"
+                payload = {
+                    "text": chunk + " ",
+                    "mode": "demo",
+                    "model": selected_model,
+                    "resolved_model": target_model,
+                }
+                yield f"data: {json.dumps(payload)}\n\n"
                 await asyncio.sleep(0.02)
             yield "data: [DONE]\n\n"
             return
 
         try:
             client = genai.Client(api_key=gemini_key)
-            contents = _build_genai_contents(req.messages)
-            config = _build_generate_config(req)
-            stream = client.models.generate_content_stream(
-                model=selected_model,
-                contents=contents,
-                config=config,
-            )
-            for chunk in stream:
-                text = getattr(chunk, "text", None)
-                if text:
-                    yield f"data: {json.dumps({'text': text, 'mode': 'live'})}\n\n"
+            for text in _iter_live_chunks(client, target_model, req):
+                payload = {
+                    "text": text,
+                    "mode": "live",
+                    "resolved_model": target_model,
+                }
+                yield f"data: {json.dumps(payload)}\n\n"
             yield "data: [DONE]\n\n"
         except Exception:
             logger.exception("Gemini streaming chat failed")
