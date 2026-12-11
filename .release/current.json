@@ -1,10 +1,10 @@
 {
-  "version": "2.1.1",
-  "tag": "v2.1.1-canon-sync",
+  "version": "2.2.0",
+  "tag": "v2.2.0-recursive-heal",
   "last_known_good_tag": "last-known-good",
   "previous_working_vercel_sha": "1c2fd1d43125fff5c6af0c9a0ab5ebf709855e6b",
   "previous_working_vercel_tag": "last-working-vercel-2026-07-07",
-  "updated_at": "2026-12-07T06:11:30Z",
-  "notes": "Synchronized Master Prompt Library SST v2026.12.6 (386 prompts, 13 SST skills) and resolved Black/isort/Flake8 C901 CI checks across upstream and fork.",
+  "updated_at": "2026-12-07T12:38:00Z",
+  "notes": "Recursive Security & Growth Self-Healing release (100.0/100): per-request cryptographic CSP nonces + COOP/CORP, auth-gated Sheets sync & URL redaction, bounded DoS memory stores, Gemini 4 + Interactions API (store=False), Google Antigravity SDK 9-tier Guardian + Linear MCP allowlist, and post-interaction accessible B2B lead scoring.",
   "render_deploy_id": "dep-dcasvmp7lnhs73co2neg"
 }

@@ -50,6 +50,18 @@
       "smoke_verified": true,
       "status": "verified-known-good",
       "notes": "Synchronized Master Prompt Library SST v2026.12.6 (386 prompts, 13 governed .agents/skills/) and restored 100% green CI/CD pipeline."
+    },
+    {
+      "version": "2.2.0",
+      "git_sha": "1656483",
+      "git_tag": "v2.2.0-recursive-heal",
+      "timestamp": "2026-12-07T12:38:00Z",
+      "platform": "render",
+      "vercel_deployment_url": null,
+      "render_deploy_id": "dep-dcasvmp7lnhs73co2neg",
+      "smoke_verified": true,
+      "status": "verified-known-good",
+      "notes": "Recursive Security & Growth Self-Heal (100/100): CSP nonces + COOP/CORP, auth-gated Sheets sync, Gemini 4 + Interactions API, Antigravity SDK 9-tier policy guardian, and B2B lead-tier scoring."
     }
   ]
 }

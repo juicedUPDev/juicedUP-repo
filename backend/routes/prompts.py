@@ -27,7 +27,8 @@ SYNC_STATE_PATH = DATA_DIR / "sync_state.json"
 _PLACEHOLDER_RE = re.compile(r"(?<!\\)\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}")
 _ESCAPED_OPEN_RE = re.compile(r"\\\{\{")
 
-# Custom in-memory prompts created via POST /api/prompts/
+# Custom in-memory prompts created via POST /api/prompts/ (FIFO bounded)
+MAX_CUSTOM_PROMPTS = 64
 _CUSTOM_PROMPTS: Dict[str, Dict[str, Any]] = {}
 
 
@@ -206,8 +207,10 @@ async def get_library_stats(response: Response) -> Dict[str, Any]:
         "version": manifest.get("version", ""),
         "export_timestamp": manifest.get("export_timestamp", ""),
         "bundle_sha256": manifest.get("bundle_sha256", ""),
-        "source_repository": "https://github.com/hockhocking/master-prompt-library",
-        "spreadsheet_url": sync_state.get("spreadsheet_url", ""),
+        "source_repository": "https://github.com/hockhocking/mpl-starter",
+        "open_core_package": "mpl-starter",
+        "pro_vault_status": "PRIVATE_LOCKED",
+        "spreadsheet_url": "",
         "categories": sorted_categories,
         "ecosystems": ecosystems,
     }
@@ -320,7 +323,11 @@ async def list_prompts(
 
 @router.post("/", status_code=status.HTTP_201_CREATED)
 async def create_prompt(prompt: PromptRequest) -> Dict[str, Any]:
-    """Create a custom session prompt in memory."""
+    """Create a custom session prompt in memory (FIFO bounded)."""
+    while len(_CUSTOM_PROMPTS) >= MAX_CUSTOM_PROMPTS:
+        oldest_key = next(iter(_CUSTOM_PROMPTS))
+        _CUSTOM_PROMPTS.pop(oldest_key, None)
+
     slug = re.sub(r"[^a-z0-9]+", "-", prompt.title.lower()).strip("-") or "custom"
     prompt_id = f"custom.{slug}"
     counter = 2

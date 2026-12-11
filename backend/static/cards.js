@@ -114,6 +114,9 @@
     els.statDigest.textContent = `SHA-256: ${(stats.bundle_sha256 || "").slice(0, 14)}…`;
     if (stats.spreadsheet_url) {
       els.sheetSourceLink.href = stats.spreadsheet_url;
+      els.sheetSourceLink.hidden = false;
+    } else if (els.sheetSourceLink) {
+      els.sheetSourceLink.hidden = true;
     }
     els.syncStatusText.textContent = `Synced ${stats.total_cards} cards from Google Sheets · Last sync: ${stats.synced_at || "just now"}`;
   }
@@ -388,6 +391,11 @@
     initDialogFallback();
     bindEvents();
     const urlParams = new URLSearchParams(window.location.search);
+    const qParam = urlParams.get("q")?.trim();
+    if (qParam) {
+      state.q = qParam;
+      if (els.searchInput) els.searchInput.value = qParam;
+    }
     const loadoutParam = urlParams.get("loadout");
     if (loadoutParam) {
       state.loadoutIds = loadoutParam
