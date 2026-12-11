@@ -67,6 +67,12 @@ def test_legacy_table_redirects_to_cards():
     assert res.headers["location"] == "/cards"
 
 
+def test_homepage_shows_contact_email():
+    res = client.get("/")
+    assert res.status_code == 200
+    assert "jesse@ejesse.com" in res.text
+
+
 def test_cards_page_has_canonical():
     res = client.get("/cards")
     assert res.status_code == 200

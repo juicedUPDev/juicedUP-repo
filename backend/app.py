@@ -11,7 +11,7 @@ from typing import Any, Dict, List
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import HTMLResponse, PlainTextResponse, Response
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -237,6 +237,13 @@ async def root(request: Request):
     return response
 
 
+@app.get("/table.html", include_in_schema=False)
+@app.get("/table", include_in_schema=False)
+async def legacy_table_redirect():
+    """Redirect the retired Periodic Table URL to the card database."""
+    return RedirectResponse(url="/cards", status_code=301)
+
+
 @app.get("/cards", response_class=HTMLResponse)
 async def hustlehack_cards_page(request: Request):
     """Serve the HustleHack 138-Card Database & Stack Engine UI."""
@@ -269,6 +276,7 @@ async def robots_txt():
         "User-agent: *\n"
         "Allow: /\n"
         "Disallow: /api/chat/\n"
+        "Disallow: /health\n"
         "Sitemap: https://ejesse.com/sitemap.xml\n"
     )
     return PlainTextResponse(
@@ -285,15 +293,21 @@ async def sitemap_xml():
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         "  <url>\n"
         "    <loc>https://ejesse.com/</loc>\n"
-        "    <lastmod>2026-12-06</lastmod>\n"
+        "    <lastmod>2026-12-11</lastmod>\n"
         "    <changefreq>weekly</changefreq>\n"
         "    <priority>1.0</priority>\n"
         "  </url>\n"
         "  <url>\n"
         "    <loc>https://ejesse.com/cards</loc>\n"
-        "    <lastmod>2026-12-06</lastmod>\n"
+        "    <lastmod>2026-12-11</lastmod>\n"
         "    <changefreq>weekly</changefreq>\n"
         "    <priority>0.9</priority>\n"
+        "  </url>\n"
+        "  <url>\n"
+        "    <loc>https://ejesse.com/docs</loc>\n"
+        "    <lastmod>2026-12-11</lastmod>\n"
+        "    <changefreq>monthly</changefreq>\n"
+        "    <priority>0.6</priority>\n"
         "  </url>\n"
         "</urlset>\n"
     )
