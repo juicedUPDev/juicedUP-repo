@@ -16,16 +16,30 @@
   </script>
   <title>ejesse.com — Master Prompt Library &amp; AI Systems Consulting</title>
   <meta name="description" content="Explore, parameterize, and render {{ overview.prompt_count }} versioned prompts via REST API and live studio. Engineered by Jesse Campbell for ejesse.com, juicedUP, and HustleHack." />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  {% if google_site_verification %}
+  <meta name="google-site-verification" content="{{ google_site_verification }}" />
+  {% endif %}
   <link rel="canonical" href="https://ejesse.com/" />
   <meta property="og:type" content="website" />
+  <meta property="og:locale" content="en_US" />
   <meta property="og:site_name" content="ejesse.com" />
   <meta property="og:url" content="https://ejesse.com/" />
   <meta property="og:title" content="ejesse.com — Master Prompt Library &amp; AI Systems Consulting" />
   <meta property="og:description" content="Browse {{ overview.prompt_count }} governed AI prompts with {{ overview.variable_count }} variables, live server-side rendering, FastAPI REST endpoints, and AI consulting intake." />
-  <meta name="twitter:card" content="summary" />
+  <meta property="og:image" content="https://ejesse.com/static/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="ejesse.com Master Prompt Library and AI Systems Consulting API" />
+  <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="ejesse.com — Master Prompt Library &amp; AI Systems Consulting" />
   <meta name="twitter:description" content="{{ overview.prompt_count }} versioned AI prompts, live variable rendering studio, and FastAPI REST API by Jesse Campbell." />
+  <meta name="twitter:image" content="https://ejesse.com/static/og-image.png" />
+  <meta name="twitter:image:alt" content="ejesse.com Master Prompt Library and AI Systems Consulting API" />
   <link rel="icon" href="/favicon.ico" type="image/svg+xml" />
+  <link rel="icon" href="/static/icon-192.png" type="image/png" sizes="192x192" />
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" sizes="180x180" />
+  <link rel="manifest" href="/site.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -39,8 +53,36 @@
         "@id": "https://ejesse.com/#website",
         "url": "https://ejesse.com/",
         "name": "ejesse.com — Master Prompt Library & AI Systems Consulting",
+        "alternateName": "ejesse.com",
+        "inLanguage": "en-US",
         "description": "Canonical Master Prompt Library, live template rendering studio, and FastAPI reference API across ejesse.com, juicedUP, and HustleHack.",
-        "publisher": { "@id": "https://ejesse.com/#person" }
+        "publisher": { "@id": "https://ejesse.com/#person" },
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": {
+            "@type": "EntryPoint",
+            "urlTemplate": "https://ejesse.com/?q={search_term_string}"
+          },
+          "query-input": "required name=search_term_string"
+        }
+      },
+      {
+        "@type": "WebPage",
+        "@id": "https://ejesse.com/#webpage",
+        "url": "https://ejesse.com/",
+        "name": "ejesse.com — Master Prompt Library & AI Systems Consulting",
+        "description": "Explore, parameterize, and render {{ overview.prompt_count }} versioned prompts via REST API and live studio.",
+        "inLanguage": "en-US",
+        "dateModified": "{{ last_modified }}",
+        "isPartOf": { "@id": "https://ejesse.com/#website" },
+        "about": { "@id": "https://ejesse.com/#app" },
+        "author": { "@id": "https://ejesse.com/#person" },
+        "primaryImageOfPage": {
+          "@type": "ImageObject",
+          "url": "https://ejesse.com/static/og-image.png",
+          "width": 1200,
+          "height": 630
+        }
       },
       {
         "@type": "Person",
@@ -48,6 +90,13 @@
         "name": "Jesse Campbell",
         "url": "https://ejesse.com/",
         "jobTitle": "AI Systems Architect & Prompt Engineer",
+        "knowsAbout": [
+          "Prompt Engineering",
+          "AI Systems Architecture",
+          "FastAPI",
+          "Model Context Protocol",
+          "LLM Evaluation"
+        ],
         "sameAs": [
           "https://prompts.ejesse.com/",
           "https://github.com/hockhocking",
@@ -63,7 +112,43 @@
         "url": "https://ejesse.com/",
         "softwareVersion": "{{ release.version }}",
         "license": "https://github.com/juicedUPDev/juicedUP-repo/blob/main/LICENSE",
-        "author": { "@id": "https://ejesse.com/#person" }
+        "author": { "@id": "https://ejesse.com/#person" },
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      },
+      {
+        "@type": "Dataset",
+        "@id": "https://ejesse.com/#dataset",
+        "name": "ejesse.com Master Prompt Library ({{ overview.prompt_count }} Governed AI Prompts)",
+        "description": "SHA-256 verified catalog of {{ overview.prompt_count }} versioned AI prompts with {{ overview.variable_count }} governed variables and {{ overview.eval_count }} automated evaluations across ejesse.com, juicedUP, and HustleHack.",
+        "url": "https://ejesse.com/",
+        "version": "{{ release.version }}",
+        "dateModified": "{{ last_modified }}",
+        "license": "https://github.com/juicedUPDev/juicedUP-repo/blob/main/LICENSE",
+        "creator": { "@id": "https://ejesse.com/#person" },
+        "isAccessibleForFree": true,
+        "distribution": [
+          {
+            "@type": "DataDownload",
+            "encodingFormat": "application/json",
+            "contentUrl": "https://ejesse.com/api/prompts/"
+          }
+        ]
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": "https://ejesse.com/#breadcrumb",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "ejesse.com",
+            "item": "https://ejesse.com/"
+          }
+        ]
       }
     ]
   }
@@ -172,11 +257,28 @@
         <div id="category-strip" class="category-strip" role="group" aria-label="Filter by category"></div>
 
         <div class="results-meta">
-          <span id="results-summary" aria-live="polite">Loading canonical prompt catalog...</span>
+          <span id="results-summary" aria-live="polite">Showing {{ featured_prompts|length }} of {{ overview.prompt_count }} canonical prompts</span>
           <span>Click any prompt card to open the live variable studio</span>
         </div>
 
-        <div id="prompt-grid" class="prompt-grid"></div>
+        <div id="prompt-grid" class="prompt-grid">
+          {% for p in featured_prompts %}
+          <article class="prompt-card" data-prompt-id="{{ p.id }}">
+            <div>
+              <div class="card-top">
+                <span class="card-id">{{ p.id }}</span>
+                <span class="card-badge">{{ p.category }}</span>
+              </div>
+              <h3 class="card-title">{{ p.title }}</h3>
+              <p class="card-desc">{{ p.description }}</p>
+            </div>
+            <div class="card-footer">
+              <span>{{ p.variable_count }} vars · {{ p.quality_score }}/100</span>
+              <a href="/?prompt={{ p.id }}" class="card-open-hint">Open Studio →</a>
+            </div>
+          </article>
+          {% endfor %}
+        </div>
 
         <div class="load-more-wrap">
           <button id="load-more-btn" type="button" class="btn" hidden>Load More Prompts</button>
@@ -424,10 +526,12 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
     <div class="container footer-inner">
       <span>&copy; 2026 ejesse.com · Built by Jesse Campbell · Release v{{ release.version }} (MIT License)</span>
       <div class="footer-links">
+        <a href="/cards">HustleHack 138-Card Database</a>
         <a href="https://prompts.ejesse.com" target="_blank" rel="noopener">Prompt Workbench</a>
         <a href="https://github.com/hockhocking/mpl-starter" target="_blank" rel="noopener">Open-Core Starter (MIT)</a>
         <a href="https://github.com/juicedUPDev/juicedUP-repo" target="_blank" rel="noopener">Source Repo</a>
         <a href="https://github.com/juicedUPDev/juicedUP-repo/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+        <a href="/sitemap.xml">Sitemap</a>
         <a href="/health">Health</a>
         <a href="/api/release">Release Ledger</a>
       </div>

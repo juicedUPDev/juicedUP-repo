@@ -391,6 +391,11 @@
     initDialogFallback();
     bindEvents();
     const urlParams = new URLSearchParams(window.location.search);
+    const qParam = urlParams.get("q")?.trim();
+    if (qParam) {
+      state.q = qParam;
+      if (els.searchInput) els.searchInput.value = qParam;
+    }
     const loadoutParam = urlParams.get("loadout");
     if (loadoutParam) {
       state.loadoutIds = loadoutParam
