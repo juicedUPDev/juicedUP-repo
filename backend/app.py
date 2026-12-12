@@ -341,6 +341,15 @@ templates_path = backend_path / "templates"
 static_path.mkdir(exist_ok=True)
 templates_path.mkdir(exist_ok=True)
 
+# Materialize PNG icons that are not yet committed as binaries (see
+# backend/static_assets.py); no-op once the real files are in the repo.
+try:
+    from backend.static_assets import ensure_static_pngs
+except ImportError:  # pragma: no cover - running inside backend/ directly
+    from static_assets import ensure_static_pngs
+
+ensure_static_pngs(static_path)
+
 app.mount("/static", StaticFiles(directory=str(static_path)), name="static")
 templates = Jinja2Templates(directory=str(templates_path))
 
