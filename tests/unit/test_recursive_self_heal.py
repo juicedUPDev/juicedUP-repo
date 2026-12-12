@@ -182,3 +182,33 @@ def test_self_heal_ejesse_converges_and_repairs_drift(tmp_path):
     actions = self_heal_ejesse.apply_deterministic_heals(sandbox, dry_run=False)
     assert "injected_csp_nonce_into_index_html_scripts" in actions
     assert "rewrote_private_vault_link_to_mpl_starter" in actions
+
+
+def test_public_cards_html_does_not_embed_private_spreadsheet_url():
+    res = client.get("/cards")
+    assert res.status_code == 200
+    assert "docs.google.com/spreadsheets" not in res.text
+
+
+def test_consultation_persists_contact_details_without_exposing_them():
+    from backend.routes import v1 as v1_routes
+
+    res = client.post(
+        "/api/v1/consultations",
+        json={
+            "topic": "Security",
+            "query": "Need a governed prompt vault review for our team please.",
+            "context": "Two squads, Q1 timeline",
+            "contact_email": "lead@example-enterprise.ai",
+            "organization": "Example Enterprise",
+        },
+    )
+    assert res.status_code == 201
+    body = res.json()
+    assert "contact_email" not in body
+    assert "organization" not in body
+    stored = v1_routes.CONSULTATIONS.get(body["id"])
+    assert stored is not None
+    assert stored["contact_email"] == "lead@example-enterprise.ai"
+    assert stored["organization"] == "Example Enterprise"
+    assert stored["context"] == "Two squads, Q1 timeline"

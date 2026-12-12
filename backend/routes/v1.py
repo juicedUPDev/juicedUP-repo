@@ -437,6 +437,11 @@ async def create_consultation(request: ConsultationRequest):
         "recommended_cards": recommended_cards,
         "recommended_loadout": recommended_loadout,
         "source_prompt_id": (request.source_prompt_id or "").strip() or None,
+        # Persist lead contact details for follow-up. ConsultationResponse
+        # filters these out, so they are stored but never returned publicly.
+        "contact_email": request.contact_email,
+        "organization": (request.organization or "").strip() or None,
+        "context": request.context,
         **scoring,
     }
     return _store_consultation(consultation)

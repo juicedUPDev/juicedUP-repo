@@ -201,7 +201,9 @@ def _load_cards_overview() -> Dict[str, Any]:
         "rare_plus": rare_plus or 39,
         "last_synced_at": str(sync.get("last_synced_at", "")),
         "bundle_sha256": str(sync.get("bundle_sha256", "")),
-        "spreadsheet_url": str(sync.get("spreadsheet_url", "")),
+        # Never embed the private source-sheet URL in public /cards HTML;
+        # the authed /api/cards/stats endpoint is the only place it is exposed.
+        "spreadsheet_url": "",
     }
 
 

@@ -282,42 +282,14 @@ def _build_generate_config(req: StreamingChatRequest) -> Any:
     return genai_types.GenerateContentConfig(**config_kwargs) if config_kwargs else None
 
 
-def _build_interactions_input(messages: List[ChatMessage]) -> List[Dict[str, Any]]:
-    turns: List[Dict[str, Any]] = []
-    for msg in messages:
-        text_parts = [p.text for p in msg.parts if p.text]
-        if text_parts:
-            turns.append({"role": msg.role, "content": "\n".join(text_parts)})
-    return turns
+def _iter_live_chunks(client: Any, target_model: str, req: StreamingChatRequest):
+    """Yield live Gemini text chunks as they arrive.
 
-
-def _has_inline_media(messages: List[ChatMessage]) -> bool:
-    return any(p.inline_data is not None for m in messages for p in m.parts)
-
-
-def _iter_live_chunks(
-    client: Any, target_model: str, req: StreamingChatRequest
-) -> List[str]:
-    """Prefer Gemini 4 Interactions API (`store=False`), falling back to generate_content_stream."""
-    if (
-        hasattr(client, "interactions")
-        and not req.cache_id
-        and not _has_inline_media(req.messages)
-    ):
-        kwargs: Dict[str, Any] = {
-            "model": target_model,
-            "input": _build_interactions_input(req.messages),
-            "store": False,
-        }
-        if req.system_instruction:
-            kwargs["system_instruction"] = req.system_instruction
-        interaction = client.interactions.create(**kwargs)
-        outputs = getattr(interaction, "outputs", None) or []
-        texts = [
-            getattr(out, "text", "") for out in outputs if getattr(out, "text", None)
-        ]
-        if texts:
-            return texts
+    Uses generate_content_stream directly: the google-genai Interactions
+    input shape previously sent here was rejected for live text-only chat,
+    and collecting the stream into a list delayed the first SSE event
+    until the whole upstream response had finished.
+    """
     contents = _build_genai_contents(req.messages)
     config = _build_generate_config(req)
     stream = client.models.generate_content_stream(
@@ -325,11 +297,10 @@ def _iter_live_chunks(
         contents=contents,
         config=config,
     )
-    return [
-        str(getattr(chunk, "text", ""))
-        for chunk in stream
-        if getattr(chunk, "text", None)
-    ]
+    for chunk in stream:
+        text = getattr(chunk, "text", None)
+        if text:
+            yield str(text)
 
 
 @router.post("/cache")
@@ -411,7 +382,14 @@ async def stream_multimodal_chat(req: StreamingChatRequest, request: Request):
 
         try:
             client = genai.Client(api_key=gemini_key)
-            for text in _iter_live_chunks(client, target_model, req):
+            chunks = _iter_live_chunks(client, target_model, req)
+            sentinel = object()
+            while True:
+                # Advance the sync SDK stream in a thread so each chunk is
+                # emitted as it arrives without blocking the event loop.
+                text = await asyncio.to_thread(next, chunks, sentinel)
+                if text is sentinel:
+                    break
                 payload = {
                     "text": text,
                     "mode": "live",

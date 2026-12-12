@@ -145,3 +145,36 @@ def test_chat_rate_limiter_returns_429(monkeypatch):
     assert blocked.status_code == 429
     assert int(blocked.headers["retry-after"]) >= 1
     chat_routes.reset_rate_limiter()
+
+
+def test_live_chunks_stream_lazily_without_interactions_api():
+    """Live chat must not use the rejected Interactions shape or buffer all chunks."""
+    consumed = []
+
+    class _Chunk:
+        def __init__(self, text):
+            self.text = text
+
+    def _stream():
+        for text in ("first", "second"):
+            consumed.append(text)
+            yield _Chunk(text)
+
+    class _Models:
+        def generate_content_stream(self, model, contents, config):
+            return _stream()
+
+    class _Client:
+        models = _Models()
+
+        @property
+        def interactions(self):  # pragma: no cover - must never be touched
+            raise AssertionError("Interactions API must not be used")
+
+    req = chat_routes.StreamingChatRequest(
+        messages=[{"role": "user", "parts": [{"text": "hi"}]}]
+    )
+    chunks = chat_routes._iter_live_chunks(_Client(), "gemini-4-hydrogen", req)
+    assert next(chunks) == "first"
+    assert consumed == ["first"]  # second chunk not pulled yet: no buffering
+    assert list(chunks) == ["second"]

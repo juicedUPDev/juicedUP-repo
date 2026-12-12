@@ -6,7 +6,7 @@ Executes a bounded recursive convergence loop (`Cycle 1..max_depth`):
      - Modern Web Guidance (`security` CSP nonces + COOP/CORP, `defer-rendering-heavy-content`,
        `validate-input-after-interaction`)
      - Gemini 4 API (`gemini-4-hydrogen` / `gemini-4-carbon`, legacy alias auto-healing,
-       Interactions API `store=False`)
+       generate_content_stream, no Interactions API)
      - Google Antigravity SDK (`LocalAgentConfig`, 9-tier `policy`, `OnToolErrorHook`,
        Linear MCP `enabled_tools` allowlist)
      - Endpoint Auth, Workspace URL Redaction, Bounded Memory DoS Guards & B2B CRO Funnel
@@ -219,8 +219,8 @@ def _check_gemini4_governance(root: Path) -> CheckResult:
         'DEFAULT_CHAT_MODEL = "gemini-4-hydrogen"' in chat_py
         and 'DEFAULT_CACHE_MODEL = "gemini-4-carbon"' in chat_py
         and "LEGACY_MODEL_ALIASES" in chat_py
-        and "client.interactions.create" in chat_py
-        and '"store": False' in chat_py
+        and "generate_content_stream" in chat_py
+        and "client.interactions.create" not in chat_py
         and "<2.0.0" not in req_txt
     )
     return CheckResult(
@@ -228,7 +228,7 @@ def _check_gemini4_governance(root: Path) -> CheckResult:
         "security",
         10,
         ok,
-        "Gemini 4 models + legacy alias healing + Interactions API (store=False).",
+        "Gemini 4 models + legacy alias healing + generate_content_stream (no Interactions API).",
     )
 
 
