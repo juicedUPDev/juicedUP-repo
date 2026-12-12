@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#faf9f6" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#111418" media="(prefers-color-scheme: dark)" />
-  <script>
+  <script nonce="{{ csp_nonce }}">
     try {
       var savedScheme = localStorage.getItem("color-scheme") || localStorage.getItem("ejesse_theme");
       if (savedScheme === "light" || savedScheme === "dark") {
@@ -16,21 +16,35 @@
   </script>
   <title>ejesse.com — Master Prompt Library &amp; AI Systems Consulting</title>
   <meta name="description" content="Explore, parameterize, and render {{ overview.prompt_count }} versioned prompts via REST API and live studio. Engineered by Jesse Campbell for ejesse.com, juicedUP, and HustleHack." />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  {% if google_site_verification %}
+  <meta name="google-site-verification" content="{{ google_site_verification }}" />
+  {% endif %}
   <link rel="canonical" href="https://ejesse.com/" />
   <meta property="og:type" content="website" />
+  <meta property="og:locale" content="en_US" />
   <meta property="og:site_name" content="ejesse.com" />
   <meta property="og:url" content="https://ejesse.com/" />
   <meta property="og:title" content="ejesse.com — Master Prompt Library &amp; AI Systems Consulting" />
   <meta property="og:description" content="Browse {{ overview.prompt_count }} governed AI prompts with {{ overview.variable_count }} variables, live server-side rendering, FastAPI REST endpoints, and AI consulting intake." />
-  <meta name="twitter:card" content="summary" />
+  <meta property="og:image" content="https://ejesse.com/static/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="ejesse.com Master Prompt Library and AI Systems Consulting API" />
+  <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="ejesse.com — Master Prompt Library &amp; AI Systems Consulting" />
   <meta name="twitter:description" content="{{ overview.prompt_count }} versioned AI prompts, live variable rendering studio, and FastAPI REST API by Jesse Campbell." />
+  <meta name="twitter:image" content="https://ejesse.com/static/og-image.png" />
+  <meta name="twitter:image:alt" content="ejesse.com Master Prompt Library and AI Systems Consulting API" />
   <link rel="icon" href="/favicon.ico" type="image/svg+xml" />
+  <link rel="icon" href="/static/icon-192.png" type="image/png" sizes="192x192" />
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" sizes="180x180" />
+  <link rel="manifest" href="/site.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css?v={{ release.git_sha_short }}" />
-  <script type="application/ld+json">
+  <script type="application/ld+json" nonce="{{ csp_nonce }}">
   {
     "@context": "https://schema.org",
     "@graph": [
@@ -39,8 +53,36 @@
         "@id": "https://ejesse.com/#website",
         "url": "https://ejesse.com/",
         "name": "ejesse.com — Master Prompt Library & AI Systems Consulting",
+        "alternateName": "ejesse.com",
+        "inLanguage": "en-US",
         "description": "Canonical Master Prompt Library, live template rendering studio, and FastAPI reference API across ejesse.com, juicedUP, and HustleHack.",
-        "publisher": { "@id": "https://ejesse.com/#person" }
+        "publisher": { "@id": "https://ejesse.com/#person" },
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": {
+            "@type": "EntryPoint",
+            "urlTemplate": "https://ejesse.com/?q={search_term_string}"
+          },
+          "query-input": "required name=search_term_string"
+        }
+      },
+      {
+        "@type": "WebPage",
+        "@id": "https://ejesse.com/#webpage",
+        "url": "https://ejesse.com/",
+        "name": "ejesse.com — Master Prompt Library & AI Systems Consulting",
+        "description": "Explore, parameterize, and render {{ overview.prompt_count }} versioned prompts via REST API and live studio.",
+        "inLanguage": "en-US",
+        "dateModified": "{{ last_modified }}",
+        "isPartOf": { "@id": "https://ejesse.com/#website" },
+        "about": { "@id": "https://ejesse.com/#app" },
+        "author": { "@id": "https://ejesse.com/#person" },
+        "primaryImageOfPage": {
+          "@type": "ImageObject",
+          "url": "https://ejesse.com/static/og-image.png",
+          "width": 1200,
+          "height": 630
+        }
       },
       {
         "@type": "Person",
@@ -48,6 +90,13 @@
         "name": "Jesse Campbell",
         "url": "https://ejesse.com/",
         "jobTitle": "AI Systems Architect & Prompt Engineer",
+        "knowsAbout": [
+          "Prompt Engineering",
+          "AI Systems Architecture",
+          "FastAPI",
+          "Model Context Protocol",
+          "LLM Evaluation"
+        ],
         "sameAs": [
           "https://prompts.ejesse.com/",
           "https://github.com/hockhocking",
@@ -63,7 +112,43 @@
         "url": "https://ejesse.com/",
         "softwareVersion": "{{ release.version }}",
         "license": "https://github.com/juicedUPDev/juicedUP-repo/blob/main/LICENSE",
-        "author": { "@id": "https://ejesse.com/#person" }
+        "author": { "@id": "https://ejesse.com/#person" },
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      },
+      {
+        "@type": "Dataset",
+        "@id": "https://ejesse.com/#dataset",
+        "name": "ejesse.com Master Prompt Library ({{ overview.prompt_count }} Governed AI Prompts)",
+        "description": "SHA-256 verified catalog of {{ overview.prompt_count }} versioned AI prompts with {{ overview.variable_count }} governed variables and {{ overview.eval_count }} automated evaluations across ejesse.com, juicedUP, and HustleHack.",
+        "url": "https://ejesse.com/",
+        "version": "{{ release.version }}",
+        "dateModified": "{{ last_modified }}",
+        "license": "https://github.com/juicedUPDev/juicedUP-repo/blob/main/LICENSE",
+        "creator": { "@id": "https://ejesse.com/#person" },
+        "isAccessibleForFree": true,
+        "distribution": [
+          {
+            "@type": "DataDownload",
+            "encodingFormat": "application/json",
+            "contentUrl": "https://ejesse.com/api/prompts/"
+          }
+        ]
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": "https://ejesse.com/#breadcrumb",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "ejesse.com",
+            "item": "https://ejesse.com/"
+          }
+        ]
       }
     ]
   }
@@ -172,11 +257,28 @@
         <div id="category-strip" class="category-strip" role="group" aria-label="Filter by category"></div>
 
         <div class="results-meta">
-          <span id="results-summary" aria-live="polite">Loading canonical prompt catalog...</span>
+          <span id="results-summary" aria-live="polite">Showing {{ featured_prompts|length }} of {{ overview.prompt_count }} canonical prompts</span>
           <span>Click any prompt card to open the live variable studio</span>
         </div>
 
-        <div id="prompt-grid" class="prompt-grid"></div>
+        <div id="prompt-grid" class="prompt-grid">
+          {% for p in featured_prompts %}
+          <article class="prompt-card" data-prompt-id="{{ p.id }}">
+            <div>
+              <div class="card-top">
+                <span class="card-id">{{ p.id }}</span>
+                <span class="card-badge">{{ p.category }}</span>
+              </div>
+              <h3 class="card-title">{{ p.title }}</h3>
+              <p class="card-desc">{{ p.description }}</p>
+            </div>
+            <div class="card-footer">
+              <span>{{ p.variable_count }} vars · {{ p.quality_score }}/100</span>
+              <a href="/?prompt={{ p.id }}" class="card-open-hint">Open Studio →</a>
+            </div>
+          </article>
+          {% endfor %}
+        </div>
 
         <div class="load-more-wrap">
           <button id="load-more-btn" type="button" class="btn" hidden>Load More Prompts</button>
@@ -186,19 +288,22 @@
 
     <section id="quickstart" class="reference-section">
       <div class="container">
-        <h2 class="section-heading">API Quickstart</h2>
+        <h2 class="section-heading">API &amp; Open-Core Quickstart</h2>
         <p class="section-sub">
-          Query the canonical prompt bundle or render governed templates server-side with zero auth required for read-only catalog routes.
-          Live Gemini streaming (<code>/api/chat/stream</code>) is auth-gated via <code>CHAT_API_KEY</code> and rate-limited when <code>GEMINI_API_KEY</code> is active.
+          Query the canonical prompt bundle via REST or bootstrap locally with the MIT-licensed open-core CLI
+          (<a href="https://github.com/hockhocking/mpl-starter" target="_blank" rel="noopener"><code>hockhocking/mpl-starter</code></a>).
+          Live Gemini 4 streaming (<code>/api/chat/stream</code>) is auth-gated via <code>CHAT_API_KEY</code> and rate-limited when <code>GEMINI_API_KEY</code> is active.
         </p>
 
         <div class="quickstart-grid">
           <div class="code-card">
             <div class="code-card-head">
-              <span id="quickstart-curl-label" class="code-card-title">1. Search &amp; Render via curl</span>
+              <span id="quickstart-curl-label" class="code-card-title">1. Search &amp; Render via curl or CLI</span>
               <button id="copy-curl-btn" type="button" class="btn btn-sm">Copy curl</button>
             </div>
-            <pre class="code-pre" role="region" aria-labelledby="quickstart-curl-label" tabindex="0"><code id="quickstart-curl-code">curl -s "https://ejesse.com/api/prompts/?q=architecture&amp;limit=2"
+            <pre class="code-pre" role="region" aria-labelledby="quickstart-curl-label" tabindex="0"><code id="quickstart-curl-code">pip install git+https://github.com/hockhocking/mpl-starter.git
+
+curl -s "https://ejesse.com/api/prompts/?q=architecture&amp;limit=2"
 
 curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
   -H "Content-Type: application/json" \
@@ -215,6 +320,7 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
   "total_variables": {{ overview.variable_count }},
   "avg_quality_score": {{ "%.1f"|format(overview.avg_quality_score) }},
   "catalog_status": "{{ overview.catalog_status }}",
+  "source_repository": "https://github.com/hockhocking/mpl-starter",
   "bundle_sha256": "{{ overview.bundle_sha_short }}..."
 }</code></pre>
           </div>
@@ -228,13 +334,14 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
           <div>
             <h2 class="section-heading">Request an AI Architecture Consultation</h2>
             <p class="section-sub">
-              Need deterministic prompt pipelines, FastAPI / MCP backend architecture, or CI/CD governance for your team?
-              Submit a brief below to test the live <code>POST /api/v1/consultations</code> intake router and receive an immediate structured recommendation.
+              Need deterministic prompt pipelines, Gemini 4 / Antigravity SDK governance, or private 386-prompt SST deployment for your team?
+              Submit a brief below to test the live <code>POST /api/v1/consultations</code> intake router and receive an immediate lead-scored recommendation.
             </p>
             <p class="consult-note">
               <strong>Transparency note:</strong> Consultation records persist to Firestore when Firebase credentials are attached,
-              and run in deterministic reference mode in stateless deployments. For direct inquiries, email <a href="mailto:jesse@ejesse.com">jesse@ejesse.com</a>, open an issue, or reach out via
-              <a href="https://github.com/hockhocking" target="_blank" rel="noopener">GitHub (@hockhocking)</a>.
+              and run in bounded reference mode in stateless deployments. For direct inquiries, email <a href="mailto:jesse@ejesse.com">jesse@ejesse.com</a>, start free with
+              <a href="https://github.com/hockhocking/mpl-starter" target="_blank" rel="noopener">mpl-starter (MIT)</a>,
+              or reach out via <a href="https://github.com/hockhocking" target="_blank" rel="noopener">GitHub (@hockhocking)</a>.
             </p>
           </div>
 
@@ -250,8 +357,45 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
                   <option value="Performance & Cost">Performance &amp; Model Cost Optimization</option>
                 </select>
               </div>
+              <div class="consult-field-row">
+                <div class="var-field">
+                  <label for="consult-email">
+                    <span>Work Email</span>
+                    <span class="var-req">optional</span>
+                  </label>
+                  <input
+                    id="consult-email"
+                    name="contact_email"
+                    type="email"
+                    class="consult-text-input"
+                    autocomplete="email"
+                    maxlength="254"
+                    data-error="consult-email-error"
+                    placeholder="you@company.com"
+                  />
+                  <p id="consult-email-error" class="field-error"></p>
+                </div>
+                <div class="var-field">
+                  <label for="consult-org">
+                    <span>Team / Organization</span>
+                    <span class="var-req">optional</span>
+                  </label>
+                  <input
+                    id="consult-org"
+                    name="organization"
+                    type="text"
+                    class="consult-text-input"
+                    autocomplete="organization"
+                    maxlength="160"
+                    placeholder="Acme AI Ops"
+                  />
+                </div>
+              </div>
               <div class="var-field">
-                <label for="consult-query">Project Scope or Bottleneck</label>
+                <label for="consult-query">
+                  <span>Project Scope or Bottleneck</span>
+                  <span class="var-req">required</span>
+                </label>
                 <p id="consult-query-hint" class="var-help">Describe what you are building or fixing (minimum 3 characters).</p>
                 <textarea
                   id="consult-query"
@@ -261,13 +405,17 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
                   minlength="3"
                   maxlength="2000"
                   required
+                  data-hint="consult-query-hint"
+                  data-error="consult-query-error"
                   aria-describedby="consult-query-hint"
                   placeholder="Example: Standardize 50+ prompts across GitHub and Google Sheets with automated regression evals..."
                 ></textarea>
+                <p id="consult-query-error" class="field-error"></p>
               </div>
               <div class="var-actions">
                 <button id="consult-submit-btn" type="submit" class="btn btn-primary">Run Intake &amp; Get Recommendation</button>
               </div>
+              <div id="consult-form-announcer" class="visually-hidden" aria-live="polite"></div>
             </form>
             <div id="consult-result" class="consult-result" role="status" aria-live="polite" hidden></div>
           </div>
@@ -320,7 +468,7 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
               <span class="method method-post">POST</span>
               <span class="endpoint-path">/api/v1/consultations</span>
             </div>
-            <p class="endpoint-desc">Create structured AI consulting intake records with bounded input validation and Firestore persistence fallback.</p>
+            <p class="endpoint-desc">Create structured AI consulting intake records with B2B lead scoring, bounded validation, and Firestore fallback.</p>
           </article>
 
           <article class="endpoint-card">
@@ -328,7 +476,7 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
               <span class="method method-post">POST</span>
               <span class="endpoint-path">/api/chat/stream</span>
             </div>
-            <p class="endpoint-desc">Auth-gated, rate-limited Gemini SSE streaming (<code>google-genai</code>) with strict model allowlist and bounded context cache (<code>/api/chat/cache</code>).</p>
+            <p class="endpoint-desc">Auth-gated, rate-limited Gemini 4 SSE streaming (<code>google-genai</code>) with strict model allowlist and context cache (<code>/api/chat/cache</code>).</p>
           </article>
 
           <article class="endpoint-card">
@@ -362,8 +510,8 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
             <p>Open-source (MIT) FastAPI portal and REST API hosted from <code>juicedUPDev/juicedUP-repo</code> (originally named <em>Maypo</em>), providing instant prompt search, rendering, and consulting intake.</p>
           </article>
           <article class="about-card">
-            <h3>Master Prompt Library</h3>
-            <p>The canonical single source of truth (<a href="https://prompts.ejesse.com" target="_blank" rel="noopener">prompts.ejesse.com</a>) synchronizing {{ overview.prompt_count }} linted prompts across GitHub, Google Sheets, and Google Docs.</p>
+            <h3>Open-Core Starter &amp; Private SST Vault</h3>
+            <p>Public MIT starter (<a href="https://github.com/hockhocking/mpl-starter" target="_blank" rel="noopener">mpl-starter</a>) paired with the locked enterprise 386-prompt SST vault (<a href="https://prompts.ejesse.com" target="_blank" rel="noopener">prompts.ejesse.com</a>).</p>
           </article>
           <article class="about-card">
             <h3>juicedUP &amp; HustleHack</h3>
@@ -378,10 +526,12 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
     <div class="container footer-inner">
       <span>&copy; 2026 ejesse.com · Built by Jesse Campbell · Release v{{ release.version }} (MIT License)</span>
       <div class="footer-links">
+        <a href="/cards">HustleHack 138-Card Database</a>
         <a href="https://prompts.ejesse.com" target="_blank" rel="noopener">Prompt Workbench</a>
-        <a href="https://github.com/hockhocking/master-prompt-library" target="_blank" rel="noopener">Master Prompt Library</a>
+        <a href="https://github.com/hockhocking/mpl-starter" target="_blank" rel="noopener">Open-Core Starter (MIT)</a>
         <a href="https://github.com/juicedUPDev/juicedUP-repo" target="_blank" rel="noopener">Source Repo</a>
         <a href="https://github.com/juicedUPDev/juicedUP-repo/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+        <a href="/sitemap.xml">Sitemap</a>
         <a href="/health">Health</a>
         <a href="/api/release">Release Ledger</a>
       </div>
@@ -408,6 +558,7 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
         <div class="var-actions">
           <button id="fill-examples-btn" type="button" class="btn btn-sm">Fill Examples</button>
           <button id="render-prompt-btn" type="button" class="btn btn-primary btn-sm">Render Prompt</button>
+          <button id="escalate-consult-btn" type="button" class="btn btn-sm">Deploy Workflow With Jesse →</button>
         </div>
         <p class="shortcut-hint">Tip: Press <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd> to render &amp; copy.</p>
       </div>
@@ -430,14 +581,14 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
 
   <div id="status-toast" class="status-toast" role="status" aria-live="polite" hidden></div>
 
-  <script defer src="/static/app.js?v={{ release.git_sha_short }}"></script>
+  <script defer src="/static/app.js?v={{ release.git_sha_short }}" nonce="{{ csp_nonce }}"></script>
   {% if is_vercel %}
-  <script>
+  <script nonce="{{ csp_nonce }}">
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };
   </script>
-  <script defer src="/_vercel/insights/script.js"></script>
-  <script defer src="/_vercel/speed-insights/script.js"></script>
+  <script defer src="/_vercel/insights/script.js" nonce="{{ csp_nonce }}"></script>
+  <script defer src="/_vercel/speed-insights/script.js" nonce="{{ csp_nonce }}"></script>
   {% endif %}
 </body>
 </html>

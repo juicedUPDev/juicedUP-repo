@@ -4,21 +4,113 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="light dark" />
-  <title>HustleHack 138-Card Database &amp; Stack Engine · ejesse.com</title>
+  <meta name="theme-color" content="#faf9f6" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111418" media="(prefers-color-scheme: dark)" />
+  <title>HustleHack {{ cards_overview.card_count }}-Card Database &amp; Stack Engine · ejesse.com</title>
+  <meta name="description" content="Explore the automated HustleHack {{ cards_overview.card_count }}-Card Database synced from the Periodic Table of Hustle with live 5-card Stack Engine synergy multiplier calculation." />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  {% if google_site_verification %}
+  <meta name="google-site-verification" content="{{ google_site_verification }}" />
+  {% endif %}
   <link rel="canonical" href="https://ejesse.com/cards" />
-  <meta name="description" content="Automated HustleHack 138-Card Database synced from the Periodic Table of Hustle Google Sheet with live Stack Engine synergy multiplier calculation." />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:site_name" content="ejesse.com" />
+  <meta property="og:url" content="https://ejesse.com/cards" />
+  <meta property="og:title" content="HustleHack {{ cards_overview.card_count }}-Card Database &amp; Stack Engine · ejesse.com" />
+  <meta property="og:description" content="Search {{ cards_overview.card_count }} Periodic Table of Hustle strategy cards across {{ cards_overview.blocks_count }} blocks and {{ cards_overview.series_count }} series, and stack up to 5 cards for compounding synergy." />
+  <meta property="og:image" content="https://ejesse.com/static/og-cards.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="HustleHack 138-Card Database and Live Stack Synergy Engine on ejesse.com" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="HustleHack {{ cards_overview.card_count }}-Card Database &amp; Stack Engine · ejesse.com" />
+  <meta name="twitter:description" content="Periodic Table of Hustle {{ cards_overview.card_count }}-card database and compounding 5-card Stack Engine by Jesse Campbell." />
+  <meta name="twitter:image" content="https://ejesse.com/static/og-cards.png" />
+  <meta name="twitter:image:alt" content="HustleHack 138-Card Database and Live Stack Synergy Engine on ejesse.com" />
+  <link rel="icon" href="/favicon.ico" type="image/svg+xml" />
+  <link rel="icon" href="/static/icon-192.png" type="image/png" sizes="192x192" />
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" sizes="180x180" />
+  <link rel="manifest" href="/site.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/cards.css?v={{ release.git_sha_short }}" />
+  <script type="application/ld+json" nonce="{{ csp_nonce }}">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": "https://ejesse.com/cards#webpage",
+        "url": "https://ejesse.com/cards",
+        "name": "HustleHack {{ cards_overview.card_count }}-Card Database & Stack Engine · ejesse.com",
+        "description": "Automated HustleHack {{ cards_overview.card_count }}-Card Database synced from the Periodic Table of Hustle with live Stack Engine synergy calculation.",
+        "inLanguage": "en-US",
+        "dateModified": "{{ last_modified }}",
+        "isPartOf": { "@id": "https://ejesse.com/#website" },
+        "primaryImageOfPage": {
+          "@type": "ImageObject",
+          "url": "https://ejesse.com/static/og-cards.png",
+          "width": 1200,
+          "height": 630
+        }
+      },
+      {
+        "@type": "Dataset",
+        "@id": "https://ejesse.com/cards#dataset",
+        "name": "HustleHack {{ cards_overview.card_count }}-Card Database (Periodic Table of Hustle)",
+        "description": "Structured {{ cards_overview.card_count }}-card strategy taxonomy across {{ cards_overview.blocks_count }} periodic blocks (s, d, p, f) and {{ cards_overview.series_count }} series with compounding loadout synergy multipliers.",
+        "url": "https://ejesse.com/cards",
+        "version": "{{ release.version }}",
+        "dateModified": "{{ last_modified }}",
+        "license": "https://github.com/juicedUPDev/juicedUP-repo/blob/main/LICENSE",
+        "creator": {
+          "@type": "Person",
+          "@id": "https://ejesse.com/#person",
+          "name": "Jesse Campbell",
+          "url": "https://ejesse.com/"
+        },
+        "isAccessibleForFree": true,
+        "distribution": [
+          {
+            "@type": "DataDownload",
+            "encodingFormat": "application/json",
+            "contentUrl": "https://ejesse.com/api/cards"
+          }
+        ]
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": "https://ejesse.com/cards#breadcrumb",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "ejesse.com",
+            "item": "https://ejesse.com/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "HustleHack {{ cards_overview.card_count }}-Card Database",
+            "item": "https://ejesse.com/cards"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
+  <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
+
   <header class="site-header">
     <div class="container header-inner">
       <a href="/cards" class="brand">
         <span class="brand-mark">HH</span>
         <span>HustleHack</span>
-        <span class="brand-tag">138-Card Database</span>
+        <span class="brand-tag">{{ cards_overview.card_count }}-Card Database</span>
       </a>
       <nav aria-label="Primary navigation">
         <ul class="nav-links">
@@ -46,39 +138,39 @@
     <section class="hero-band">
       <div class="hero-copy">
         <div class="kicker">PARADIGM_002 · PERIODIC TABLE OF HUSTLE</div>
-        <h1>HustleHack 138-Card Database &amp; Stack Engine</h1>
+        <h1 id="main-heading" tabindex="-1">HustleHack {{ cards_overview.card_count }}-Card Database &amp; Stack Engine</h1>
         <p class="lead">
-          Canonical strategy taxonomy synced directly from your <strong>138-Card Master Google Sheet</strong>.
-          Search across 4 periodic blocks, inspect operational quick-win protocols, and stack up to 5 cards to compute live compounding synergy multipliers.
+          Canonical strategy taxonomy synced directly from your <strong>{{ cards_overview.card_count }}-Card Master Google Sheet</strong>.
+          Search across {{ cards_overview.blocks_count }} periodic blocks, inspect operational quick-win protocols, and stack up to 5 cards to compute live compounding synergy multipliers.
         </p>
         <div id="sync-banner" class="sync-banner" role="status" aria-live="polite">
           <span class="status-dot" aria-hidden="true"></span>
-          <span id="sync-status-text">Loading database telemetry…</span>
+          <span id="sync-status-text">Synced {{ cards_overview.card_count }} cards · Updated {{ last_modified }}</span>
         </div>
       </div>
 
       <aside class="telemetry-card" aria-label="Database telemetry">
         <div class="telemetry-grid">
           <div class="metric">
-            <div id="stat-total-cards" class="metric-value">138</div>
+            <div id="stat-total-cards" class="metric-value">{{ cards_overview.card_count }}</div>
             <div class="metric-label">Synced Cards</div>
           </div>
           <div class="metric">
-            <div id="stat-blocks-count" class="metric-value">4</div>
+            <div id="stat-blocks-count" class="metric-value">{{ cards_overview.blocks_count }}</div>
             <div class="metric-label">Periodic Blocks</div>
           </div>
           <div class="metric">
-            <div id="stat-series-count" class="metric-value">7</div>
+            <div id="stat-series-count" class="metric-value">{{ cards_overview.series_count }}</div>
             <div class="metric-label">Series (100–700)</div>
           </div>
           <div class="metric">
-            <div id="stat-rare-plus" class="metric-value">39</div>
+            <div id="stat-rare-plus" class="metric-value">{{ cards_overview.rare_plus }}</div>
             <div class="metric-label">Rare / Apex Cards</div>
           </div>
         </div>
         <div class="telemetry-meta">
-          <span id="stat-digest" class="mono">SHA-256: verifying…</span>
-          <a id="sheet-source-link" href="#" target="_blank" rel="noopener">Open Source Sheet ↗</a>
+          <span id="stat-digest" class="mono">SHA-256: {{ cards_overview.bundle_sha256[:12] if cards_overview.bundle_sha256 else "verifying…" }}</span>
+          <a id="sheet-source-link" href="{{ cards_overview.spreadsheet_url or '#' }}" target="_blank" rel="noopener">Open Source Sheet ↗</a>
         </div>
       </aside>
     </section>
@@ -110,14 +202,14 @@
     </section>
 
     <!-- Search & Multi-Facet Filter Controls -->
-    <section class="controls-panel" aria-label="Search and filter cards">
+    <search class="controls-panel" aria-label="Search and filter cards">
       <div class="search-row">
         <div class="search-wrap">
           <input
             id="card-search-input"
             type="search"
             class="search-input"
-            placeholder="Search 138 cards by ID (HH001), name, symbol (d-Sju), mission, or quick win…"
+            placeholder="Search {{ cards_overview.card_count }} cards by ID (HH001), name, symbol (d-Sju), mission, or quick win…"
             aria-label="Search HustleHack cards"
           />
         </div>
@@ -152,26 +244,62 @@
 
       <div class="filter-bar">
         <div class="block-pills" role="group" aria-label="Filter by periodic block">
-          <button type="button" class="pill active" data-block="">ALL (138)</button>
+          <button type="button" class="pill active" data-block="">ALL ({{ cards_overview.card_count }})</button>
           <button type="button" class="pill pill-s" data-block="s">s-Block · Mindset</button>
           <button type="button" class="pill pill-d" data-block="d">d-Block · Tech &amp; Capital</button>
           <button type="button" class="pill pill-p" data-block="p">p-Block · Flips &amp; Stability</button>
           <button type="button" class="pill pill-f" data-block="f">f-Block · Secret Juice</button>
         </div>
         <div class="results-meta">
-          <span id="results-count" class="mono">Showing 0 cards</span>
+          <span id="results-count" class="mono">Showing {{ featured_cards|length }} of {{ cards_overview.card_count }} cards</span>
           <button id="reset-filters-btn" type="button" class="btn btn-sm btn-ghost">Clear Filters</button>
         </div>
       </div>
-    </section>
+    </search>
 
     <!-- Card Grid -->
     <section aria-label="HustleHack card catalog">
       <div id="cards-grid" class="cards-grid">
-        <!-- Cards rendered dynamically -->
+        {% for c in featured_cards %}
+        <article class="hh-card" data-block="{{ c.block }}" data-card-id="{{ c.card_id }}">
+          <div>
+            <div class="card-top">
+              <span class="card-id-badge">{{ c.card_id }} · {{ c.symbol }}</span>
+              <span class="rarity-tag">{{ c.rarity }}</span>
+            </div>
+            <h3 class="card-title">{{ c.name }}</h3>
+            <p class="card-mission">{{ c.mission }}</p>
+            {% if c.quick_win %}
+            <div class="card-quickwin">
+              <strong>Quick Win</strong>
+              {{ c.quick_win }}
+            </div>
+            {% endif %}
+          </div>
+          <div class="card-footer">
+            <span class="card-coords">{{ c.block }}-Block</span>
+            <div class="card-actions">
+              <button type="button" class="btn btn-sm" data-action="inspect" data-id="{{ c.card_id }}">Inspect</button>
+              <button type="button" class="btn btn-primary btn-sm" data-action="stack" data-id="{{ c.card_id }}">+ Stack</button>
+            </div>
+          </div>
+        </article>
+        {% endfor %}
       </div>
     </section>
   </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>&copy; 2026 ejesse.com · HustleHack {{ cards_overview.card_count }}-Card Database · Release v{{ release.version }}</span>
+      <div class="footer-links">
+        <a href="/">Master Prompt Library</a>
+        <a href="https://prompts.ejesse.com" target="_blank" rel="noopener">Prompt Workbench</a>
+        <a href="/sitemap.xml">Sitemap</a>
+        <a href="/docs" target="_blank" rel="noopener">OpenAPI Docs</a>
+      </div>
+    </div>
+  </footer>
 
   <!-- Native Modal Dialog with Declarative Light-Dismiss (Modern Web Guidance) -->
   <dialog id="card-detail-dialog" class="card-dialog" closedby="any" aria-labelledby="dialog-card-title">
@@ -195,6 +323,6 @@
     </div>
   </dialog>
 
-  <script src="/static/cards.js?v={{ release.git_sha_short }}" defer></script>
+  <script src="/static/cards.js?v={{ release.git_sha_short }}" defer nonce="{{ csp_nonce }}"></script>
 </body>
 </html>

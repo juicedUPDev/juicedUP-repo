@@ -673,6 +673,8 @@ a:hover {
   padding: 56px 0;
   border-top: 1px solid var(--border);
   background: var(--surface);
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 480px;
 }
 
 .section-heading {
@@ -1008,6 +1010,8 @@ dialog::backdrop {
   padding: 56px 0;
   border-top: 1px solid var(--border);
   background: var(--bg);
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 480px;
 }
 
 .consult-grid {
@@ -1041,6 +1045,54 @@ dialog::backdrop {
   width: 100%;
 }
 
+.consult-field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.consult-text-input {
+  width: 100%;
+  min-block-size: 38px;
+  padding: 8px 10px;
+  font-family: var(--font-sans);
+  font-size: 0.86rem;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.consult-text-input:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+:is(.var-input, .consult-text-input):is(:user-invalid, .user-invalid-fallback) {
+  border-color: #dc2626;
+}
+
+:is(.var-input, .consult-text-input):is(:user-valid, .user-valid-fallback) {
+  border-color: var(--accent);
+}
+
+.field-error {
+  margin: 4px 0 0;
+  min-block-size: 1.15em;
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: #dc2626;
+}
+
+@media (prefers-color-scheme: dark) {
+  :is(.var-input, .consult-text-input):is(:user-invalid, .user-invalid-fallback) {
+    border-color: #f87171;
+  }
+  .field-error {
+    color: #f87171;
+  }
+}
+
 .consult-result {
   margin-top: 16px;
   padding: 14px 16px;
@@ -1057,10 +1109,37 @@ dialog::backdrop {
 }
 
 .consult-result-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   font-family: var(--font-mono);
   font-size: 0.74rem;
   color: var(--ink-muted);
   margin-bottom: 6px;
+}
+
+.lead-tier-badge {
+  font-family: var(--font-mono);
+  font-size: 0.71rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--accent);
+}
+
+.consult-next-cta {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-strong);
+  font-size: 0.81rem;
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .consult-cards {
@@ -1134,6 +1213,8 @@ dialog::backdrop {
   padding: 56px 0;
   border-top: 1px solid var(--border);
   background: var(--bg);
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 480px;
 }
 
 .about-grid {
@@ -1195,6 +1276,7 @@ dialog::backdrop {
   .hero-grid,
   .quickstart-grid,
   .consult-grid,
+  .consult-field-row,
   .about-grid {
     grid-template-columns: 1fr;
   }

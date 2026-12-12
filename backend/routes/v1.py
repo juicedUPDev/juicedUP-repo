@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, FrozenSet, List, Optional
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query, status
@@ -19,7 +20,14 @@ v1_router = APIRouter(prefix="/api/v1", tags=["v1"])
 
 MAX_SUBMISSION_KEYS = 50
 MAX_SUBMISSION_BYTES = 32_768
+MAX_IN_MEMORY_RECORDS = 256
 REFERENCE_MODEL_NAME = "ejesse-reference-router"
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_FREEMAIL_DOMAINS = frozenset(
+    {"gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "icloud.com", "aol.com"}
+)
+SEED_CONSULTATION_IDS: FrozenSet[str] = frozenset({"c_101", "c_102"})
+SEED_SUBMISSION_IDS: FrozenSet[str] = frozenset({"sub_123"})
 
 
 class ConsultationRequest(BaseModel):
@@ -32,6 +40,29 @@ class ConsultationRequest(BaseModel):
         "general", min_length=1, max_length=120, description="Topic of consultation"
     )
     context: str = Field("", max_length=4000, description="Additional context")
+    contact_email: Optional[str] = Field(
+        default=None, max_length=254, description="Optional contact email"
+    )
+    organization: Optional[str] = Field(
+        default=None, max_length=160, description="Optional team or organization"
+    )
+    source_prompt_id: Optional[str] = Field(
+        default=None,
+        max_length=120,
+        description="Optional prompt ID escalated from Prompt Studio",
+    )
+
+    @field_validator("contact_email")
+    @classmethod
+    def validate_optional_email(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        if not _EMAIL_RE.match(cleaned):
+            raise ValueError("Invalid email address format")
+        return cleaned
 
 
 class SubmitRequest(BaseModel):
@@ -77,6 +108,12 @@ class ConsultationResponse(BaseModel):
     created_at: str
     recommended_cards: List[Dict[str, Any]] = Field(default_factory=list)
     recommended_loadout: Optional[Dict[str, Any]] = None
+    lead_tier: str = "self-serve-starter"
+    priority_score: int = 50
+    next_step_cta: str = (
+        "Install `pip install mpl-starter` (MIT) or request a dedicated architecture sprint."
+    )
+    source_prompt_id: Optional[str] = None
 
 
 class ConsultationListResponse(BaseModel):
@@ -207,6 +244,65 @@ def _new_submission_id() -> str:
     return f"sub_{uuid4().hex[:8]}"
 
 
+def _evict_bounded(store: Dict[str, Dict[str, Any]], protected: FrozenSet[str]) -> None:
+    while len(store) >= MAX_IN_MEMORY_RECORDS:
+        victim = next((k for k in store if k not in protected), None)
+        if victim is None:
+            break
+        store.pop(victim, None)
+
+
+def _tier_for_score(score: int) -> Dict[str, Any]:
+    if score >= 80:
+        return {
+            "lead_tier": "enterprise-priority",
+            "priority_score": score,
+            "next_step_cta": (
+                "Priority Enterprise Architecture Review: deploy private 386-prompt SST "
+                "vault + Gemini 4 / Antigravity SDK governance sprint."
+            ),
+        }
+    if score >= 65:
+        return {
+            "lead_tier": "team-growth",
+            "priority_score": score,
+            "next_step_cta": (
+                "Team Growth Track: bootstrap with `mpl-starter` (MIT) and schedule "
+                "a custom CI/CD prompt evaluation integration."
+            ),
+        }
+    return {
+        "lead_tier": "self-serve-starter",
+        "priority_score": score,
+        "next_step_cta": (
+            "Self-Serve Open Core: install `pip install mpl-starter` from "
+            "github.com/hockhocking/mpl-starter or add organization details to escalate."
+        ),
+    }
+
+
+def _score_consultation_lead(req: ConsultationRequest) -> Dict[str, Any]:
+    score = 50
+    if (req.organization or "").strip():
+        score += 15
+    if req.contact_email:
+        domain = req.contact_email.split("@", 1)[-1].lower()
+        score += 20 if domain not in _FREEMAIL_DOMAINS else 8
+    topic_lower = req.topic.lower()
+    if (
+        "security" in topic_lower
+        or "architecture" in topic_lower
+        or "governance" in topic_lower
+        or "performance" in topic_lower
+    ):
+        score += 10
+    if len(req.query.strip()) >= 80:
+        score += 5
+    if req.source_prompt_id:
+        score += 5
+    return _tier_for_score(min(100, score))
+
+
 def _build_recommendation(topic: str, query: str) -> str:
     t = topic.lower()
     if "security" in t or "auth" in t:
@@ -217,7 +313,7 @@ def _build_recommendation(topic: str, query: str) -> str:
     if "performance" in t or "latency" in t or "cost" in t:
         return (
             f"Performance & cost plan for '{topic}': cache HTML and read-only catalog responses "
-            "at the CDN with s-maxage, route high-frequency tasks to Gemini Flash, and cap token payloads."
+            "at the CDN with s-maxage, route high-frequency tasks to Gemini 4 Hydrogen, and cap token payloads."
         )
     return (
         f"Structured recommendation for '{topic}': decompose '{query[:120]}' into versioned "
@@ -232,6 +328,7 @@ def _store_consultation(record: Dict[str, Any]) -> Dict[str, Any]:
         record_with_mode = {**record, "mode": "firestore"}
         return service.create(record["id"], record_with_mode)
     except RuntimeError:
+        _evict_bounded(CONSULTATIONS, SEED_CONSULTATION_IDS)
         CONSULTATIONS[record["id"]] = record
         return record
 
@@ -266,6 +363,7 @@ def _store_submission(record: Dict[str, Any]) -> Dict[str, Any]:
         record_with_mode = {**record, "mode": "firestore"}
         return service.create(record["id"], record_with_mode)
     except RuntimeError:
+        _evict_bounded(SUBMISSIONS, SEED_SUBMISSION_IDS)
         SUBMISSIONS[record["id"]] = record
         return record
 
@@ -325,6 +423,7 @@ async def create_consultation(request: ConsultationRequest):
     except Exception:
         pass
 
+    scoring = _score_consultation_lead(request)
     consultation = {
         "id": consultation_id,
         "topic": request.topic,
@@ -337,6 +436,13 @@ async def create_consultation(request: ConsultationRequest):
         "created_at": _utc_now_iso(),
         "recommended_cards": recommended_cards,
         "recommended_loadout": recommended_loadout,
+        "source_prompt_id": (request.source_prompt_id or "").strip() or None,
+        # Persist lead contact details for follow-up. ConsultationResponse
+        # filters these out, so they are stored but never returned publicly.
+        "contact_email": request.contact_email,
+        "organization": (request.organization or "").strip() or None,
+        "context": request.context,
+        **scoring,
     }
     return _store_consultation(consultation)
 

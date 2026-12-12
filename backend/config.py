@@ -1,7 +1,6 @@
 import os
-from typing import Any, Dict, List, Optional
-
 from functools import lru_cache
+from typing import Any, Dict, List, Optional
 
 
 @lru_cache(maxsize=1)
@@ -33,7 +32,6 @@ def _init_firebase():
         return firestore.client()
     except Exception:
         return None
-
 
 
 # Backward-compatible handle; None until first use (tests may patch it).
@@ -122,5 +120,3 @@ class FirebaseService:
     def get_consultation(consultation_id):
         service = FirestoreService("consultations")
         return service.get(consultation_id)
-
-

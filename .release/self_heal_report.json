@@ -1,0 +1,120 @@
+{
+  "surface": "ejesse.com (juicedUP-repo)",
+  "generated_at": "2026-12-07T12:38:41Z",
+  "converged": true,
+  "cycles_executed": 1,
+  "dry_run": false,
+  "final_score": 100.0,
+  "security_score": 100.0,
+  "growth_score": 100.0,
+  "history": [
+    {
+      "cycle": 1,
+      "composite_score": 100.0,
+      "security_score": 100.0,
+      "growth_score": 100.0,
+      "passed_checks": 12,
+      "total_checks": 12,
+      "actions_applied": []
+    }
+  ],
+  "checks": [
+    {
+      "check_id": "sec.csp_nonce_strict_dynamic",
+      "pillar": "security",
+      "weight": 10,
+      "passed": true,
+      "summary": "Per-request cryptographic CSP nonces + strict-dynamic across templates.",
+      "healed": false
+    },
+    {
+      "check_id": "sec.isolation_headers_and_cors",
+      "pillar": "security",
+      "weight": 10,
+      "passed": true,
+      "summary": "COOP, CORP, PII-free /api/csp-report, and least-privilege CORS methods.",
+      "healed": false
+    },
+    {
+      "check_id": "sec.cards_sync_auth_and_redaction",
+      "pillar": "security",
+      "weight": 10,
+      "passed": true,
+      "summary": "POST /api/cards/sync auth-gated + private spreadsheet IDs redacted.",
+      "healed": false
+    },
+    {
+      "check_id": "sec.prompts_stats_redaction_and_open_core",
+      "pillar": "security",
+      "weight": 8,
+      "passed": true,
+      "summary": "Public prompt stats redact Sheet URL and link to open-core mpl-starter.",
+      "healed": false
+    },
+    {
+      "check_id": "sec.dos_memory_bounds",
+      "pillar": "security",
+      "weight": 10,
+      "passed": true,
+      "summary": "Bounded memory eviction active on rate limiter, custom prompts, and v1 stores.",
+      "healed": false
+    },
+    {
+      "check_id": "sec.gemini4_model_governance",
+      "pillar": "security",
+      "weight": 10,
+      "passed": true,
+      "summary": "Gemini 4 models + legacy alias healing + Interactions API (store=False).",
+      "healed": false
+    },
+    {
+      "check_id": "sec.antigravity_sdk_guardian",
+      "pillar": "security",
+      "weight": 10,
+      "passed": true,
+      "summary": "Antigravity SDK 9-tier policy guardian + Linear MCP tool allowlist active.",
+      "healed": false
+    },
+    {
+      "check_id": "growth.below_fold_content_visibility",
+      "pillar": "growth",
+      "weight": 8,
+      "passed": true,
+      "summary": "Below-the-fold content-visibility active; above-the-fold hero unblocked.",
+      "healed": false
+    },
+    {
+      "check_id": "growth.post_interaction_form_validation",
+      "pillar": "growth",
+      "weight": 8,
+      "passed": true,
+      "summary": "Modern Web Guidance :user-invalid + dynamic ARIA post-interaction validation.",
+      "healed": false
+    },
+    {
+      "check_id": "growth.b2b_lead_scoring_and_escalation",
+      "pillar": "growth",
+      "weight": 8,
+      "passed": true,
+      "summary": "Prompt Studio 1-click escalation CTA + B2B consultation lead-tier scoring.",
+      "healed": false
+    },
+    {
+      "check_id": "growth.seo_structured_data_and_links",
+      "pillar": "growth",
+      "weight": 4,
+      "passed": true,
+      "summary": "Canonical SEO + JSON-LD @graph + zero dead private GitHub links.",
+      "healed": false
+    },
+    {
+      "check_id": "sec.runtime_smoke_probes",
+      "pillar": "security",
+      "weight": 4,
+      "passed": true,
+      "summary": "Live FastAPI TestClient security & growth probes passed.",
+      "healed": false
+    }
+  ],
+  "report_sha256": "965fa0ad1d1312b16262e490754699a787abfe5cd38852ac8b42f51f537a17f7"
+}
