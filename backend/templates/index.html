@@ -202,7 +202,7 @@
           <div class="telemetry-grid">
             <div>
               <div id="stat-prompts" class="metric-value">{{ overview.prompt_count }}</div>
-              <div class="metric-label">Verified Prompts</div>
+              <div class="metric-label">Catalog Prompts</div>
             </div>
             <div>
               <div id="stat-vars" class="metric-value">{{ "{:,}".format(overview.variable_count) }}</div>
@@ -210,11 +210,11 @@
             </div>
             <div>
               <div id="stat-evals" class="metric-value">{{ "{:,}".format(overview.eval_count) }}</div>
-              <div class="metric-label">Passing Evals</div>
+              <div class="metric-label">Catalog Eval Cases</div>
             </div>
             <div>
               <div id="stat-quality" class="metric-value">{{ "%.1f"|format(overview.avg_quality_score) }}/100</div>
-              <div class="metric-label">Avg Quality Score</div>
+              <div class="metric-label">Avg Catalog Quality Score*</div>
             </div>
           </div>
           <div class="telemetry-footer">
@@ -328,6 +328,56 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
       </div>
     </section>
 
+
+    <section id="quality" class="reference-section">
+      <div class="container">
+        <h2 class="section-heading">How to Read These Numbers</h2>
+        <p class="section-sub">
+          <strong>{{ overview.prompt_count }} catalog prompts</strong> is the full searchable library served by this API.
+          Separately, the <strong>OMEGA Master Prompt Library v2.5.0-SYNC</strong> registry contains
+          <strong>91 verified canon prompts</strong> (registry 03.PROMPT-SYS-001–131). The two counts measure
+          different things: catalog breadth vs. verified canon — they are not interchangeable.
+        </p>
+        <p class="section-sub">
+          *The average quality score shown above is a <strong>catalog-internal score</strong> stored per prompt in the
+          bundle manifest (sample: all {{ overview.prompt_count }} catalog prompts; method: manifest quality_score field,
+          averaged). It is not an independent benchmark result. Independent eval results from the 30-case JuiceBot
+          eval suite (12 happy path / 9 edge / 9 adversarial, safety as a hard gate) are
+          <strong>[Pending Update]</strong> — the suite is designed, results publish here once run.
+          Last catalog verification date: <strong>[Pending Update]</strong>.
+        </p>
+      </div>
+    </section>
+
+    <section id="proof" class="reference-section">
+      <div class="container">
+        <h2 class="section-heading">Proof of Work</h2>
+        <p class="section-sub">Shipped systems behind this site — no invented metrics; anything unmeasured is marked.</p>
+        <div class="quickstart-grid">
+          <div class="code-card">
+            <div class="code-card-head"><span class="code-card-title">HustleHack — 138-Card System</span></div>
+            <p class="section-sub">A 138-card strategy database (100 Base / 25 Rare / 13 Secret Juice Edition) with a live
+            Stack Engine at <a href="/cards">/cards</a>: search, filter by block/series/rarity, and stack up to 5 cards
+            for compounding synergy. The /cards taxonomy (7 series, 4 blocks, 5 rarities) is the canonical taxonomy
+            for the ecosystem; other surfaces align to it.</p>
+          </div>
+          <div class="code-card">
+            <div class="code-card-head"><span class="code-card-title">JuiceBot + OMEGA Governance</span></div>
+            <p class="section-sub">JuiceBot runs on the OMEGA Master Prompt Library (91 verified canon prompts) with
+            human-in-the-loop gates: WIP cap of 3, approval required before external broadcasts, capital moves, or
+            production deploys. A 30-case eval suite tied to real HustleHack cards guards releases;
+            results <strong>[Pending Update]</strong>.</p>
+          </div>
+          <div class="code-card">
+            <div class="code-card-head"><span class="code-card-title">This API</span></div>
+            <p class="section-sub">Versioned FastAPI service with SHA-256 bundle verification, governed variables,
+            streaming chat, consultation intake, and CI-gated releases. User metrics and testimonials:
+            <strong>[Pending Update]</strong>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="consult" class="consult-section">
       <div class="container">
         <div class="consult-grid">
@@ -342,6 +392,10 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
               and run in bounded reference mode in stateless deployments. For direct inquiries, email <a href="mailto:jesse@ejesse.com">jesse@ejesse.com</a>, start free with
               <a href="https://github.com/hockhocking/mpl-starter" target="_blank" rel="noopener">mpl-starter (MIT)</a>,
               or reach out via <a href="https://github.com/hockhocking" target="_blank" rel="noopener">GitHub (@hockhocking)</a>.
+            </p>
+            <p class="consult-note">
+              <strong>Booking:</strong> [Pending Update] · <strong>Pricing:</strong> [Pending Update] ·
+              <strong>Response time:</strong> [Pending Update]. Email <a href="mailto:jesse@ejesse.com">jesse@ejesse.com</a> in the meantime.
             </p>
           </div>
 
