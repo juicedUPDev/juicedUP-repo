@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 router = APIRouter(prefix="/api/prompts", tags=["prompts"])
@@ -79,6 +80,59 @@ def _load_sync_state() -> Dict[str, Any]:
 def _prompt_index() -> Dict[str, Dict[str, Any]]:
     manifest = _load_manifest()
     return {p["id"]: p for p in manifest.get("prompts", []) if "id" in p}
+
+
+@lru_cache(maxsize=1)
+def _canonical_stats() -> Dict[str, Any]:
+    """Aggregates over the immutable canonical manifest, computed once."""
+    prompts = _load_manifest().get("prompts", [])
+    categories: Dict[str, int] = {}
+    ecosystems: Dict[str, int] = {
+        "ejesse.com": 0,
+        "juicedUP": 0,
+        "HustleHack": 0,
+        "Cross-Ecosystem": 0,
+    }
+    total_variables = 0
+    for prompt in prompts:
+        cat = prompt.get("category", "Uncategorized")
+        categories[cat] = categories.get(cat, 0) + 1
+        total_variables += len(prompt.get("variables", []))
+        for eco in _infer_ecosystems(prompt):
+            ecosystems[eco] = ecosystems.get(eco, 0) + 1
+    return {
+        "categories": dict(sorted(categories.items(), key=lambda kv: (-kv[1], kv[0]))),
+        "ecosystems": ecosystems,
+        "total_variables": total_variables,
+    }
+
+
+@lru_cache(maxsize=1)
+def _canonical_search_rows() -> tuple:
+    """Precomputed lowercase filter/search fields for canonical prompts."""
+    rows = []
+    for prompt in _load_manifest().get("prompts", []):
+        haystack = " ".join(
+            [
+                prompt.get("id", ""),
+                prompt.get("title", ""),
+                prompt.get("description", ""),
+                prompt.get("category", ""),
+                prompt.get("subcategory", ""),
+                " ".join(prompt.get("tags", [])),
+            ]
+        ).lower()
+        rows.append(
+            (
+                prompt,
+                prompt.get("category", "").lower(),
+                prompt.get("status", "").lower(),
+                frozenset(t.lower() for t in prompt.get("tags", [])),
+                frozenset(e.lower() for e in _infer_ecosystems(prompt)),
+                haystack,
+            )
+        )
+    return tuple(rows)
 
 
 def _infer_ecosystems(prompt: Dict[str, Any]) -> List[str]:
@@ -171,65 +225,62 @@ def _render_template(
 @router.get("/stats")
 async def get_library_stats(response: Response) -> Dict[str, Any]:
     """Return live Master Prompt Library telemetry and sync status."""
-    response.headers["Cache-Control"] = (
-        "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400"
-    )
     manifest = _load_manifest()
     sync_state = _load_sync_state()
     prompts = manifest.get("prompts", [])
+    aggregates = _canonical_stats()
+    categories = aggregates["categories"]
+    ecosystems = aggregates["ecosystems"]
+    total_variables = aggregates["total_variables"]
 
-    categories: Dict[str, int] = {}
-    ecosystems: Dict[str, int] = {
-        "ejesse.com": 0,
-        "juicedUP": 0,
-        "HustleHack": 0,
-        "Cross-Ecosystem": 0,
-    }
-    total_variables = 0
-
-    for p in prompts:
-        cat = p.get("category", "Uncategorized")
-        categories[cat] = categories.get(cat, 0) + 1
-        total_variables += len(p.get("variables", []))
-        for eco in _infer_ecosystems(p):
-            ecosystems[eco] = ecosystems.get(eco, 0) + 1
-
-    sorted_categories = dict(sorted(categories.items(), key=lambda kv: (-kv[1], kv[0])))
-
-    return {
-        "total_prompts": len(prompts) + len(_CUSTOM_PROMPTS),
-        "canonical_prompts": len(prompts),
-        "custom_prompts": len(_CUSTOM_PROMPTS),
-        "total_variables": total_variables,
-        "total_evals": sync_state.get("eval_count", 1076),
-        "avg_quality_score": manifest.get("avg_quality_score", 100.0),
-        "catalog_status": manifest.get("catalog_status", "VERIFIED_LOCKED_CANON_100"),
-        "version": manifest.get("version", ""),
-        "export_timestamp": manifest.get("export_timestamp", ""),
-        "bundle_sha256": manifest.get("bundle_sha256", ""),
-        "source_repository": "https://github.com/hockhocking/mpl-starter",
-        "open_core_package": "mpl-starter",
-        "pro_vault_status": "PRIVATE_LOCKED",
-        "spreadsheet_url": "",
-        "categories": sorted_categories,
-        "ecosystems": ecosystems,
-    }
+    return JSONResponse(
+        content={
+            "total_prompts": len(prompts) + len(_CUSTOM_PROMPTS),
+            "canonical_prompts": len(prompts),
+            "custom_prompts": len(_CUSTOM_PROMPTS),
+            "total_variables": total_variables,
+            "total_evals": sync_state.get("eval_count", 1076),
+            "avg_quality_score": manifest.get("avg_quality_score", 100.0),
+            "catalog_status": manifest.get(
+                "catalog_status", "VERIFIED_LOCKED_CANON_100"
+            ),
+            "version": manifest.get("version", ""),
+            "export_timestamp": manifest.get("export_timestamp", ""),
+            "bundle_sha256": manifest.get("bundle_sha256", ""),
+            "source_repository": "https://github.com/hockhocking/mpl-starter",
+            "open_core_package": "mpl-starter",
+            "pro_vault_status": "PRIVATE_LOCKED",
+            "spreadsheet_url": "",
+            "categories": categories,
+            "ecosystems": ecosystems,
+        },
+        headers={
+            "Cache-Control": "public, max-age=60, s-maxage=3600, "
+            "stale-while-revalidate=86400"
+        },
+    )
 
 
 @router.get("/categories")
 async def list_categories(response: Response) -> Dict[str, Any]:
     """List available categories and ecosystems with counts."""
-    stats = await get_library_stats(response)
-    return {
-        "categories": [
-            {"name": name, "count": count}
-            for name, count in stats["categories"].items()
-        ],
-        "ecosystems": [
-            {"name": name, "count": count}
-            for name, count in stats["ecosystems"].items()
-        ],
-    }
+    aggregates = _canonical_stats()
+    return JSONResponse(
+        content={
+            "categories": [
+                {"name": name, "count": count}
+                for name, count in aggregates["categories"].items()
+            ],
+            "ecosystems": [
+                {"name": name, "count": count}
+                for name, count in aggregates["ecosystems"].items()
+            ],
+        },
+        headers={
+            "Cache-Control": "public, max-age=60, s-maxage=3600, "
+            "stale-while-revalidate=86400"
+        },
+    )
 
 
 @router.get("/")
@@ -259,41 +310,49 @@ async def list_prompts(
 ) -> Dict[str, Any]:
     """List, search, and filter canonical Master Prompt Library prompts."""
     manifest = _load_manifest()
-    all_prompts = list(manifest.get("prompts", [])) + list(_CUSTOM_PROMPTS.values())
 
     q_lower = q.strip().lower() if q else ""
     cat_lower = category.strip().lower() if category else ""
     eco_lower = ecosystem.strip().lower() if ecosystem else ""
     tag_lower = tag.strip().lower() if tag else ""
     status_lower = prompt_status.strip().lower() if prompt_status else ""
+    terms = q_lower.split() if q_lower else []
 
-    filtered: List[Dict[str, Any]] = []
-    for p in all_prompts:
-        if cat_lower and p.get("category", "").lower() != cat_lower:
-            continue
-        if status_lower and p.get("status", "").lower() != status_lower:
-            continue
-        if tag_lower and tag_lower not in {t.lower() for t in p.get("tags", [])}:
-            continue
-        if eco_lower:
-            ecos = {e.lower() for e in _infer_ecosystems(p)}
-            if eco_lower not in ecos:
-                continue
-        if q_lower:
-            haystack = " ".join(
-                [
-                    p.get("id", ""),
-                    p.get("title", ""),
-                    p.get("description", ""),
-                    p.get("category", ""),
-                    p.get("subcategory", ""),
-                    " ".join(p.get("tags", [])),
-                ]
-            ).lower()
-            terms = q_lower.split()
-            if not all(term in haystack for term in terms):
-                continue
-        filtered.append(p)
+    def _matches(row) -> bool:
+        _prompt, row_cat, row_status, row_tags, row_ecos, haystack = row
+        if cat_lower and row_cat != cat_lower:
+            return False
+        if status_lower and row_status != status_lower:
+            return False
+        if tag_lower and tag_lower not in row_tags:
+            return False
+        if eco_lower and eco_lower not in row_ecos:
+            return False
+        return all(term in haystack for term in terms)
+
+    filtered = [row[0] for row in _canonical_search_rows() if _matches(row)]
+    # Custom session prompts are few; build their rows on the fly.
+    for prompt in _CUSTOM_PROMPTS.values():
+        haystack = " ".join(
+            [
+                prompt.get("id", ""),
+                prompt.get("title", ""),
+                prompt.get("description", ""),
+                prompt.get("category", ""),
+                prompt.get("subcategory", ""),
+                " ".join(prompt.get("tags", [])),
+            ]
+        ).lower()
+        row = (
+            prompt,
+            prompt.get("category", "").lower(),
+            prompt.get("status", "").lower(),
+            frozenset(t.lower() for t in prompt.get("tags", [])),
+            frozenset(e.lower() for e in _infer_ecosystems(prompt)),
+            haystack,
+        )
+        if _matches(row):
+            filtered.append(prompt)
 
     total = len(filtered)
     page = filtered[offset : offset + limit]
@@ -301,24 +360,28 @@ async def list_prompts(
     items = [
         (
             {
-                **_summarize_prompt(p),
-                "template": p.get("template", ""),
-                "variable_specs": p.get("variables", []),
+                **_summarize_prompt(prompt),
+                "template": prompt.get("template", ""),
+                "variable_specs": prompt.get("variables", []),
             }
             if include_template
-            else _summarize_prompt(p)
+            else _summarize_prompt(prompt)
         )
-        for p in page
+        for prompt in page
     ]
 
-    return {
-        "prompts": items,
-        "total": total,
-        "limit": limit,
-        "offset": offset,
-        "has_more": (offset + len(items)) < total,
-        "bundle_sha256": manifest.get("bundle_sha256", ""),
-    }
+    # JSONResponse bypasses FastAPI's jsonable_encoder walk over plain
+    # dict/list/str payloads (measured ~5 ms on the cards list).
+    return JSONResponse(
+        content={
+            "prompts": items,
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+            "has_more": (offset + len(items)) < total,
+            "bundle_sha256": manifest.get("bundle_sha256", ""),
+        }
+    )
 
 
 @router.post("/", status_code=status.HTTP_201_CREATED)
@@ -373,12 +436,14 @@ async def get_prompt(prompt_id: str) -> Dict[str, Any]:
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Prompt '{prompt_id}' not found in Master Prompt Library.",
         )
-    return {
-        "id": prompt["id"],
-        "status": "found",
-        "ecosystems": _infer_ecosystems(prompt),
-        **prompt,
-    }
+    return JSONResponse(
+        content={
+            "id": prompt["id"],
+            "status": "found",
+            "ecosystems": _infer_ecosystems(prompt),
+            **prompt,
+        }
+    )
 
 
 @router.post("/{prompt_id}/render")
