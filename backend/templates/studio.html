@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Prompt Studio · ejesse.com</title>
+  <meta name="description" content="Route an intent to the right prompt in the 386-prompt ejesse.com catalog, fill its governed variables, and render it — TF-IDF intent router with matched-term explanations." />
+  <link rel="canonical" href="https://ejesse.com/studio" />
+  <link rel="icon" href="/favicon.ico" type="image/svg+xml" />
+  <link rel="stylesheet" href="/static/styles.css?v={{ release.git_sha_short }}" />
+  <link rel="stylesheet" href="/static/studio.css?v={{ release.git_sha_short }}" />
+</head>
+<body>
+  <main class="studio">
+    <header>
+      <p class="eyebrow"><a href="/">ejesse.com</a> · Inference Model</p>
+      <h1>Prompt Studio</h1>
+      <p>Describe what you want to do. The router ranks all
+        <strong>{{ prompt_count }} catalog prompts</strong> (386 catalog vs
+        91 OMEGA verified canon — see <a href="/">how to read these numbers</a>)
+        and explains every match. Pick one, fill its variables, render.</p>
+    </header>
+
+    <section aria-labelledby="route-heading">
+      <h2 id="route-heading">1 · Route an intent</h2>
+      <form id="route-form">
+        <label for="route-query">Intent</label>
+        <input id="route-query" name="query" type="text" maxlength="500"
+               placeholder="e.g. debug a bug from symptoms and logs" required />
+        <fieldset>
+          <legend>Field weights</legend>
+          <label>Title <input id="w-title" type="number" min="0" max="10" step="0.5" value="3" /></label>
+          <label>Description <input id="w-description" type="number" min="0" max="10" step="0.5" value="1" /></label>
+          <label>ID <input id="w-id" type="number" min="0" max="10" step="0.5" value="2" /></label>
+        </fieldset>
+        <button type="submit">Route</button>
+      </form>
+      <p id="route-status" role="status"></p>
+      <ol id="route-results"></ol>
+    </section>
+
+    <section aria-labelledby="studio-heading">
+      <h2 id="studio-heading">2 · Fill &amp; render</h2>
+      <p id="selected-prompt">No prompt selected yet — route an intent above.</p>
+      <form id="variable-form"></form>
+      <div id="render-actions" hidden>
+        <button id="render-btn" type="button">Render</button>
+        <button id="copy-btn" type="button">Copy rendered</button>
+        <button id="download-btn" type="button">Download Markdown</button>
+      </div>
+      <p id="governance" role="status"></p>
+      <div class="tabs" role="tablist" aria-label="Output views">
+        <button role="tab" data-view="rendered" aria-selected="true">Rendered</button>
+        <button role="tab" data-view="json" aria-selected="false">JSON</button>
+        <button role="tab" data-view="api" aria-selected="false">API</button>
+      </div>
+      <pre id="output" tabindex="0"></pre>
+    </section>
+
+    <section aria-labelledby="log-heading">
+      <h2 id="log-heading">Session run log</h2>
+      <p>Client-side only — nothing is stored or sent anywhere.</p>
+      <ul id="run-log"></ul>
+    </section>
+
+    <footer>
+      <p>Questions: <a href="mailto:jesse@ejesse.com">jesse@ejesse.com</a> ·
+         Booking / pricing: [Pending Update] ·
+         <a href="/cards">HustleHack cards</a> · <a href="/docs">API docs</a></p>
+    </footer>
+  </main>
+  <script src="/static/studio.js?v={{ release.git_sha_short }}" defer></script>
+</body>
+</html>
