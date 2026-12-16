@@ -96,18 +96,19 @@ class RouterIndex:
             for term, df in doc_freq.items()
         }
 
-    def route(
-        self,
-        query: str,
-        weights: Optional[Dict[str, float]] = None,
-        limit: int = 5,
-    ) -> List[Dict[str, Any]]:
+    @staticmethod
+    def _merged_weights(
+        weights: Optional[Dict[str, float]],
+    ) -> Dict[str, float]:
         merged = dict(DEFAULT_WEIGHTS)
         if weights:
             for key in merged:
                 if weights.get(key) is not None:
                     merged[key] = float(weights[key])
+        return merged
 
+    @staticmethod
+    def _query_terms(query: str) -> Dict[str, float]:
         query_terms: Dict[str, float] = {}
         for term in tokenize(query):
             query_terms[term] = max(query_terms.get(term, 0.0), 1.0)
@@ -116,54 +117,89 @@ class RouterIndex:
                     query_terms[synonym] = max(
                         query_terms.get(synonym, 0.0), SYNONYM_WEIGHT
                     )
+        return query_terms
+
+    def _term_score(
+        self,
+        term: str,
+        field_counts: Dict[str, Counter],
+        weights: Dict[str, float],
+    ) -> Any:
+        idf = self.idf.get(term)
+        if idf is None:
+            return 0.0, []
+        term_score = 0.0
+        hit_fields = []
+        for field, counts in field_counts.items():
+            count = counts.get(term, 0)
+            if count:
+                term_score += weights[field] * (1.0 + math.log(count)) * idf
+                hit_fields.append(field)
+        return term_score, hit_fields
+
+    def _score_prompt(
+        self,
+        field_counts: Dict[str, Counter],
+        query_terms: Dict[str, float],
+        weights: Dict[str, float],
+    ) -> Any:
+        score = 0.0
+        matched: List[Dict[str, Any]] = []
+        for term, query_weight in query_terms.items():
+            term_score, hit_fields = self._term_score(term, field_counts, weights)
+            if term_score:
+                score += query_weight * term_score
+                matched.append(
+                    {
+                        "term": term,
+                        "fields": hit_fields,
+                        "expanded": query_weight < 1.0,
+                    }
+                )
+        return score, matched
+
+    @staticmethod
+    def _result(
+        score: float,
+        top: float,
+        prompt: Dict[str, Any],
+        matched: List[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        return {
+            "id": prompt["id"],
+            "title": prompt.get("title", prompt["id"]),
+            "category": prompt.get("category", "Uncategorized"),
+            "description": prompt.get("description", ""),
+            "score": round(score, 4),
+            "confidence": round(score / top, 4) if top else 0.0,
+            "matched_terms": matched,
+            "variable_count": len(prompt.get("variables", [])),
+            "variables": [v.get("name") for v in prompt.get("variables", [])],
+        }
+
+    def route(
+        self,
+        query: str,
+        weights: Optional[Dict[str, float]] = None,
+        limit: int = 5,
+    ) -> List[Dict[str, Any]]:
+        merged = self._merged_weights(weights)
+        query_terms = self._query_terms(query)
         if not query_terms:
             return []
 
         scored = []
         for prompt, field_counts in zip(self.prompts, self.fields):
-            score = 0.0
-            matched: List[Dict[str, Any]] = []
-            for term, query_weight in query_terms.items():
-                idf = self.idf.get(term)
-                if idf is None:
-                    continue
-                term_score = 0.0
-                hit_fields = []
-                for field, counts in field_counts.items():
-                    count = counts.get(term, 0)
-                    if count:
-                        term_score += merged[field] * (1.0 + math.log(count)) * idf
-                        hit_fields.append(field)
-                if term_score:
-                    score += query_weight * term_score
-                    matched.append(
-                        {
-                            "term": term,
-                            "fields": hit_fields,
-                            "expanded": query_weight < 1.0,
-                        }
-                    )
+            score, matched = self._score_prompt(field_counts, query_terms, merged)
             if score > 0:
                 scored.append((score, prompt, matched))
 
         scored.sort(key=lambda item: (-item[0], item[1].get("id", "")))
         top = scored[0][0] if scored else 0.0
-        results = []
-        for score, prompt, matched in scored[:limit]:
-            results.append(
-                {
-                    "id": prompt["id"],
-                    "title": prompt.get("title", prompt["id"]),
-                    "category": prompt.get("category", "Uncategorized"),
-                    "description": prompt.get("description", ""),
-                    "score": round(score, 4),
-                    "confidence": round(score / top, 4) if top else 0.0,
-                    "matched_terms": matched,
-                    "variable_count": len(prompt.get("variables", [])),
-                    "variables": [v.get("name") for v in prompt.get("variables", [])],
-                }
-            )
-        return results
+        return [
+            self._result(score, top, prompt, matched)
+            for score, prompt, matched in scored[:limit]
+        ]
 
 
 _lock = threading.Lock()
