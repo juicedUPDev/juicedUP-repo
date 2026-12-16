@@ -468,6 +468,29 @@ async def hustlehack_cards_page(request: Request):
     return response
 
 
+@app.get("/studio", response_class=HTMLResponse)
+@app.head("/studio", response_class=HTMLResponse, include_in_schema=False)
+async def prompt_studio_page(request: Request):
+    """Serve the Prompt Studio: TF-IDF intent router + governed rendering."""
+    release = _load_release_metadata()
+    overview = _load_catalog_overview()
+    response = templates.TemplateResponse(
+        request=request,
+        name="studio.html",
+        context={
+            "release": release,
+            "prompt_count": overview["prompt_count"],
+            "csp_nonce": getattr(request.state, "csp_nonce", ""),
+        },
+    )
+    response.headers["Cache-Control"] = (
+        "public, max-age=120, s-maxage=86400, stale-while-revalidate=604800"
+    )
+    response.headers["Link"] = f'<{CANONICAL_ORIGIN}/studio>; rel="canonical"'
+    response.headers["Content-Language"] = "en"
+    return response
+
+
 @app.api_route("/favicon.ico", methods=["GET", "HEAD"], include_in_schema=False)
 async def favicon():
     """Serve an inline SVG favicon to avoid browser 404 errors."""
@@ -557,6 +580,12 @@ async def sitemap_xml():
         f"    <lastmod>{cards_lastmod}</lastmod>\n"
         "    <changefreq>weekly</changefreq>\n"
         "    <priority>0.9</priority>\n"
+        "  </url>\n"
+        "  <url>\n"
+        f"    <loc>{CANONICAL_ORIGIN}/studio</loc>\n"
+        f"    <lastmod>{home_lastmod}</lastmod>\n"
+        "    <changefreq>weekly</changefreq>\n"
+        "    <priority>0.8</priority>\n"
         "  </url>\n"
         "  <url>\n"
         f"    <loc>{CANONICAL_ORIGIN}/docs</loc>\n"
@@ -663,6 +692,15 @@ try:
     app.include_router(cards_router)
 except ImportError as e:
     print(f"Warning: Could not import cards router: {e}")
+
+try:
+    try:
+        from backend.routes.inference import router as inference_router
+    except ImportError:
+        from routes.inference import router as inference_router
+    app.include_router(inference_router)
+except ImportError as e:
+    print(f"Warning: Could not import inference router: {e}")
 
 
 if __name__ == "__main__":

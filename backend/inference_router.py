@@ -1,0 +1,187 @@
+"""Field-weighted TF-IDF intent router over the 386-prompt catalog.
+
+Ported from the ejesse.com Inference Model Space (Dec 15, 2026): synonym
+expansion, tunable title/description/ID weights, ranked results with
+confidence and matched-term explanations. Pure stdlib, deterministic,
+no network and no storage. The index is built from the same manifest
+``/api/prompts/`` serves and rebuilt when that file's mtime changes.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+import threading
+from collections import Counter
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+DATA_DIR = Path(__file__).resolve().parent / "data"
+MANIFEST_PATH = DATA_DIR / "prompt_library_master_manifest.json"
+
+_TOKEN_RE = re.compile(r"[a-z0-9]+")
+
+STOPWORDS = frozenset(
+    "a an and are as at be by for from how i in into is it me my of on or "
+    "please that the this to use using want with you your".split()
+)
+
+# Query term -> catalog terms it should also match (expansion weight < 1).
+SYNONYMS: Dict[str, List[str]] = {
+    "bug": ["debug", "debugging", "root", "cause"],
+    "fix": ["debug", "debugging", "repair"],
+    "test": ["tests", "unit", "testing"],
+    "tests": ["test", "unit", "testing"],
+    "review": ["audit", "critique"],
+    "plan": ["planning", "strategy", "roadmap"],
+    "launch": ["go", "market", "gtm"],
+    "sell": ["sales", "marketing", "funnel"],
+    "write": ["writing", "draft", "copy"],
+    "story": ["narrative", "fiction"],
+    "name": ["naming", "brand", "tagline"],
+    "meeting": ["notes", "action", "items"],
+    "decide": ["decision", "matrix", "options"],
+    "choose": ["decision", "matrix", "compare"],
+    "data": ["dataset", "analysis", "statistics"],
+    "explain": ["explanation", "understand"],
+    "clean": ["refactor", "readability"],
+    "idea": ["ideas", "brainstorm"],
+    "ideas": ["idea", "brainstorm"],
+    "strengths": ["swot", "weaknesses", "opportunities", "threats"],
+    "competitor": ["competitive", "competitors"],
+    "competitors": ["competitive", "competitor"],
+}
+
+DEFAULT_WEIGHTS = {"title": 3.0, "description": 1.0, "id": 2.0}
+SYNONYM_WEIGHT = 0.6
+
+
+def tokenize(text: str) -> List[str]:
+    return [t for t in _TOKEN_RE.findall(text.lower()) if t not in STOPWORDS]
+
+
+class RouterIndex:
+    """TF-IDF index over title / description(+tags, category) / id fields."""
+
+    def __init__(self, prompts: List[Dict[str, Any]]) -> None:
+        self.prompts = prompts
+        self.fields: List[Dict[str, Counter]] = []
+        doc_freq: Counter = Counter()
+        for prompt in prompts:
+            field_counts = {
+                "title": Counter(tokenize(prompt.get("title", ""))),
+                "description": Counter(
+                    tokenize(
+                        " ".join(
+                            [
+                                prompt.get("description", ""),
+                                prompt.get("category", ""),
+                                prompt.get("subcategory", ""),
+                                " ".join(prompt.get("tags", [])),
+                            ]
+                        )
+                    )
+                ),
+                "id": Counter(tokenize(prompt.get("id", "").replace(".", " "))),
+            }
+            self.fields.append(field_counts)
+            seen = set()
+            for counts in field_counts.values():
+                seen.update(counts)
+            doc_freq.update(seen)
+        total = max(len(prompts), 1)
+        self.idf = {
+            term: math.log((total + 1) / (df + 1)) + 1.0
+            for term, df in doc_freq.items()
+        }
+
+    def route(
+        self,
+        query: str,
+        weights: Optional[Dict[str, float]] = None,
+        limit: int = 5,
+    ) -> List[Dict[str, Any]]:
+        merged = dict(DEFAULT_WEIGHTS)
+        if weights:
+            for key in merged:
+                if weights.get(key) is not None:
+                    merged[key] = float(weights[key])
+
+        query_terms: Dict[str, float] = {}
+        for term in tokenize(query):
+            query_terms[term] = max(query_terms.get(term, 0.0), 1.0)
+            for synonym in SYNONYMS.get(term, []):
+                if synonym not in STOPWORDS:
+                    query_terms[synonym] = max(
+                        query_terms.get(synonym, 0.0), SYNONYM_WEIGHT
+                    )
+        if not query_terms:
+            return []
+
+        scored = []
+        for prompt, field_counts in zip(self.prompts, self.fields):
+            score = 0.0
+            matched: List[Dict[str, Any]] = []
+            for term, query_weight in query_terms.items():
+                idf = self.idf.get(term)
+                if idf is None:
+                    continue
+                term_score = 0.0
+                hit_fields = []
+                for field, counts in field_counts.items():
+                    count = counts.get(term, 0)
+                    if count:
+                        term_score += merged[field] * (1.0 + math.log(count)) * idf
+                        hit_fields.append(field)
+                if term_score:
+                    score += query_weight * term_score
+                    matched.append(
+                        {
+                            "term": term,
+                            "fields": hit_fields,
+                            "expanded": query_weight < 1.0,
+                        }
+                    )
+            if score > 0:
+                scored.append((score, prompt, matched))
+
+        scored.sort(key=lambda item: (-item[0], item[1].get("id", "")))
+        top = scored[0][0] if scored else 0.0
+        results = []
+        for score, prompt, matched in scored[:limit]:
+            results.append(
+                {
+                    "id": prompt["id"],
+                    "title": prompt.get("title", prompt["id"]),
+                    "category": prompt.get("category", "Uncategorized"),
+                    "description": prompt.get("description", ""),
+                    "score": round(score, 4),
+                    "confidence": round(score / top, 4) if top else 0.0,
+                    "matched_terms": matched,
+                    "variable_count": len(prompt.get("variables", [])),
+                    "variables": [v.get("name") for v in prompt.get("variables", [])],
+                }
+            )
+        return results
+
+
+_lock = threading.Lock()
+_cached: Dict[str, Any] = {"mtime_ns": None, "index": None}
+
+
+def get_index() -> RouterIndex:
+    """Return the catalog index, rebuilding when the manifest changes."""
+    try:
+        mtime_ns: Optional[int] = MANIFEST_PATH.stat().st_mtime_ns
+    except OSError:
+        mtime_ns = None
+    with _lock:
+        if _cached["index"] is None or _cached["mtime_ns"] != mtime_ns:
+            prompts: List[Dict[str, Any]] = []
+            if MANIFEST_PATH.exists():
+                manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+                prompts = manifest.get("prompts", [])
+            _cached["index"] = RouterIndex(prompts)
+            _cached["mtime_ns"] = mtime_ns
+        return _cached["index"]
