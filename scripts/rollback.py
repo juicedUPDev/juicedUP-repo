@@ -321,6 +321,7 @@ def rollback_git(
     _git("checkout", resolved_sha, "--", ".", cwd=cwd)
     _git(
         "commit",
+        "--no-gpg-sign",
         "--allow-empty",
         "-m",
         f"revert: restore last known working version {target_ref} ({resolved_sha[:7]})",

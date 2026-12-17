@@ -97,16 +97,17 @@ def test_git_rollback_restores_exact_tree_on_temp_repo(tmp_path: Path):
     git("init")
     git("config", "user.email", "test@ejesse.com")
     git("config", "user.name", "Test Runner")
+    git("config", "commit.gpgsign", "false")
 
     (tmp_path / "app.txt").write_text("v1-working\n", encoding="utf-8")
     git("add", ".")
-    git("commit", "-m", "v1 working")
+    git("commit", "--no-gpg-sign", "-m", "v1 working")
     git("tag", "-a", "last-known-good", "-m", "v1")
 
     (tmp_path / "app.txt").write_text("v2-broken\n", encoding="utf-8")
     (tmp_path / "extra_broken.txt").write_text("bad\n", encoding="utf-8")
     git("add", ".")
-    git("commit", "-m", "v2 broken")
+    git("commit", "--no-gpg-sign", "-m", "v2 broken")
 
     dry = rollback.rollback_git("last-known-good", execute=False, cwd=tmp_path)
     assert dry["executed"] is False
