@@ -78,7 +78,13 @@ def test_seo_metadata_and_structured_data():
         graph["WebSite"]["potentialAction"]["target"]["urlTemplate"]
         == "https://ejesse.com/?q={search_term_string}"
     )
-    assert graph["SoftwareApplication"]["offers"]["price"] == "0"
+    by_id = {node["@id"]: node for node in ld["@graph"]}
+    assert by_id["https://ejesse.com/#app"]["offers"]["price"] == "0"
+    orchestrator = by_id["https://ejesse.com/#juicedup-orchestrator"]
+    assert orchestrator["@type"] == "SoftwareApplication"
+    assert orchestrator["name"] == "JuicedUP Workflow Orchestrator"
+    assert orchestrator["creator"] == {"@id": "https://ejesse.com/#person"}
+    assert graph["Person"]["email"] == "mailto:jesse@ejesse.com"
     assert (
         graph["Dataset"]["distribution"][0]["contentUrl"]
         == "https://ejesse.com/api/prompts/"
