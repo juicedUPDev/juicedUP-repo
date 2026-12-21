@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JuiceBot — ejesse.com, agentified</title>
+<meta name="description" content="Open Agentic Web prototype: JuiceBot agent network running in your browser on your own key. 386-prompt Inference router, 138 HustleHack cards, consulting pricing.">
+<link rel="agent-manifest" href="agent-manifest.json">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <p class="kicker">ejesse.com · Open Agentic Web prototype</p>
+  <h1>JuiceBot 🪷</h1>
+  <p class="sub">An agent network that runs <strong>in your browser, on your key</strong>. Route a request through the 386-prompt Inference router, explore 138 HustleHack cards, check pricing, draft a consultation. Nothing sends, books, or buys without you.</p>
+  <p class="links"><a href="agent-manifest.json">agent-manifest.json</a> · <a href="ejesse_juicebot.network.json">ejesse_juicebot.network.json</a> · <a href="https://ejesse.com">ejesse.com</a> · <a href="https://ejesse.com/cards">/cards</a> · <a href="https://prompts.ejesse.com">prompts</a></p>
+</header>
+
+<section class="agents" aria-label="Agent network">
+  <h2>Agent network</h2>
+  <div id="agent-graph" class="graph">Loading manifest…</div>
+</section>
+
+<section class="chat" aria-label="Ask JuiceBot">
+  <h2>Ask JuiceBot</h2>
+  <div id="samples" class="samples"></div>
+  <div id="log" class="log" aria-live="polite"></div>
+  <form id="chat-form">
+    <textarea data-agent-check="input" id="input" rows="2" placeholder="Route this: write a launch email, but do not send it"></textarea>
+    <button data-agent-check="send" type="submit">Send</button>
+  </form>
+  <details class="settings">
+    <summary>⚙ AI model settings (your key, your router)</summary>
+    <label>Router base URL <input id="base-url" value="https://api.otari.ai/api/v1"></label>
+    <label>Model <input id="model" value="alibaba/qwen3.8-flash"></label>
+    <label>API key <input id="api-key" type="password" autocomplete="off" placeholder="Paste your Otari / OpenRouter / provider key"></label>
+    <div class="row">
+      <button id="save-settings" type="button">Save and start</button>
+      <button id="delete-settings" type="button">Delete saved key</button>
+    </div>
+    <p class="note">Your key is stored only in this browser (localStorage), sent only to the router above, never to ejesse.com or any peer site. No key? Use <strong>Local demo</strong> below — deterministic routing, no model call, clearly labeled.</p>
+    <button id="local-demo" type="button">Local demo (no key, no model)</button>
+  </details>
+  <h3>Execution log</h3>
+  <pre id="exec-log" class="exec"></pre>
+</section>
+
+<dialog id="confirm-dialog">
+  <h3>Confirm before anything is prepared</h3>
+  <p id="confirm-text"></p>
+  <div class="row">
+    <button id="confirm-yes" type="button">Yes, prepare draft</button>
+    <button id="confirm-no" type="button">No, cancel</button>
+  </div>
+</dialog>
+
+<footer>
+  <p>Prototype for the Open Agentic Web Challenge (deadline Jan 11, 2027). Peer-site linking: [Pending Update]. Contact <a href="mailto:jesse@ejesse.com">jesse@ejesse.com</a>. Stack the Juice!</p>
+</footer>
+
+<script src="site-actions.js"></script>
+<script src="runtime.js"></script>
+<script>
+(function () {
+  "use strict";
+  var ctx = null;
+  var logEl = document.getElementById("log");
+  var execEl = document.getElementById("exec-log");
+  function say(who, text) {
+    var div = document.createElement("div");
+    div.className = "msg " + who;
+    div.textContent = (who === "user" ? "You: " : "JuiceBot: ") + text;
+    logEl.appendChild(div); logEl.scrollTop = logEl.scrollHeight;
+  }
+  function event(type, detail) { execEl.textContent += "[" + type + "] " + detail + "\n"; }
+
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem("juicebot-byok") || "{}"); } catch (e) {}
+  if (saved.baseUrl) document.getElementById("base-url").value = saved.baseUrl;
+  if (saved.model) document.getElementById("model").value = saved.model;
+  if (saved.apiKey) document.getElementById("api-key").value = saved.apiKey;
+
+  document.getElementById("save-settings").onclick = function () {
+    localStorage.setItem("juicebot-byok", JSON.stringify(settings()));
+    say("bot", "Settings saved in this browser only. Ask away.");
+  };
+  document.getElementById("delete-settings").onclick = function () {
+    localStorage.removeItem("juicebot-byok");
+    document.getElementById("api-key").value = "";
+    say("bot", "Saved key deleted from this browser.");
+  };
+  function settings() {
+    return {
+      baseUrl: document.getElementById("base-url").value.trim(),
+      model: document.getElementById("model").value.trim(),
+      apiKey: document.getElementById("api-key").value.trim()
+    };
+  }
+
+  var dialog = document.getElementById("confirm-dialog");
+  function confirmIrreversible(name, args) {
+    return new Promise(function (resolve) {
+      document.getElementById("confirm-text").textContent =
+        name + " will prepare a draft with: " + JSON.stringify(args) +
+        ". Nothing is sent, booked, or paid. You review and send it personally.";
+      dialog.showModal();
+      document.getElementById("confirm-yes").onclick = function () { dialog.close(); resolve(true); };
+      document.getElementById("confirm-no").onclick = function () { dialog.close(); resolve(false); };
+    });
+  }
+
+  AgenticRuntime.load("./").then(function (loaded) {
+    ctx = loaded;
+    var graph = document.getElementById("agent-graph");
+    graph.innerHTML = "";
+    loaded.network.tools.filter(function (t) { return !t.toolbox; }).forEach(function (a) {
+      var card = document.createElement("article");
+      var h = document.createElement("h3"); h.textContent = a.name + (a.name === loaded.entry.front_man ? " ★ front" : "");
+      var p = document.createElement("p"); p.textContent = a.function.description;
+      var t = document.createElement("p"); t.className = "tools"; t.textContent = "tools: " + ((a.tools || []).join(", ") || "none");
+      card.appendChild(h); card.appendChild(p); card.appendChild(t); graph.appendChild(card);
+    });
+    var samples = document.getElementById("samples");
+    (loaded.entry.sample_queries || []).forEach(function (q) {
+      var b = document.createElement("button"); b.type = "button"; b.textContent = q;
+      b.onclick = function () { document.getElementById("input").value = q; };
+      samples.appendChild(b);
+    });
+    event("load", "manifest + network validated; front=" + loaded.entry.front_man);
+    say("bot", "Network loaded and validated. Add your key in AI model settings, or run the local demo.");
+  }).catch(function (err) {
+    document.getElementById("agent-graph").textContent = "Failed to load network: " + err.message;
+    event("error", err.message);
+  });
+
+  document.getElementById("chat-form").onsubmit = function (e) {
+    e.preventDefault();
+    var request = document.getElementById("input").value.trim();
+    if (!request || !ctx) return;
+    say("user", request);
+    var s = settings();
+    if (!s.apiKey) { say("bot", "No key set. Open AI model settings and paste your key, or use Local demo (no model call)."); return; }
+    AgenticRuntime.runAgent(ctx, ctx.front, request, s, { onEvent: event, confirmIrreversible: confirmIrreversible }, 0)
+      .then(function (text) { say("bot", text); })
+      .catch(function (err) { say("bot", "Error: " + err.message); event("error", err.message); });
+  };
+
+  document.getElementById("local-demo").onclick = function () {
+    var request = document.getElementById("input").value.trim() || "Route this: write a launch email, but do not send it";
+    say("user", request + "  [local demo, no model]");
+    window.EjesseActions.route_prompt.handler({ request: request }).then(function (r) {
+      event("tool", "website_route_prompt (local demo)");
+      say("bot", JSON.stringify(r, null, 2));
+    });
+  };
+})();
+</script>
+</body>
+</html>
