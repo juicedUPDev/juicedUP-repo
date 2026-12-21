@@ -1,1 +1,1 @@
-"""Routes package for Maypo API."""
+"""Routes package for LEROY API."""

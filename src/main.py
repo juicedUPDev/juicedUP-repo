@@ -16,7 +16,7 @@ from backend.app import app  # noqa: E402
 
 def hello_world():
     """Return a hello world message."""
-    return "Hello, Maypo!"
+    return "Hello, LEROY!"
 
 
 if __name__ == "__main__":

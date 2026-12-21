@@ -1,6 +1,6 @@
-# Maypo Configuration Guide
+# LEROY Configuration Guide
 
-This file documents all configuration options for the Maypo AI Consulting Platform.
+This file documents all configuration options for the LEROY AI Consulting Platform.
 
 ---
 
@@ -36,7 +36,7 @@ API_RATE_LIMIT_BURST=100        # Burst allowance
 ### Database Configuration
 ```env
 # PostgreSQL
-DATABASE_URL=postgresql://user:password@localhost:5432/maypo
+DATABASE_URL=postgresql://user:password@localhost:5432/leroy
 DB_POOL_SIZE=10                 # Connection pool size
 DB_POOL_TIMEOUT=30              # Connection timeout (seconds)
 DB_ECHO=false                   # Log all SQL statements (dev only)
@@ -68,7 +68,7 @@ GITHUB_CLIENT_SECRET=
 # Budget & Alerts
 MONTHLY_BUDGET_LIMIT=5000       # Monthly spending limit ($)
 COST_ALERT_THRESHOLD=0.80       # Alert at 80% of budget
-COST_ALERT_EMAIL=admin@maypo.ai # Alert recipient
+COST_ALERT_EMAIL=admin@leroy.ai # Alert recipient
 
 # Token Optimization
 ENABLE_TOKEN_OPTIMIZATION=true
@@ -94,8 +94,8 @@ SMTP_SERVER=smtp.gmail.com
 SMTP_PORT=587
 SMTP_USERNAME=your-email@gmail.com
 SMTP_PASSWORD=your-app-password
-SMTP_FROM_EMAIL=noreply@maypo.ai
-SMTP_FROM_NAME=Maypo
+SMTP_FROM_EMAIL=noreply@leroy.ai
+SMTP_FROM_NAME=LEROY
 ```
 
 ### Monitoring & Logging
@@ -125,7 +125,7 @@ from pydantic import BaseSettings
 
 class Settings(BaseSettings):
     # Application
-    app_name: str = "Maypo AI Consulting"
+    app_name: str = "LEROY AI Consulting"
     app_version: str = "1.0.0"
     debug: bool = False
     
@@ -289,7 +289,7 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - DATABASE_URL=postgresql://maypo:password@db:5432/maypo
+      - DATABASE_URL=postgresql://leroy:password@db:5432/leroy
       - REDIS_URL=redis://redis:6379/0
       - OPENAI_API_KEY=${OPENAI_API_KEY}
     depends_on:
@@ -302,9 +302,9 @@ services:
   db:
     image: postgres:14-alpine
     environment:
-      - POSTGRES_USER=maypo
+      - POSTGRES_USER=leroy
       - POSTGRES_PASSWORD=password
-      - POSTGRES_DB=maypo
+      - POSTGRES_DB=leroy
     volumes:
       - postgres_data:/var/lib/postgresql/data
     restart: unless-stopped
@@ -336,7 +336,7 @@ CACHE_CONFIG = {
         "prompts": 86400,      # 24 hours
         "analytics": 300,      # 5 minutes
     },
-    "key_prefix": "maypo:",
+    "key_prefix": "leroy:",
     "compression": True,
 }
 ```
@@ -376,7 +376,7 @@ RATE_LIMIT_CONFIG = {
 
 ```python
 CORS_CONFIG = {
-    "allow_origins": ["https://maypo.ai", "https://console.maypo.ai"],
+    "allow_origins": ["https://leroy.ai", "https://console.leroy.ai"],
     "allow_credentials": True,
     "allow_methods": ["*"],
     "allow_headers": ["*"],
@@ -439,7 +439,7 @@ ALTER SYSTEM SET effective_cache_size = '8GB';
 DEBUG=true
 ENVIRONMENT=development
 LOG_LEVEL=DEBUG
-DATABASE_URL=postgresql://dev:dev@localhost:5432/maypo_dev
+DATABASE_URL=postgresql://dev:dev@localhost:5432/leroy_dev
 REDIS_URL=redis://localhost:6379/1
 OPENAI_API_KEY=sk-test-key
 ```
@@ -450,7 +450,7 @@ OPENAI_API_KEY=sk-test-key
 DEBUG=false
 ENVIRONMENT=production
 LOG_LEVEL=WARNING
-DATABASE_URL=postgresql://prod_user:secure_password@db.internal:5432/maypo
+DATABASE_URL=postgresql://prod_user:secure_password@db.internal:5432/leroy
 REDIS_URL=redis://redis.internal:6379/0
 OPENAI_API_KEY=sk-real-key
 JWT_SECRET=your-production-secret-key

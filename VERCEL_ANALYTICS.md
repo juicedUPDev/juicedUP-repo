@@ -134,7 +134,7 @@ Or connect your GitHub repository to Vercel for automatic deployments.
 
 For issues or questions:
 - Vercel Analytics: [Vercel Support](https://vercel.com/support)
-- Project Issues: [GitHub Issues](https://github.com/juicedUPDev/maypo/issues)
+- Project Issues: [GitHub Issues](https://github.com/juicedUPDev/leroy/issues)
 
 ---
 
