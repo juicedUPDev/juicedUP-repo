@@ -13,7 +13,7 @@
   <p class="kicker">ejesse.com · Open Agentic Web prototype</p>
   <h1>JuiceBot2 🪷</h1>
   <p class="sub">An agent network that runs <strong>in your browser, on your key</strong>. Route a request through the 386-prompt Inference router, explore 138 HustleHack cards, check pricing, draft a consultation. Nothing sends, books, or buys without you.</p>
-  <p class="links"><a href="agent-manifest.json">agent-manifest.json</a> · <a href="ejesse_juicebot2.network.json">ejesse_juicebot2.network.json</a> · <a href="https://ejesse.com">ejesse.com</a> · <a href="https://ejesse.com/cards">/cards</a> · <a href="https://ejesse.com/#case-study">case study</a> · <a href="https://prompts.ejesse.com">prompts</a></p>
+  <p class="links"><a href="agent-manifest.json">agent-manifest.json</a> · <a href="ejesse_juicebot2.network.json">ejesse_juicebot2.network.json</a> · <a href="https://ejesse.com">ejesse.com</a> · <a href="https://ejesse.com/cards">/cards</a> · <a href="https://prompts.ejesse.com">prompts</a></p>
 </header>
 
 <section class="agents" aria-label="Agent network">
@@ -24,6 +24,7 @@
 <section class="chat" aria-label="Ask JuiceBot2">
   <h2>Ask JuiceBot2</h2>
   <div id="samples" class="samples"></div>
+  <div id="route-panel" class="route" aria-live="polite">Router: idle — route + confidence will show here.</div>
   <div id="log" class="log" aria-live="polite"></div>
   <form id="chat-form">
     <textarea data-agent-check="input" id="input" rows="2" placeholder="Route this: write a launch email, but do not send it"></textarea>
@@ -55,11 +56,12 @@
 </dialog>
 
 <footer>
-  <p>Prototype for the Open Agentic Web Challenge (deadline Jan 11, 2027). Peer-site linking: [Pending Update]. Contact <a href="mailto:jesse@ejesse.com">jesse@ejesse.com</a>. Stack the Juice! <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/disclaimer">Disclaimer</a></p>
+  <p>Prototype for the Open Agentic Web Challenge (deadline Jan 11, 2027). Peer-site linking: [Pending Update]. Contact <a href="mailto:jesse@ejesse.com">jesse@ejesse.com</a>. Stack the Juice!</p>
 </footer>
 
 <script src="site-actions.js"></script>
 <script src="runtime.js"></script>
+<script src="router.js"></script>
 <script>
 (function () {
   "use strict";
@@ -73,6 +75,14 @@
     logEl.appendChild(div); logEl.scrollTop = logEl.scrollHeight;
   }
   function event(type, detail) { execEl.textContent += "[" + type + "] " + detail + "\n"; }
+  function showRoute(request) {
+    var r = window.JuiceRouter.route(request);
+    document.getElementById("route-panel").textContent =
+      "Route: " + r.agent + " · confidence " + Math.round(r.confidence * 100) + "%" +
+      (r.hold ? " · HOLD (" + r.guard + ")" : "") + " — " + r.reason;
+    event("route", r.agent + " conf=" + r.confidence + (r.hold ? " HOLD " + r.guard : ""));
+    return r;
+  }
 
   var saved = {};
   try { saved = JSON.parse(localStorage.getItem("juicebot2-byok") || "{}"); } catch (e) {}
@@ -138,6 +148,8 @@
     var request = document.getElementById("input").value.trim();
     if (!request || !ctx) return;
     say("user", request);
+    var routed = showRoute(request);
+    if (routed.hold) { say("bot", routed.reason); return; }
     var s = settings();
     if (!s.apiKey) { say("bot", "No key set. Open AI model settings and paste your key, or use Local demo (no model call)."); return; }
     AgenticRuntime.runAgent(ctx, ctx.front, request, s, { onEvent: event, confirmIrreversible: confirmIrreversible }, 0)
@@ -148,6 +160,8 @@
   document.getElementById("local-demo").onclick = function () {
     var request = document.getElementById("input").value.trim() || "Route this: write a launch email, but do not send it";
     say("user", request + "  [local demo, no model]");
+    var routed = showRoute(request);
+    if (routed.hold) { say("bot", routed.reason); return; }
     window.EjesseActions.route_prompt.handler({ request: request }).then(function (r) {
       event("tool", "website_route_prompt (local demo)");
       say("bot", JSON.stringify(r, null, 2));
