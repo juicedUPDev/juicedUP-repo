@@ -95,7 +95,7 @@
       parameters: { type: "object", properties: { tier: { type: "string" }, goal: { type: "string" }, name: { type: "string" } }, required: ["tier", "goal"], additionalProperties: false },
       handler: function (args) {
         var subject = "Consultation request: " + String(args.tier || "General");
-        var body = "Hi Jesse,\n\nTier: " + String(args.tier || "") + "\nGoal: " + String(args.goal || "") + "\nName: " + String(args.name || "") + "\n\n(Drafted by JuiceBot on ejesse.com; sent by me personally.)";
+        var body = "Hi Jesse,\n\nTier: " + String(args.tier || "") + "\nGoal: " + String(args.goal || "") + "\nName: " + String(args.name || "") + "\n\n(Drafted by JuiceBot2 on ejesse.com; sent by me personally.)";
         return Promise.resolve({ ok: true, draft_only: true, sent: false, to: "jesse@ejesse.com", subject: subject, body: body,
           mailto: "mailto:jesse@ejesse.com?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body) });
       }

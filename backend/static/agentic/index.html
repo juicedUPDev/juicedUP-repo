@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JuiceBot — ejesse.com, agentified</title>
-<meta name="description" content="Open Agentic Web prototype: JuiceBot agent network running in your browser on your own key. 386-prompt Inference router, 138 HustleHack cards, consulting pricing.">
+<title>JuiceBot2 — ejesse.com, agentified</title>
+<meta name="description" content="Open Agentic Web prototype: JuiceBot2 agent network running in your browser on your own key. 386-prompt Inference router, 138 HustleHack cards, consulting pricing.">
 <link rel="agent-manifest" href="agent-manifest.json">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header>
   <p class="kicker">ejesse.com · Open Agentic Web prototype</p>
-  <h1>JuiceBot 🪷</h1>
+  <h1>JuiceBot2 🪷</h1>
   <p class="sub">An agent network that runs <strong>in your browser, on your key</strong>. Route a request through the 386-prompt Inference router, explore 138 HustleHack cards, check pricing, draft a consultation. Nothing sends, books, or buys without you.</p>
-  <p class="links"><a href="agent-manifest.json">agent-manifest.json</a> · <a href="ejesse_juicebot.network.json">ejesse_juicebot.network.json</a> · <a href="https://ejesse.com">ejesse.com</a> · <a href="https://ejesse.com/cards">/cards</a> · <a href="https://prompts.ejesse.com">prompts</a></p>
+  <p class="links"><a href="agent-manifest.json">agent-manifest.json</a> · <a href="ejesse_juicebot2.network.json">ejesse_juicebot2.network.json</a> · <a href="https://ejesse.com">ejesse.com</a> · <a href="https://ejesse.com/cards">/cards</a> · <a href="https://prompts.ejesse.com">prompts</a></p>
 </header>
 
 <section class="agents" aria-label="Agent network">
@@ -21,8 +21,8 @@
   <div id="agent-graph" class="graph">Loading manifest…</div>
 </section>
 
-<section class="chat" aria-label="Ask JuiceBot">
-  <h2>Ask JuiceBot</h2>
+<section class="chat" aria-label="Ask JuiceBot2">
+  <h2>Ask JuiceBot2</h2>
   <div id="samples" class="samples"></div>
   <div id="log" class="log" aria-live="polite"></div>
   <form id="chat-form">
@@ -69,23 +69,23 @@
   function say(who, text) {
     var div = document.createElement("div");
     div.className = "msg " + who;
-    div.textContent = (who === "user" ? "You: " : "JuiceBot: ") + text;
+    div.textContent = (who === "user" ? "You: " : "JuiceBot2: ") + text;
     logEl.appendChild(div); logEl.scrollTop = logEl.scrollHeight;
   }
   function event(type, detail) { execEl.textContent += "[" + type + "] " + detail + "\n"; }
 
   var saved = {};
-  try { saved = JSON.parse(localStorage.getItem("juicebot-byok") || "{}"); } catch (e) {}
+  try { saved = JSON.parse(localStorage.getItem("juicebot2-byok") || "{}"); } catch (e) {}
   if (saved.baseUrl) document.getElementById("base-url").value = saved.baseUrl;
   if (saved.model) document.getElementById("model").value = saved.model;
   if (saved.apiKey) document.getElementById("api-key").value = saved.apiKey;
 
   document.getElementById("save-settings").onclick = function () {
-    localStorage.setItem("juicebot-byok", JSON.stringify(settings()));
+    localStorage.setItem("juicebot2-byok", JSON.stringify(settings()));
     say("bot", "Settings saved in this browser only. Ask away.");
   };
   document.getElementById("delete-settings").onclick = function () {
-    localStorage.removeItem("juicebot-byok");
+    localStorage.removeItem("juicebot2-byok");
     document.getElementById("api-key").value = "";
     say("bot", "Saved key deleted from this browser.");
   };
