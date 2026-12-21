@@ -1,1 +1,1 @@
-"""Test package for Maypo."""
+"""Test package for LEROY."""

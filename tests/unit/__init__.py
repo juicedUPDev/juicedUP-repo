@@ -1,1 +1,1 @@
-"""Unit tests for Maypo."""
+"""Unit tests for LEROY."""

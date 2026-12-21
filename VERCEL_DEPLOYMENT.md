@@ -1,4 +1,4 @@
-# Deploying Maypo to Vercel
+# Deploying LEROY to Vercel
 
 ## Prerequisites
 - Vercel CLI installed or connected GitHub account
@@ -44,7 +44,7 @@ JWT_EXPIRATION_HOURS=24
 
 ### Optional, but commonly used in this project
 ```env
-DATABASE_URL=postgresql://user:password@localhost:5432/maypo
+DATABASE_URL=postgresql://user:password@localhost:5432/leroy
 REDIS_URL=redis://localhost:6379/0
 FIREBASE_CREDENTIALS_PATH=/path/to/serviceAccountKey.json
 MONTHLY_BUDGET_LIMIT=5000
@@ -68,7 +68,7 @@ curl https://your-vercel-domain.vercel.app/health
 # Expected response:
 {
   "status": "healthy",
-  "message": "Maypo AI Consulting Platform is running",
+  "message": "LEROY AI Consulting Platform is running",
   "version": "1.0.0",
   "analytics": "Vercel Web Analytics enabled"
 }

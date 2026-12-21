@@ -5,7 +5,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.128-009688.svg)](backend/app.py)
 [![Release v2.1.0](https://img.shields.io/badge/Version-2.1.0-informational.svg)](.release/current.json)
 
-Production FastAPI web portal and REST API for **[ejesse.com](https://ejesse.com)**, engineered and maintained by **Jesse Campbell** (originally scaffolded as *Maypo* under `juicedUPDev/juicedUP-repo`).
+Production FastAPI web portal and REST API for **[ejesse.com](https://ejesse.com)**, engineered and maintained by **Jesse Campbell** (renamed *LEROY* (originally scaffolded as *Maypo*) under `juicedUPDev/juicedUP-repo`).
 
 It serves the SHA-256-verified **Master Prompt Library** (386 canonical prompts, 1,330 governed variables, 1,076 offline evaluations) synchronized from [`hockhocking/master-prompt-library`](https://github.com/hockhocking/master-prompt-library), an interactive Prompt Studio modal, consultation intake endpoints, and an auth-gated Gemini streaming router.
 

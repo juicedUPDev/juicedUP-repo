@@ -1,1 +1,1 @@
-"""Integration tests for Maypo."""
+"""Integration tests for LEROY."""

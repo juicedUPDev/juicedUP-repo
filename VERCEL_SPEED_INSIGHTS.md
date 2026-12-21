@@ -26,7 +26,7 @@ async def health_check():
     """Health check endpoint"""
     return {
         "status": "healthy",
-        "message": "Maypo AI Consulting Platform is running",
+        "message": "LEROY AI Consulting Platform is running",
         "version": "1.0.0",
         "analytics": "Vercel Web Analytics enabled",
         "speed_insights": "Vercel Speed Insights enabled"
@@ -222,7 +222,7 @@ Both tools complement each other to provide a complete picture of your applicati
 
 For issues or questions:
 - Vercel Speed Insights: [Vercel Support](https://vercel.com/support)
-- Project Issues: [GitHub Issues](https://github.com/juicedUPDev/maypo/issues)
+- Project Issues: [GitHub Issues](https://github.com/juicedUPDev/leroy/issues)
 
 ---
 
