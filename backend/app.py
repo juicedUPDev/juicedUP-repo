@@ -500,6 +500,22 @@ async def prompt_studio_page(request: Request):
     return response
 
 
+
+@app.get("/privacy", response_class=HTMLResponse)
+@app.get("/terms", response_class=HTMLResponse)
+@app.get("/disclaimer", response_class=HTMLResponse)
+async def legal_page(request: Request):
+    """Serve plain-English privacy, terms, and disclaimer pages."""
+    page = request.url.path.strip("/")
+    titles = {"privacy": "Privacy Policy", "terms": "Terms of Use", "disclaimer": "Disclaimer"}
+    response = templates.TemplateResponse(
+        request, "legal.html", {"page": page, "title": titles[page]}
+    )
+    response.headers["Cache-Control"] = "public, max-age=3600, s-maxage=86400"
+    response.headers["Link"] = f'<{CANONICAL_ORIGIN}/{page}>; rel="canonical"'
+    response.headers["Content-Language"] = "en"
+    return response
+
 @app.api_route("/favicon.ico", methods=["GET", "HEAD"], include_in_schema=False)
 async def favicon():
     """Serve an inline SVG favicon to avoid browser 404 errors."""
@@ -601,6 +617,24 @@ async def sitemap_xml():
         f"    <lastmod>{home_lastmod}</lastmod>\n"
         "    <changefreq>monthly</changefreq>\n"
         "    <priority>0.6</priority>\n"
+        "  </url>\n"
+        "  <url>\n"
+        f"    <loc>{CANONICAL_ORIGIN}/privacy</loc>\n"
+        f"    <lastmod>{home_lastmod}</lastmod>\n"
+        "    <changefreq>monthly</changefreq>\n"
+        "    <priority>0.3</priority>\n"
+        "  </url>\n"
+        "  <url>\n"
+        f"    <loc>{CANONICAL_ORIGIN}/terms</loc>\n"
+        f"    <lastmod>{home_lastmod}</lastmod>\n"
+        "    <changefreq>monthly</changefreq>\n"
+        "    <priority>0.3</priority>\n"
+        "  </url>\n"
+        "  <url>\n"
+        f"    <loc>{CANONICAL_ORIGIN}/disclaimer</loc>\n"
+        f"    <lastmod>{home_lastmod}</lastmod>\n"
+        "    <changefreq>monthly</changefreq>\n"
+        "    <priority>0.3</priority>\n"
         "  </url>\n"
         "</urlset>\n"
     )
