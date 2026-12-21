@@ -1033,6 +1033,56 @@ dialog::backdrop {
   text-underline-offset: 2px;
 }
 
+.pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.pricing-card {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.pricing-card h3 {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+}
+
+.pricing-card p {
+  margin: 0 0 10px;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+
+.pricing-card .pricing-amount {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.pricing-amount span {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.pricing-card a {
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+@media (max-width: 560px) {
+  .pricing-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .consult-panel {
   padding: 22px;
   border: 1px solid var(--border);
