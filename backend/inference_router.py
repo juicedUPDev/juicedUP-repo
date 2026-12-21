@@ -51,19 +51,7 @@ SYNONYMS: Dict[str, List[str]] = {
     "strengths": ["swot", "weaknesses", "opportunities", "threats"],
     "competitor": ["competitive", "competitors"],
     "competitors": ["competitive", "competitor"],
-    "pricing": ["price", "go", "market"],
-    "dropped": ["action", "items", "decisions"],
 }
-
-# Dec 20 adversarial fix (Space eval 5/9 -> 9/9): clause-scoped negation
-# and generic-only abstention, ported to the backend router.
-NEGATION_CUES = frozenset({"not", "no", "never", "skip", "without", "dont"})
-# Terms too generic to route on alone ("plan my wedding" must abstain).
-GENERIC_TERMS = frozenset(
-    "plan planning strategy help make create write writing idea ideas "
-    "improve better good new".split()
-)
-_CLAUSE_BREAK_RE = re.compile(r"[,;:\u2014\u2013-]|\bbut\b")
 
 DEFAULT_WEIGHTS = {"title": 3.0, "description": 1.0, "id": 2.0}
 SYNONYM_WEIGHT = 0.6
@@ -120,48 +108,15 @@ class RouterIndex:
         return merged
 
     @staticmethod
-    def _split_negation(query: str) -> Any:
-        """Return (positive_terms, negated_terms), clause-scoped.
-
-        A cue ("not", "skip", ...) negates up to 2 following content
-        terms in its clause: "not a code review - critique the
-        argument" negates code/review only.
-        """
-        positive: List[str] = []
-        negated: List[str] = []
-        for clause in _CLAUSE_BREAK_RE.split(query.lower()):
-            remaining = 0
-            for term in _TOKEN_RE.findall(clause):
-                if term in NEGATION_CUES:
-                    remaining = 2
-                    continue
-                if term in STOPWORDS:
-                    continue
-                if remaining:
-                    negated.append(term)
-                    remaining -= 1
-                else:
-                    positive.append(term)
-        # A term stated positively elsewhere wins over negation.
-        negated = [t for t in negated if t not in positive]
-        return positive, negated
-
-    @classmethod
-    def _query_terms(cls, query: str) -> Dict[str, float]:
-        positive, negated = cls._split_negation(query)
-        blocked = set(negated)
-        for term in negated:
-            blocked.update(SYNONYMS.get(term, []))
+    def _query_terms(query: str) -> Dict[str, float]:
         query_terms: Dict[str, float] = {}
-        for term in positive:
+        for term in tokenize(query):
             query_terms[term] = max(query_terms.get(term, 0.0), 1.0)
             for synonym in SYNONYMS.get(term, []):
-                if synonym not in STOPWORDS and synonym not in blocked:
+                if synonym not in STOPWORDS:
                     query_terms[synonym] = max(
                         query_terms.get(synonym, 0.0), SYNONYM_WEIGHT
                     )
-        for term in negated:
-            query_terms.pop(term, None)
         return query_terms
 
     def _term_score(
@@ -222,50 +177,29 @@ class RouterIndex:
             "variables": [v.get("name") for v in prompt.get("variables", [])],
         }
 
-    def route_with_meta(
-        self,
-        query: str,
-        weights: Optional[Dict[str, float]] = None,
-        limit: int = 5,
-    ) -> Dict[str, Any]:
-        """Route plus explanation meta (negated terms / abstention)."""
-        positive, negated = self._split_negation(query)
-        # Abstain when nothing specific matches the catalog: only
-        # generic terms ("plan") or unknown terms ("wedding").
-        specific = [t for t in positive if t in self.idf and t not in GENERIC_TERMS]
-        if not specific:
-            return {
-                "results": [],
-                "negated_terms": negated,
-                "abstained": True,
-                "abstain_reason": "no specific catalog term matched",
-            }
-        merged = self._merged_weights(weights)
-        query_terms = self._query_terms(query)
-        scored = []
-        for prompt, field_counts in zip(self.prompts, self.fields):
-            score, matched = self._score_prompt(field_counts, query_terms, merged)
-            if score > 0:
-                scored.append((score, prompt, matched))
-        scored.sort(key=lambda item: (-item[0], item[1].get("id", "")))
-        top = scored[0][0] if scored else 0.0
-        return {
-            "results": [
-                self._result(score, top, prompt, matched)
-                for score, prompt, matched in scored[:limit]
-            ],
-            "negated_terms": negated,
-            "abstained": not scored,
-            "abstain_reason": None if scored else "no prompt scored above zero",
-        }
-
     def route(
         self,
         query: str,
         weights: Optional[Dict[str, float]] = None,
         limit: int = 5,
     ) -> List[Dict[str, Any]]:
-        return self.route_with_meta(query, weights=weights, limit=limit)["results"]
+        merged = self._merged_weights(weights)
+        query_terms = self._query_terms(query)
+        if not query_terms:
+            return []
+
+        scored = []
+        for prompt, field_counts in zip(self.prompts, self.fields):
+            score, matched = self._score_prompt(field_counts, query_terms, merged)
+            if score > 0:
+                scored.append((score, prompt, matched))
+
+        scored.sort(key=lambda item: (-item[0], item[1].get("id", "")))
+        top = scored[0][0] if scored else 0.0
+        return [
+            self._result(score, top, prompt, matched)
+            for score, prompt, matched in scored[:limit]
+        ]
 
 
 _lock = threading.Lock()
