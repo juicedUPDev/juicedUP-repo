@@ -399,6 +399,15 @@ except ImportError:  # pragma: no cover - running inside backend/ directly
 
 ensure_static_pngs(static_path)
 
+@app.get("/agentic", include_in_schema=False)
+@app.get("/agentic/", include_in_schema=False)
+@app.get("/static/agentic", include_in_schema=False)
+@app.get("/static/agentic/", include_in_schema=False)
+async def agentic_index_redirect():
+    """Serve the Open Agentic Web entry; StaticFiles has no directory index."""
+    return RedirectResponse(url="/static/agentic/index.html", status_code=301)
+
+
 app.mount("/static", StaticFiles(directory=str(static_path)), name="static")
 templates = Jinja2Templates(directory=str(templates_path))
 
