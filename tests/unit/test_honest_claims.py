@@ -21,8 +21,12 @@ def test_homepage_proof_and_pending_placeholders():
     assert "Proof of Work" in html
     assert "138-Card System" in html
     assert "jesse@ejesse.com" in html
-    assert "Booking:</strong> [Pending Update]" in html
-    assert "Pricing:</strong> [Pending Update]" in html
+    assert "Booking:</strong>" in html
+    assert "$250" in html
+    assert "$2,500" in html
+    assert "from $5,000" in html
+    assert "$12,500" in html
+    assert "mailto:jesse@ejesse.com?subject=Consult" in html
 
 
 def test_cards_canonical_taxonomy_note():
