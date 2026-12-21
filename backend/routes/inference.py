@@ -39,7 +39,8 @@ async def route_query(body: RouteRequest) -> Dict[str, Any]:
     started = time.perf_counter()
     index = get_index()
     weights = body.weights.model_dump() if body.weights else None
-    results = index.route(body.query, weights=weights, limit=body.limit)
+    routed = index.route_with_meta(body.query, weights=weights, limit=body.limit)
+    results = routed["results"]
     merged = dict(DEFAULT_WEIGHTS)
     if weights:
         merged.update({k: v for k, v in weights.items() if v is not None})
@@ -49,6 +50,9 @@ async def route_query(body: RouteRequest) -> Dict[str, Any]:
             "catalog_prompts": len(index.prompts),
             "weights": merged,
             "results": results,
+            "negated_terms": routed["negated_terms"],
+            "abstained": routed["abstained"],
+            "abstain_reason": routed["abstain_reason"],
             "latency_ms": round((time.perf_counter() - started) * 1000, 3),
         }
     )

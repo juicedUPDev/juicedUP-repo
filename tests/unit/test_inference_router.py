@@ -109,6 +109,45 @@ def test_router_no_match_returns_empty():
     assert get_index().route("zzqqxxyy nonexistentterm") == []
 
 
+# Dec 20 adversarial port: negation + abstention (Space eval 9/9).
+ADVERSARIAL_CASES = [
+    ("not a code review critique the argument", "analysis.argument-critique"),
+    (
+        "skip the business plan strengths weaknesses opportunities threats",
+        "analysis.swot",
+    ),
+    ("user stories not marketing copy", "business.product-requirements-doc"),
+    ("pricing strategy channels", "business.go-to-market-strategy"),
+    ("meeting notes dropped action items", "business.meeting-action-items"),
+]
+
+
+@pytest.mark.parametrize("query,expected_id", ADVERSARIAL_CASES)
+def test_router_adversarial_cases(query, expected_id):
+    results = get_index().route(query, limit=5)
+    assert results and results[0]["id"] == expected_id
+
+
+def test_router_abstains_on_generic_only():
+    meta = get_index().route_with_meta("plan my wedding")
+    assert meta["abstained"] is True
+    assert meta["results"] == []
+
+
+def test_route_endpoint_reports_negation_and_abstention():
+    response = client.post(
+        "/api/route",
+        json={"query": "not a code review critique the argument"},
+    )
+    data = response.json()
+    assert data["negated_terms"] == ["code", "review"]
+    assert data["abstained"] is False
+    response = client.post("/api/route", json={"query": "plan my wedding"})
+    data = response.json()
+    assert data["abstained"] is True
+    assert data["results"] == []
+
+
 def test_studio_page_renders_honest_labeling():
     response = client.get("/studio")
     assert response.status_code == 200
