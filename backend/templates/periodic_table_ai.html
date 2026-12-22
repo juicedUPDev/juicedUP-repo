@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#faf9f6" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111418" media="(prefers-color-scheme: dark)" />
+  <script nonce="{{ csp_nonce }}">
+    try {
+      var savedScheme = localStorage.getItem("color-scheme") || localStorage.getItem("ejesse_theme");
+      if (savedScheme === "light" || savedScheme === "dark") {
+        document.documentElement.dataset.theme = savedScheme;
+        document.querySelector('meta[name="color-scheme"]').content = savedScheme;
+      }
+    } catch (e) {}
+  </script>
+  <title>AI Periodic Table of Elements &amp; GenAI Architect (03.GENAI / BIB-710.PT72) · ejesse.com</title>
+  <meta name="description" content="Interactive 17-element Periodic Table of AI Elements powered by Google GenAI (google-genai), synchronized with HustleHack orbital blocks, HH050 f-Block governance, and FastMCP dispatch." />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  {% if google_site_verification %}
+  <meta name="google-site-verification" content="{{ google_site_verification }}" />
+  {% endif %}
+  <link rel="canonical" href="https://ejesse.com/periodic-table-ai" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:site_name" content="ejesse.com" />
+  <meta property="og:url" content="https://ejesse.com/periodic-table-ai" />
+  <meta property="og:title" content="AI Periodic Table of Elements &amp; GenAI Architect (03.GENAI / BIB-710.PT72) · ejesse.com" />
+  <meta property="og:description" content="Explore 17 AI architecture elements, chemical bonding synergies, HH050 f-Block governance gates, and live Google GenAI architecture synthesis." />
+  <meta property="og:image" content="https://ejesse.com/static/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="AI Periodic Table Explorer (03.GENAI / BIB-710.PT72) on ejesse.com" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="AI Periodic Table of Elements &amp; GenAI Architect · ejesse.com" />
+  <meta name="twitter:description" content="Interactive 17-element AI Periodic Table with Google GenAI synthesis, HH050 f-Block governance, and FastMCP validation." />
+  <meta name="twitter:image" content="https://ejesse.com/static/og-image.png" />
+  <link rel="icon" href="/favicon.ico" type="image/svg+xml" />
+  <link rel="icon" href="/static/icon-192.png" type="image/png" sizes="192x192" />
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" sizes="180x180" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/periodic-table-ai.css?v={{ release.git_sha_short }}" />
+  <script type="application/ld+json" nonce="{{ csp_nonce }}">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": "https://ejesse.com/periodic-table-ai#webpage",
+        "url": "https://ejesse.com/periodic-table-ai",
+        "name": "AI Periodic Table of Elements & GenAI Architect (03.GENAI / BIB-710.PT72) · ejesse.com",
+        "description": "Interactive 17-element AI Periodic Table Explorer powered by google-genai, synchronized with HustleHack orbital blocks, HH050 f-Block governance, and FastMCP SkillStackPlan dispatch.",
+        "inLanguage": "en-US",
+        "dateModified": "{{ last_modified }}",
+        "isPartOf": { "@id": "https://ejesse.com/#website" },
+        "primaryImageOfPage": {
+          "@type": "ImageObject",
+          "url": "https://ejesse.com/static/og-image.png",
+          "width": 1200,
+          "height": 630
+        }
+      },
+      {
+        "@type": "Dataset",
+        "@id": "https://ejesse.com/periodic-table-ai#dataset",
+        "name": "AI Periodic Table Matrix (03.GENAI / BIB-710.PT72 · 01.ECO-PTH-003)",
+        "description": "17-element AI architecture matrix across 4 complexity rows and 5 functional families mapped to HustleHack orbital blocks, chemical bonding graphs, and Gemini 4 model routing.",
+        "url": "https://ejesse.com/periodic-table-ai",
+        "version": "{{ catalog.metadata.release_version }}",
+        "dateModified": "{{ last_modified }}",
+        "license": "https://github.com/juicedUPDev/juicedUP-repo/blob/main/LICENSE",
+        "creator": {
+          "@type": "Person",
+          "@id": "https://ejesse.com/#person",
+          "name": "Jesse Campbell",
+          "url": "https://ejesse.com/"
+        },
+        "isAccessibleForFree": true,
+        "distribution": [
+          {
+            "@type": "DataDownload",
+            "encodingFormat": "application/json",
+            "contentUrl": "https://ejesse.com/api/v1/mcp/periodic-table-ai"
+          }
+        ]
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": "https://ejesse.com/periodic-table-ai#breadcrumb",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "ejesse.com",
+            "item": "https://ejesse.com/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "AI Periodic Table (03.GENAI / BIB-710.PT72)",
+            "item": "https://ejesse.com/periodic-table-ai"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/periodic-table-ai" class="brand">
+        <span class="brand-mark">PT</span>
+        <span>ejesse.com</span>
+        <span class="brand-tag">{{ catalog.metadata.call_number }}</span>
+      </a>
+      <nav aria-label="Primary navigation">
+        <ul class="nav-links">
+          <li><a href="/">Prompt Library</a></li>
+          <li><a href="/cards">HustleHack Cards</a></li>
+          <li><a href="/periodic-table-ai" aria-current="page">AI Periodic Table</a></li>
+          <li><a href="/docs" target="_blank" rel="noopener">OpenAPI Docs</a></li>
+        </ul>
+      </nav>
+      <div class="header-actions">
+        <button id="theme-toggle-btn" type="button" class="btn btn-sm" aria-label="Toggle color theme">
+          Theme
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-shell">
+    <section class="hero-band">
+      <div class="hero-copy">
+        <div class="kicker">{{ catalog.metadata.call_number }} · {{ catalog.metadata.blueprint_id }} · GOOGLE GENAI</div>
+        <h1 id="main-heading" tabindex="-1">Periodic Table of AI Elements &amp; GenAI Stack Architect</h1>
+        <p class="lead">
+          Compose production AI systems across <strong>4 Complexity Rows × 5 Functional Families (17 Elements)</strong> with
+          chemical bonding rules, <strong>HH050 f-Block Governance</strong>, live <code>google-genai</code> architecture synthesis,
+          and FastMCP 5-Wave <code>SkillStackPlan</code> compilation.
+        </p>
+        <div class="mode-banner" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="fastmcp-mode-text">
+            GenAI: <strong>{{ "LIVE GEMINI" if catalog.genai.live_configured else "REFERENCE SYNTHESIS" }}</strong> ·
+            FastMCP: <strong>{{ "LIVE UPSTREAM" if catalog.fastmcp.upstream_configured else "DRY_RUN_VALIDATED" }}</strong>
+          </span>
+        </div>
+      </div>
+
+      <aside class="telemetry-card" aria-label="Periodic Table telemetry">
+        <div class="telemetry-grid">
+          <div class="metric">
+            <div class="metric-value">{{ catalog.metadata.element_count }}</div>
+            <div class="metric-label">AI Elements</div>
+          </div>
+          <div class="metric">
+            <div id="stat-bonds-count" class="metric-value">0</div>
+            <div class="metric-label">Active Bonds</div>
+          </div>
+          <div class="metric">
+            <div id="stat-staged-count" class="metric-value">0</div>
+            <div class="metric-label">Staged Stack</div>
+          </div>
+          <div class="metric">
+            <div id="stat-hh050-state" class="metric-value gate-locked-text">LOCKED</div>
+            <div class="metric-label">HH050 f-Block Gate</div>
+          </div>
+        </div>
+        <div class="telemetry-meta">
+          <span class="mono">SHA-256: {{ catalog.catalog_sha256[:12] }}</span>
+          <span class="mono">{{ catalog.metadata.release_version }}</span>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Curated AI Compounds (Reaction Presets) -->
+    <section class="presets-band" aria-label="Curated AI Compound Presets">
+      <div class="panel-label">Curated AI Compounds (One-Click Reaction Presets)</div>
+      <div class="presets-row">
+        {% for preset in catalog.reaction_presets %}
+        <button
+          type="button"
+          class="preset-btn"
+          data-preset-id="{{ preset.id }}"
+          data-preset-elements="{{ preset.elements | join(',') }}"
+          data-preset-hh050="{{ 'true' if preset.requires_hh050 else 'false' }}"
+          data-preset-usecase="{{ preset.use_case }}"
+          data-preset-model="{{ preset.recommended_model }}"
+        >
+          <span class="preset-name">{{ preset.name }}</span>
+          <span class="preset-formula mono">{{ preset.formula }}</span>
+        </button>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- HH050 Gate, GenAI Synthesizer & FastMCP Staging Dock -->
+    <section class="dock-card" aria-label="GenAI Synthesizer, FastMCP Staging Dock, and HH050 Gate">
+      <div class="dock-header">
+        <div>
+          <h2>GenAI Architecture Synthesizer &amp; FastMCP Dock</h2>
+          <p class="dock-sub">
+            Stage elements below, describe your use case, and synthesize a live <code>google-genai</code> blueprint or dispatch to FastMCP.
+            <code>f-Block</code> elements (<strong>GR, RT, IN, TH</strong>) require clearing <strong>HH050</strong>.
+          </p>
+        </div>
+        <div class="dock-controls">
+          <label class="hh050-toggle" for="hh050-clearance-toggle">
+            <input id="hh050-clearance-toggle" type="checkbox" />
+            <span class="hh050-pill" id="hh050-pill-label">HH050 Gate: LOCKED</span>
+          </label>
+          <button id="clear-stack-btn" type="button" class="btn btn-sm">Clear</button>
+          <button id="synthesize-compound-btn" type="button" class="btn btn-primary btn-sm">
+            Synthesize AI Compound
+          </button>
+          <button id="synthesize-genai-btn" type="button" class="btn btn-sm">
+            Stream Blueprint
+          </button>
+          <button id="dispatch-fastmcp-btn" type="button" class="btn btn-sm">
+            Dispatch FastMCP
+          </button>
+        </div>
+      </div>
+
+      <div id="gate-alert" class="gate-alert hidden" role="alert" aria-live="assertive"></div>
+
+      <div class="dock-body">
+        <div class="staged-chips-wrap">
+          <div class="panel-label">Staged Elements (leave empty to auto-select by goal)</div>
+          <div id="staged-chips" class="staged-chips">
+            <span class="empty-hint">Click elements below or leave empty &amp; click Synthesize AI Compound.</span>
+          </div>
+        </div>
+
+        <div class="intent-wrap">
+          <label for="stack-intent-input" class="panel-label">Goal / Compound Objective</label>
+          <input
+            id="stack-intent-input"
+            type="text"
+            class="text-input"
+            value="Enterprise citation-locked RAG and autonomous agent workflow"
+            maxlength="600"
+            placeholder="Describe any AI system to synthesize a new compound..."
+          />
+        </div>
+
+        <div class="model-wrap">
+          <label for="genai-model-select" class="panel-label">Gemini 4 Route</label>
+          <select id="genai-model-select" class="select-input">
+            <option value="gemini-4-hydrogen">gemini-4-hydrogen (Fast Primitives)</option>
+            <option value="gemini-4-helium">gemini-4-helium (Ultra-Light Edge)</option>
+            <option value="gemini-4-carbon" selected>gemini-4-carbon (Core Architect)</option>
+            <option value="gemini-4-argon">gemini-4-argon (Agentic Deployment)</option>
+            <option value="gemini-4-titanium">gemini-4-titanium (Hardened Defense)</option>
+            <option value="gemini-4-neon">gemini-4-neon (Deep Reasoning)</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Legacy Edge)</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="diagnostics-panel" class="diagnostics-panel hidden" aria-live="polite"></div>
+
+      <!-- Newly Synthesized Generative AI Compound Card -->
+      <div id="compound-card-wrap" class="dispatch-result-wrap hidden" aria-live="polite">
+        <div class="dispatch-result-header">
+          <div>
+            <span class="panel-label">Synthesized Generative AI Compound</span>
+            <h3 id="compound-name-heading" class="compound-title">Compound</h3>
+          </div>
+          <div class="output-actions">
+            <button id="auto-stabilize-btn" type="button" class="btn btn-sm hidden">Auto-Stabilize Compound</button>
+            <span id="compound-verdict-badge" class="status-badge">APPROVED</span>
+          </div>
+        </div>
+        <div id="compound-metrics-grid" class="compound-metrics-grid"></div>
+        <div id="compound-emergent-list" class="emergent-list"></div>
+        <div class="sdk-tabs-bar">
+          <div class="output-actions">
+            <button id="tab-python-sdk" type="button" class="btn btn-sm btn-primary">Python (google-genai)</button>
+            <button id="tab-ts-sdk" type="button" class="btn btn-sm">TypeScript (Vercel AI SDK)</button>
+          </div>
+          <button id="copy-compound-sdk-btn" type="button" class="btn btn-sm">Copy Code</button>
+        </div>
+        <pre id="compound-sdk-code" class="code-output"></pre>
+      </div>
+
+      <!-- Synthesized Compounds Lab Shelf -->
+      <div id="compound-shelf-wrap" class="dispatch-result-wrap hidden">
+        <div class="panel-label">Compound Lab Registry (Recently Synthesized)</div>
+        <div id="compound-shelf" class="presets-row"></div>
+      </div>
+
+      <!-- Streaming GenAI Blueprint Output -->
+      <div id="genai-output-wrap" class="dispatch-result-wrap hidden">
+        <div class="dispatch-result-header">
+          <span class="panel-label">Google GenAI Streamed Blueprint</span>
+          <div class="output-actions">
+            <button id="copy-starter-code-btn" type="button" class="btn btn-sm hidden">Copy Python SDK Code</button>
+            <span id="genai-status-badge" class="status-badge">STREAMING</span>
+          </div>
+        </div>
+        <pre id="genai-narrative-output" class="code-output"></pre>
+        <div id="genai-code-wrap" class="hidden">
+          <div class="panel-label code-sub-label">Generated google-genai Starter Code</div>
+          <pre id="genai-starter-code" class="code-output"></pre>
+        </div>
+      </div>
+
+      <!-- FastMCP Dispatch Output -->
+      <div id="dispatch-result-wrap" class="dispatch-result-wrap hidden">
+        <div class="dispatch-result-header">
+          <span class="panel-label">FastMCP Dispatch Response</span>
+          <span id="dispatch-status-badge" class="status-badge">READY</span>
+        </div>
+        <pre id="dispatch-result-json" class="code-output"></pre>
+      </div>
+    </section>
+
+    <!-- Search & Filter Controls -->
+    <section class="controls-band">
+      <search aria-label="Filter AI Periodic Table elements">
+        <div class="controls-row">
+          <label for="element-search" class="visually-hidden">Search AI elements</label>
+          <input
+            id="element-search"
+            type="search"
+            class="text-input search-input"
+            placeholder="Filter by symbol (PR, RG, GR), name, anchor card (HH050, HH120), or model..."
+          />
+          <label for="block-filter" class="visually-hidden">Filter by orbital block</label>
+          <select id="block-filter" class="select-input">
+            <option value="">All Orbital Blocks</option>
+            <option value="s-Block">s-Block</option>
+            <option value="d-Block">d-Block</option>
+            <option value="p-Block">p-Block</option>
+            <option value="Cross-Block">Cross-Block</option>
+            <option value="f-Block">f-Block (HH050 Gated)</option>
+          </select>
+          <label for="family-filter" class="visually-hidden">Filter by functional family</label>
+          <select id="family-filter" class="select-input">
+            <option value="">All Families (G1–G5)</option>
+            {% for fam in catalog.families %}
+            <option value="{{ fam.id }}">{{ fam.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </search>
+    </section>
+
+    <!-- 4x5 Periodic Table Matrix -->
+    <section class="matrix-section" aria-label="AI Periodic Table 4 by 5 Matrix">
+      <div class="family-headers" role="row">
+        {% for fam in catalog.families %}
+        <div class="family-header-cell" role="columnheader">
+          <div class="family-code">{{ fam.id }}</div>
+          <div class="family-title">{{ fam.name.split(': ')[1] }}</div>
+          <div class="family-scope">{{ fam.scope }}</div>
+          <div class="family-owner mono">{{ fam.council_owner }}</div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div id="periodic-matrix" class="periodic-matrix">
+        {% for row_meta in catalog.rows %}
+        <div class="matrix-row-band" data-row="{{ row_meta.row }}">
+          <div class="row-label-bar">
+            <span class="row-title">{{ row_meta.name }}</span>
+            <span class="row-meta mono">{{ row_meta.model_routing }} · {{ row_meta.tier }}</span>
+          </div>
+          <div class="matrix-row-grid">
+            {% for col_idx in [1, 2, 3, 4, 5] %}
+              {% set ns = namespace(found=None) %}
+              {% for el in catalog.elements %}
+                {% if el.row == row_meta.row and el.col == col_idx %}
+                  {% set ns.found = el %}
+                {% endif %}
+              {% endfor %}
+              {% if ns.found %}
+                {% set el = ns.found %}
+                <button
+                  type="button"
+                  class="pt-tile block-{{ el.block | lower | replace('-', '') }}"
+                  data-symbol="{{ el.symbol }}"
+                  data-name="{{ el.name | lower }}"
+                  data-block="{{ el.block }}"
+                  data-family="{{ el.family }}"
+                  data-card="{{ el.anchor_card | lower }}"
+                  data-model="{{ el.model | lower }}"
+                  data-bonds="{{ el.bonds_with | join(',') }}"
+                  data-requires-hh050="{{ 'true' if el.requires_hh050 else 'false' }}"
+                  aria-pressed="false"
+                >
+                  <div class="tile-top">
+                    <span class="tile-num mono">{{ "%02d" | format(el.atomic_number) }} · {{ el.atomic_mass }}</span>
+                    <span class="tile-block mono">{{ el.block }}</span>
+                  </div>
+                  <div class="tile-symbol">{{ el.symbol }}</div>
+                  <div class="tile-name">{{ el.name }}</div>
+                  <div class="tile-foot mono">
+                    <span>{{ el.anchor_card }}</span>
+                    <span class="valence-dots" title="Valence {{ el.valence }}/4" aria-label="Valence {{ el.valence }} of 4">
+                      {% for _ in range(el.valence) %}•{% endfor %}
+                    </span>
+                    {% if el.requires_hh050 %}
+                    <span class="hh050-badge">HH050</span>
+                    {% endif %}
+                  </div>
+                </button>
+              {% else %}
+                <div class="pt-slot-empty" aria-hidden="true"></div>
+              {% endif %}
+            {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- Selected Element Inspector -->
+    <section id="element-inspector" class="inspector-card" aria-label="Selected Element Inspector">
+      <div class="inspector-header">
+        <div>
+          <div class="kicker">ELEMENT INSPECTOR &amp; BONDING GRAPH</div>
+          <h2 id="inspector-title">Select any AI Periodic Table element</h2>
+        </div>
+        <div class="output-actions">
+          <button id="open-dossier-btn" type="button" class="btn btn-sm hidden">Open Full Dossier</button>
+          <span id="inspector-gate-badge" class="status-badge">03.GENAI / BIB-710.PT72</span>
+        </div>
+      </div>
+      <p id="inspector-summary" class="inspector-summary">
+        Click any tile in the 4×5 matrix to inspect its HustleHack anchor card, orbital block, chemical bonds,
+        Antigravity model routing, and governance gate, and stage it into your GenAI stack.
+      </p>
+      <dl id="inspector-meta" class="inspector-meta hidden"></dl>
+    </section>
+  </main>
+
+  <!-- Native Modal Dialog for Full Element Dossier (Modern Web Guidance) -->
+  <dialog id="element-dossier-dialog" closedby="any" aria-labelledby="dossier-dialog-title">
+    <div class="dialog-inner">
+      <div class="dialog-head">
+        <div>
+          <div id="dossier-kicker" class="kicker">ELEMENT DOSSIER</div>
+          <h1 id="dossier-dialog-title" class="dialog-title">Element</h1>
+        </div>
+        <form method="dialog">
+          <button type="submit" class="btn btn-sm" autofocus aria-label="Close element dossier">Close</button>
+        </form>
+      </div>
+      <p id="dossier-summary" class="inspector-summary"></p>
+      <div id="dossier-sections" class="dossier-sections"></div>
+    </div>
+  </dialog>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>ejesse.com · {{ catalog.metadata.call_number }} · {{ catalog.metadata.blueprint_id }} · google-genai</span>
+      <div class="footer-links">
+        <a href="/">Prompt Library</a>
+        <a href="/cards">HustleHack Cards</a>
+        <a href="/api/v1/mcp/periodic-table-ai">JSON API</a>
+        <a href="/sitemap.xml">Sitemap</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/static/periodic-table-ai.js?v={{ release.git_sha_short }}" defer></script>
+</body>
+</html>

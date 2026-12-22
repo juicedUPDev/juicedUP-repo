@@ -45,9 +45,11 @@ router = APIRouter(prefix="/api/chat", tags=["chat"])
 GEMINI_4_MODELS = frozenset(
     {
         "gemini-4-hydrogen",
+        "gemini-4-helium",
         "gemini-4-carbon",
         "gemini-4-neon",
         "gemini-4-argon",
+        "gemini-4-titanium",
         "gemini-3.5-flash-lite",
     }
 )
@@ -57,6 +59,8 @@ LEGACY_MODEL_ALIASES: Dict[str, str] = {
     "gemini-1.5-flash": "gemini-4-hydrogen",
     "gemini-2.5-pro": "gemini-4-carbon",
     "gemini-1.5-pro": "gemini-4-carbon",
+    "gemini-titanium": "gemini-4-titanium",
+    "gemini-helium": "gemini-4-helium",
 }
 ALLOWED_MODELS = GEMINI_4_MODELS | frozenset(LEGACY_MODEL_ALIASES.keys())
 DEFAULT_CHAT_MODEL = "gemini-4-hydrogen"
