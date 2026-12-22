@@ -399,6 +399,7 @@ except ImportError:  # pragma: no cover - running inside backend/ directly
 
 ensure_static_pngs(static_path)
 
+
 @app.get("/agentic", include_in_schema=False)
 @app.get("/agentic/", include_in_schema=False)
 @app.get("/static/agentic", include_in_schema=False)
@@ -500,14 +501,17 @@ async def prompt_studio_page(request: Request):
     return response
 
 
-
 @app.get("/privacy", response_class=HTMLResponse)
 @app.get("/terms", response_class=HTMLResponse)
 @app.get("/disclaimer", response_class=HTMLResponse)
 async def legal_page(request: Request):
     """Serve plain-English privacy, terms, and disclaimer pages."""
     page = request.url.path.strip("/")
-    titles = {"privacy": "Privacy Policy", "terms": "Terms of Use", "disclaimer": "Disclaimer"}
+    titles = {
+        "privacy": "Privacy Policy",
+        "terms": "Terms of Use",
+        "disclaimer": "Disclaimer",
+    }
     response = templates.TemplateResponse(
         request, "legal.html", {"page": page, "title": titles[page]}
     )
@@ -515,6 +519,7 @@ async def legal_page(request: Request):
     response.headers["Link"] = f'<{CANONICAL_ORIGIN}/{page}>; rel="canonical"'
     response.headers["Content-Language"] = "en"
     return response
+
 
 @app.api_route("/favicon.ico", methods=["GET", "HEAD"], include_in_schema=False)
 async def favicon():
