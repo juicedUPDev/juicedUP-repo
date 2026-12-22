@@ -21,6 +21,17 @@
   <div id="agent-graph" class="graph">Loading manifest…</div>
 </section>
 
+<section class="finder" id="prompt-finder" aria-label="Prompt Finder">
+  <h2>Prompt Finder — no account, no key</h2>
+  <p class="note">Type a real task. JuiceBot2 matches it against the ejesse.com prompt library and gives you a result card you can share. Usage impact: [Pending Update].</p>
+  <form id="finder-form">
+    <label class="finder-label" for="finder-input">Your task</label>
+    <textarea id="finder-input" rows="2" maxlength="500" placeholder="e.g. write a launch email for my app" required></textarea>
+    <button type="submit">Find my prompt</button>
+  </form>
+  <div id="finder-result" class="finder-card" aria-live="polite" hidden></div>
+</section>
+
 <section class="chat" aria-label="Ask JuiceBot2">
   <h2>Ask JuiceBot2</h2>
   <div id="samples" class="samples"></div>
@@ -62,6 +73,7 @@
 <script src="site-actions.js"></script>
 <script src="runtime.js"></script>
 <script src="router.js"></script>
+<script src="prompt-finder.js"></script>
 <script>
 (function () {
   "use strict";
