@@ -1,8 +1,7 @@
 """Public CORS for the JuiceBot2 /agentic bundle (Open Agentic conformance)."""
 
-from fastapi.testclient import TestClient
-
 from backend.app import app
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 ORIGIN = {"Origin": "https://example.com"}
