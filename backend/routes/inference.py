@@ -1,4 +1,4 @@
-"""Inference Model API: POST /api/route over the 386-prompt catalog.
+"""Inference Model API: POST /api/route over the 389-prompt catalog.
 
 Deterministic TF-IDF routing (see backend/inference_router.py). No
 storage, no PII: the query is scored in memory and not logged.

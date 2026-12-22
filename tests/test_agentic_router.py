@@ -17,7 +17,7 @@ INDEX = ROOT / "backend/static/agentic/index.html"
 HAPPY = [
     ("hello what is ejesse", "juicebot2_front"),
     ("route this coding task to a prompt shard", "inference_router"),
-    ("find a prompt in the 386 catalog", "prompt_librarian"),
+    ("find a prompt in the 389 catalog", "prompt_librarian"),
     ("explain hustlehack cards stack", "hustle_cards"),
     ("consulting pricing audit sprint cost", "consult_desk"),
     ("is this safe, confirm permission", "safety_gate"),
