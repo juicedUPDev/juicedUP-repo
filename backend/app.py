@@ -314,12 +314,46 @@ app.add_middleware(
 )
 
 
+_PUBLIC_AGENTIC_PREFIXES = ("/static/agentic/", "/agentic/")
+_PUBLIC_AGENTIC_EXACT = {
+    "/agentic",
+    "/static/agentic",
+    "/.well-known/nsdeploy/agent-site.json",
+}
+
+
+def _is_public_agentic_path(path: str) -> bool:
+    return path in _PUBLIC_AGENTIC_EXACT or path.startswith(
+        _PUBLIC_AGENTIC_PREFIXES
+    )
+
+
 @app.middleware("http")
 async def apply_security_headers(request: Request, call_next):
     """Apply defence-in-depth security, crawl-hygiene, and static cache headers."""
     nonce = secrets.token_urlsafe(16)
     request.state.csp_nonce = nonce
+    public_agentic = _is_public_agentic_path(request.url.path)
+    if public_agentic and request.method == "OPTIONS":
+        # Public, credential-free agent bundle: answer preflight directly so
+        # cross-origin manifest/network fetches pass conformance checks.
+        return Response(
+            status_code=204,
+            headers={
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+                "Access-Control-Allow-Headers": "*",
+                "Access-Control-Max-Age": "86400",
+                "Cross-Origin-Resource-Policy": "cross-origin",
+            },
+        )
     response = await call_next(request)
+    if public_agentic:
+        response.headers["Access-Control-Allow-Origin"] = "*"
+        response.headers["Cross-Origin-Resource-Policy"] = "cross-origin"
+        # Wildcard origin must not be paired with credentials.
+        if "access-control-allow-credentials" in response.headers:
+            del response.headers["access-control-allow-credentials"]
     response.headers.setdefault(
         "Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload"
     )
@@ -407,6 +441,22 @@ ensure_static_pngs(static_path)
 async def agentic_index_redirect():
     """Serve the Open Agentic Web entry; StaticFiles has no directory index."""
     return RedirectResponse(url="/static/agentic/index.html", status_code=301)
+
+
+@app.get("/.well-known/nsdeploy/agent-site.json", include_in_schema=False)
+async def agentic_well_known():
+    """Discovery metadata for the JuiceBot2 agentic site."""
+    return JSONResponse(
+        {
+            "front_man": "juicebot2_front",
+            "manifest": "https://ejesse.com/static/agentic/agent-manifest.json",
+            "name": "ejesse_juicebot2",
+            "note": (
+                "Discovery metadata only; not an alternate execution path. "
+                "Peer URL form: <site-base>/ejesse_juicebot2"
+            ),
+        }
+    )
 
 
 app.mount("/static", StaticFiles(directory=str(static_path)), name="static")
