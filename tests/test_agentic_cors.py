@@ -30,9 +30,7 @@ def test_agentic_preflight():
 
 
 def test_well_known_discovery():
-    response = client.get(
-        "/.well-known/nsdeploy/agent-site.json", headers=ORIGIN
-    )
+    response = client.get("/.well-known/nsdeploy/agent-site.json", headers=ORIGIN)
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == "*"
     body = response.json()

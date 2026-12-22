@@ -323,9 +323,7 @@ _PUBLIC_AGENTIC_EXACT = {
 
 
 def _is_public_agentic_path(path: str) -> bool:
-    return path in _PUBLIC_AGENTIC_EXACT or path.startswith(
-        _PUBLIC_AGENTIC_PREFIXES
-    )
+    return path in _PUBLIC_AGENTIC_EXACT or path.startswith(_PUBLIC_AGENTIC_PREFIXES)
 
 
 @app.middleware("http")
