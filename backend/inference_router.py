@@ -1,4 +1,4 @@
-"""Field-weighted TF-IDF intent router over the 386-prompt catalog.
+"""Field-weighted TF-IDF intent router over the prompt catalog.
 
 Ported from the ejesse.com Inference Model Space (Dec 15, 2026): synonym
 expansion, tunable title/description/ID weights, ranked results with
@@ -13,6 +13,8 @@ import json
 import math
 import re
 import threading
+import time
+from collections import OrderedDict
 from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -90,6 +92,19 @@ class RouterIndex:
             for counts in field_counts.values():
                 seen.update(counts)
             doc_freq.update(seen)
+        # Inverted index: term -> prompt positions, so a query scores only
+        # candidate prompts sharing a term instead of scanning the catalog.
+        self.postings: Dict[str, List[int]] = {}
+        for pos, field_counts in enumerate(self.fields):
+            seen_terms = set()
+            for counts in field_counts.values():
+                seen_terms.update(counts)
+            for term in seen_terms:
+                self.postings.setdefault(term, []).append(pos)
+        self._cache: "OrderedDict[Any, List[Dict[str, Any]]]" = OrderedDict()
+        self.cache_capacity = 256
+        self._stats = {"routes": 0, "cache_hits": 0, "cache_misses": 0,
+                       "clarifies": 0, "latencies_ms": []}
         total = max(len(prompts), 1)
         self.idf = {
             term: math.log((total + 1) / (df + 1)) + 1.0
@@ -182,24 +197,100 @@ class RouterIndex:
         query: str,
         weights: Optional[Dict[str, float]] = None,
         limit: int = 5,
+        min_score: float = 0.0,
     ) -> List[Dict[str, Any]]:
+        """Rank prompts; only inverted-index candidates are scored.
+
+        ``min_score`` is an absolute TF-IDF floor: below it the result is
+        empty, which callers surface as a clarify fallback rather than a
+        low-confidence guess. Results are LRU-cached in memory only
+        (bounded, never persisted or logged).
+        """
+        started = time.perf_counter()
         merged = self._merged_weights(weights)
+        cache_key = (query.strip().lower(), tuple(sorted(merged.items())),
+                     limit, min_score)
+        cached = self._cache.get(cache_key)
+        if cached is not None:
+            self._cache.move_to_end(cache_key)
+            self._stats["cache_hits"] += 1
+            self._record_latency(started)
+            return [dict(r) for r in cached]
+        self._stats["cache_misses"] += 1
+
         query_terms = self._query_terms(query)
         if not query_terms:
+            self._record_latency(started)
             return []
+        candidate_positions = set()
+        for term in query_terms:
+            candidate_positions.update(self.postings.get(term, []))
 
         scored = []
-        for prompt, field_counts in zip(self.prompts, self.fields):
+        for pos in candidate_positions:
+            prompt, field_counts = self.prompts[pos], self.fields[pos]
             score, matched = self._score_prompt(field_counts, query_terms, merged)
-            if score > 0:
+            if score > 0 and score >= min_score:
                 scored.append((score, prompt, matched))
 
         scored.sort(key=lambda item: (-item[0], item[1].get("id", "")))
         top = scored[0][0] if scored else 0.0
-        return [
+        if not scored:
+            self._stats["clarifies"] += 1
+        results = [
             self._result(score, top, prompt, matched)
             for score, prompt, matched in scored[:limit]
         ]
+        if self.cache_capacity > 0:
+            self._cache[cache_key] = [dict(r) for r in results]
+            while len(self._cache) > self.cache_capacity:
+                self._cache.popitem(last=False)
+        self._record_latency(started)
+        return results
+
+    def _record_latency(self, started: float) -> None:
+        self._stats["routes"] += 1
+        latencies = self._stats["latencies_ms"]
+        latencies.append((time.perf_counter() - started) * 1000)
+        del latencies[:-256]
+
+    def route_batch(
+        self,
+        queries: List[str],
+        weights: Optional[Dict[str, float]] = None,
+        limit: int = 5,
+        min_score: float = 0.0,
+    ) -> List[List[Dict[str, Any]]]:
+        """Route many queries against the shared index/cache."""
+        return [self.route(q, weights=weights, limit=limit,
+                           min_score=min_score) for q in queries]
+
+    def metrics(self) -> Dict[str, Any]:
+        """In-memory counters only; queries are never stored in metrics."""
+        latencies = sorted(self._stats["latencies_ms"])
+
+        def pct(p: float) -> float:
+            if not latencies:
+                return 0.0
+            return round(latencies[min(len(latencies) - 1,
+                                        int(p * len(latencies)))], 3)
+
+        return {
+            "catalog_prompts": len(self.prompts),
+            "indexed_terms": len(self.postings),
+            "routes": self._stats["routes"],
+            "clarifies": self._stats["clarifies"],
+            "cache_hits": self._stats["cache_hits"],
+            "cache_misses": self._stats["cache_misses"],
+            "cache_size": len(self._cache),
+            "cache_capacity": self.cache_capacity,
+            "latency_ms": {
+                "avg": round(sum(latencies) / len(latencies), 3)
+                if latencies else 0.0,
+                "p50": pct(0.5),
+                "p95": pct(0.95),
+            },
+        }
 
 
 _lock = threading.Lock()
