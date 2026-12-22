@@ -1,7 +1,7 @@
 """Inference Model port: TF-IDF router, /api/route, /studio page.
 
 The 10 labeled cases are the eval harness ported from the Space,
-re-grounded on the real 386-prompt catalog. Release bar for the wider
+re-grounded on the real 389-prompt catalog. Release bar for the wider
 30-case JuiceBot suite stays 26/30 overall, 8/9 adversarial clean;
 this harness asserts top-1 at default weights for its 10 cases.
 """
@@ -76,7 +76,7 @@ def test_route_endpoint_shape_and_catalog_size():
     )
     assert response.status_code == 200
     data = response.json()
-    assert data["catalog_prompts"] == 386
+    assert data["catalog_prompts"] == 389
     assert data["weights"] == {"title": 3.0, "description": 1.0, "id": 2.0}
     assert data["results"][0]["id"] == "coding.debug-root-cause"
     assert data["latency_ms"] >= 0
@@ -113,7 +113,7 @@ def test_studio_page_renders_honest_labeling():
     response = client.get("/studio")
     assert response.status_code == 200
     assert "Prompt Studio" in response.text
-    assert "386 catalog" in response.text
+    assert "389 catalog" in response.text
     assert "91 OMEGA verified canon" in response.text
     assert "jesse@ejesse.com" in response.text
     assert "spreadsheets" not in response.text

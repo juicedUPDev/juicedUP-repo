@@ -168,9 +168,9 @@ def _load_catalog_overview_cached() -> Dict[str, Any]:
     prompts = manifest.get("prompts", [])
     sha = str(manifest.get("bundle_sha256", ""))
     return {
-        "prompt_count": len(prompts) if prompts else 386,
+        "prompt_count": len(prompts) if prompts else 389,
         "variable_count": (
-            sum(len(p.get("variables", [])) for p in prompts) if prompts else 1330
+            sum(len(p.get("variables", [])) for p in prompts) if prompts else 1339
         ),
         "eval_count": int(sync.get("eval_count", 1076)),
         "avg_quality_score": float(manifest.get("avg_quality_score", 100.0)),

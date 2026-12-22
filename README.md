@@ -7,7 +7,7 @@
 
 Production FastAPI web portal and REST API for **[ejesse.com](https://ejesse.com)**, engineered and maintained by **Jesse Campbell** (renamed *LEROY* (originally scaffolded as *Maypo*) under `juicedUPDev/juicedUP-repo`).
 
-It serves the SHA-256-verified **Master Prompt Library** (386 canonical prompts, 1,330 governed variables, 1,076 offline evaluations) synchronized from [`hockhocking/master-prompt-library`](https://github.com/hockhocking/master-prompt-library), an interactive Prompt Studio modal, consultation intake endpoints, and an auth-gated Gemini streaming router.
+It serves the SHA-256-verified **Master Prompt Library** (389 canonical prompts, 1,339 governed variables, 1,076 offline evaluations) synchronized from [`hockhocking/master-prompt-library`](https://github.com/hockhocking/master-prompt-library), an interactive Prompt Studio modal, consultation intake endpoints, and an auth-gated Gemini streaming router.
 
 ---
 
@@ -48,7 +48,7 @@ Open `http://127.0.0.1:8000` (interactive UI) or `http://127.0.0.1:8000/docs` (O
 # 1. Inspect health & release provenance
 curl -s http://127.0.0.1:8000/health | jq .
 
-# 2. Search the 386-prompt canonical catalog
+# 2. Search the 389-prompt canonical catalog
 curl -s "http://127.0.0.1:8000/api/prompts/?q=architecture&limit=2" | jq .
 
 # 3. Render a governed template server-side
