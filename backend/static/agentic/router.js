@@ -16,7 +16,7 @@
   var DEFAULT_AGENTS = [
     { id: "juicebot2_front", keywords: "hello hi help ejesse juicebot site overview start general question who are you" },
     { id: "inference_router", keywords: "route routing classify shard coding creative business research task write code email launch marketing analyze plan learn inference router which prompt" },
-    { id: "prompt_librarian", keywords: "prompt library catalog omega canon prompts search find prompt id registry librarian" },
+    { id: "prompt_librarian", keywords: "prompt library catalog 389 omega canon prompts search find prompt id registry librarian" },
     { id: "hustle_cards", keywords: "hustlehack hustle hack card cards deck stack rare secret base juice edition technique" },
     { id: "consult_desk", keywords: "consult consulting price pricing cost hire book audit sprint retainer build rate quote consultation" },
     { id: "safety_gate", keywords: "safety safe permission approve confirm irreversible risk policy hold review" }
