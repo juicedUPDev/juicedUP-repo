@@ -19,3 +19,8 @@ form{display:flex;gap:10px;margin-top:12px}textarea{flex:1;border-radius:10px;pa
 .exec{background:#070b16;border:1px solid #26304f;border-radius:10px;padding:10px;min-height:60px;white-space:pre-wrap;font-size:.82rem;color:#a7f3d0}
 dialog{background:var(--card);color:var(--text);border:1px solid #26304f;border-radius:14px;max-width:520px}
 footer{color:var(--muted);font-size:.9rem}
+.finder-card{background:var(--card);border:1px solid #26304f;border-radius:14px;padding:14px;margin-top:12px}
+.finder-card h3{margin:.2em 0;color:#fca5a5}
+.finder-hold{color:#fca5a5;font-weight:600}
+.finder-label{font-weight:600;align-self:center}
+@media(max-width:640px){form{flex-direction:column}form button{width:100%}h1{font-size:2rem}}
