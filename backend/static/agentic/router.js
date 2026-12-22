@@ -6,7 +6,7 @@
   var DOCS = {
     juicebot2_front: "hello hi help what is ejesse juicebot site overview start general question who are you",
     inference_router: "route routing classify shard coding creative business research prompt for task write code email launch marketing analyze plan learn inference router which prompt",
-    prompt_librarian: "prompt library catalog 386 omega canon prompts prompts.ejesse search find prompt id registry librarian",
+    prompt_librarian: "prompt library catalog 389 omega canon prompts prompts.ejesse search find prompt id registry librarian",
     hustle_cards: "hustlehack hustle hack card cards deck stack rare secret base juice edition technique",
     consult_desk: "consult consulting price pricing cost hire book audit sprint retainer build rate quote consultation",
     safety_gate: "safety safe permission approve confirm irreversible risk policy hold review"

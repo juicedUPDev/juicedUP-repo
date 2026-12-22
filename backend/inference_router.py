@@ -1,4 +1,4 @@
-"""Field-weighted TF-IDF intent router over the 386-prompt catalog.
+"""Field-weighted TF-IDF intent router over the 389-prompt catalog.
 
 Ported from the ejesse.com Inference Model Space (Dec 15, 2026): synonym
 expansion, tunable title/description/ID weights, ranked results with

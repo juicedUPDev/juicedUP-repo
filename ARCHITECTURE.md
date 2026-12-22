@@ -15,7 +15,7 @@ flowchart LR
   end
 
   subgraph Routes["Application Routers"]
-    PROMPTS["/api/prompts/* (386-Prompt SST Search & Render)"]
+    PROMPTS["/api/prompts/* (389-Prompt SST Search & Render)"]
     V1["/api/v1/* (Consultation & Submission Intake)"]
     CHAT["/api/chat/* (Auth-Gated + Rate-Limited Gemini SSE)"]
     OPS["/health & /api/release (Release Provenance)"]

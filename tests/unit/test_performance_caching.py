@@ -41,7 +41,7 @@ def test_prompt_stats_and_categories_cache_headers():
     with TestClient(app) as client:
         stats = client.get("/api/prompts/stats")
         assert stats.status_code == 200
-        assert stats.json()["canonical_prompts"] == 386
+        assert stats.json()["canonical_prompts"] == 389
         assert "s-maxage=3600" in stats.headers["cache-control"]
         categories = client.get("/api/prompts/categories")
         assert categories.status_code == 200

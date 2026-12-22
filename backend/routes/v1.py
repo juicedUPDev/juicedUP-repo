@@ -258,7 +258,7 @@ def _tier_for_score(score: int) -> Dict[str, Any]:
             "lead_tier": "enterprise-priority",
             "priority_score": score,
             "next_step_cta": (
-                "Priority Enterprise Architecture Review: deploy private 386-prompt SST "
+                "Priority Enterprise Architecture Review: deploy private 389-prompt SST "
                 "vault + Gemini 4 / Antigravity SDK governance sprint."
             ),
         }
@@ -552,7 +552,7 @@ async def get_submission(submission_id: str):
     status_code=status.HTTP_200_OK,
     response_model=PromptListResponse,
     summary="List v1 reference prompts",
-    description="Retrieve v1 reference prompt summaries (use /api/prompts/ for full 386-prompt SST).",
+    description="Retrieve v1 reference prompt summaries (use /api/prompts/ for full 389-prompt SST).",
 )
 async def list_prompts():
     """List v1 prompts."""

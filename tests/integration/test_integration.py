@@ -27,7 +27,7 @@ class TestEjesseEndToEndWorkflow:
 
         # 2. Fetch catalog stats & search prompts
         stats = client.get("/api/prompts/stats").json()
-        assert stats["canonical_prompts"] >= 386
+        assert stats["canonical_prompts"] >= 389
 
         listing = client.get("/api/prompts/?ecosystem=ejesse.com&limit=5").json()
         assert listing["total"] >= 1

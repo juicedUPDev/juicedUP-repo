@@ -125,7 +125,7 @@ def test_b2b_consultation_lead_tier_scoring():
         json={
             "topic": "Security & Governance",
             "query": (
-                "We need private 386-prompt SST vault deployment, Gemini 4 migration, "
+                "We need private 389-prompt SST vault deployment, Gemini 4 migration, "
                 "and Antigravity SDK 9-tier policy hooks across 12 engineering squads."
             ),
             "contact_email": "vp-eng@acme-enterprise.ai",
