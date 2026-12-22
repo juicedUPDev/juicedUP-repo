@@ -526,6 +526,70 @@ async def hustlehack_cards_page(request: Request):
     return response
 
 
+@app.get("/periodic-table-ai", response_class=HTMLResponse)
+@app.head("/periodic-table-ai", response_class=HTMLResponse, include_in_schema=False)
+async def periodic_table_ai_page(request: Request):
+    """Serve the AI Periodic Table Explorer (03.GENAI / BIB-710.PT72)."""
+    try:
+        from backend.data.periodic_table_ai import (
+            CATALOG_METADATA,
+            COMPLEXITY_ROWS,
+            FUNCTIONAL_FAMILIES,
+            PERIODIC_TABLE_ELEMENTS,
+            REACTION_PRESETS,
+            compute_catalog_sha256,
+        )
+    except ImportError:
+        from data.periodic_table_ai import (
+            CATALOG_METADATA,
+            COMPLEXITY_ROWS,
+            FUNCTIONAL_FAMILIES,
+            PERIODIC_TABLE_ELEMENTS,
+            REACTION_PRESETS,
+            compute_catalog_sha256,
+        )
+
+    release = _load_release_metadata()
+    last_modified = _iso_date(release.get("updated_at", ""))
+    upstream_url = os.getenv("MAYPO_FASTMCP_URL", "").strip()
+    gemini_configured = bool(os.getenv("GEMINI_API_KEY", "").strip())
+    catalog = {
+        "metadata": CATALOG_METADATA,
+        "catalog_sha256": compute_catalog_sha256(),
+        "rows": COMPLEXITY_ROWS,
+        "families": FUNCTIONAL_FAMILIES,
+        "elements": PERIODIC_TABLE_ELEMENTS,
+        "reaction_presets": REACTION_PRESETS,
+        "genai": {
+            "live_configured": gemini_configured,
+            "mode": "live_genai" if gemini_configured else "reference_synthesis",
+        },
+        "fastmcp": {
+            "upstream_configured": bool(upstream_url),
+            "mode": "live_upstream" if upstream_url else "dry_run",
+        },
+    }
+    response = templates.TemplateResponse(
+        request=request,
+        name="periodic_table_ai.html",
+        context={
+            "release": release,
+            "catalog": catalog,
+            "last_modified": last_modified,
+            "google_site_verification": _get_google_site_verification(),
+            "csp_nonce": getattr(request.state, "csp_nonce", ""),
+        },
+    )
+    response.headers["Cache-Control"] = (
+        "public, max-age=120, s-maxage=86400, stale-while-revalidate=604800"
+    )
+    response.headers["Link"] = (
+        f'<{CANONICAL_ORIGIN}/periodic-table-ai>; rel="canonical"'
+    )
+    response.headers["Content-Language"] = "en"
+    return response
+
+
 @app.get("/studio", response_class=HTMLResponse)
 @app.head("/studio", response_class=HTMLResponse, include_in_schema=False)
 async def prompt_studio_page(request: Request):
@@ -658,6 +722,12 @@ async def sitemap_xml():
         f"    <lastmod>{cards_lastmod}</lastmod>\n"
         "    <changefreq>weekly</changefreq>\n"
         "    <priority>0.9</priority>\n"
+        "  </url>\n"
+        "  <url>\n"
+        f"    <loc>{CANONICAL_ORIGIN}/periodic-table-ai</loc>\n"
+        f"    <lastmod>{home_lastmod}</lastmod>\n"
+        "    <changefreq>weekly</changefreq>\n"
+        "    <priority>0.85</priority>\n"
         "  </url>\n"
         "  <url>\n"
         f"    <loc>{CANONICAL_ORIGIN}/studio</loc>\n"
@@ -797,6 +867,15 @@ try:
     app.include_router(inference_router)
 except ImportError as e:
     print(f"Warning: Could not import inference router: {e}")
+
+try:
+    try:
+        from backend.routes.periodic_table_ai import router as periodic_table_ai_router
+    except ImportError:
+        from routes.periodic_table_ai import router as periodic_table_ai_router
+    app.include_router(periodic_table_ai_router)
+except ImportError as e:
+    print(f"Warning: Could not import periodic_table_ai router: {e}")
 
 
 if __name__ == "__main__":
