@@ -5,9 +5,8 @@ developer <100pt lead-scoring tracks); the other stale paths still redirect.
 """
 
 import pytest
-from fastapi.testclient import TestClient
-
 from backend.app import app
+from fastapi.testclient import TestClient
 
 client = TestClient(app, raise_server_exceptions=False)
 
@@ -38,7 +37,10 @@ def test_resources_page():
     response = client.get("/hustlehack/resources")
     assert response.status_code == 200
     assert "HustleHack resources" in response.text
-    assert 'rel="canonical" href="https://ejesse.com/hustlehack/resources"' in response.text
+    assert (
+        'rel="canonical" href="https://ejesse.com/hustlehack/resources"'
+        in response.text
+    )
 
 
 def test_sitemap_lists_new_pages():
