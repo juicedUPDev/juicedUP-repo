@@ -24,6 +24,7 @@ CATALOG_METADATA: Dict[str, Any] = {
     ],
     "hh050_gate_card": "HH050",
     "element_count": 17,
+    "extended_element_count": 72,
     "rows_count": 4,
     "families_count": 5,
     "genai_sdk": "google-genai",

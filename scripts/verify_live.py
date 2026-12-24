@@ -151,8 +151,12 @@ def run_smoke_suite(base_url: str, timeout: float = 15.0) -> List[CheckResult]:
     # 5. SEO & static endpoints (robots.txt, sitemap.xml, favicon.ico)
     for path, token in [
         ("/robots.txt", "Sitemap:"),
-        ("/sitemap.xml", "https://ejesse.com/"),
+        ("/sitemap.xml", "https://ejesse.com/periodic-table-ai"),
         ("/favicon.ico", "<svg"),
+        ("/periodic-table-ai", "03.GENAI / BIB-710.PT72"),
+        ("/console", "03.GENAI / BIB-710.PT72"),
+        ("/api/v1/mcp/periodic-table-ai", '"element_count":17'),
+        ("/api/v1/console/state", '"elements_72":72'),
     ]:
         code, _, body = _http_request(f"{root}{path}", timeout=timeout)
         ok = code == 200 and token in body

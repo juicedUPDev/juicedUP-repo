@@ -798,3 +798,134 @@
     openPromptModal(initialPromptId);
   }
 })();
+
+/* Embedded #console-deck quick actions (homepage) */
+(function () {
+  "use strict";
+
+  const syncBtn = document.getElementById("home-trilayer-sync-btn");
+  const snapBtn = document.getElementById("home-airgap-snap-btn");
+  const rollbackBtn = document.getElementById("home-rollback-btn");
+  const outputEl = document.getElementById("home-console-output");
+  const outputActions = document.getElementById("home-console-output-actions");
+  const dlBtn = document.getElementById("home-download-bundle-btn");
+
+  let lastBundle = null;
+
+  function showConsoleStatus(msg, showDownload = false) {
+    if (!outputEl) return;
+    outputEl.hidden = false;
+    outputEl.textContent = msg;
+    if (outputActions) {
+      outputActions.hidden = !showDownload;
+    }
+  }
+
+  if (syncBtn) {
+    syncBtn.addEventListener("click", async () => {
+      syncBtn.disabled = true;
+      try {
+        const res = await fetch("/api/v1/console/sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode: "extract_dry_run" }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showConsoleStatus(`Sync blocked (HTTP ${res.status}): ${data.detail || "error"}`);
+          return;
+        }
+        lastBundle = data.bundle || null;
+        const sha = String(lastBundle?.trilayer_bundle_sha256 || "").slice(0, 16);
+        const names = (data.integrations || []).map((i) => `${i.name} [${i.status}]`).join(" · ");
+        showConsoleStatus(
+          `${data.status} | SHA-256 ${sha}\nIntegrations (${(data.integrations || []).length}): ${names}`,
+          Boolean(lastBundle)
+        );
+      } catch (err) {
+        showConsoleStatus(`Tri-Layer Sync error: ${err.message || err}`);
+      } finally {
+        syncBtn.disabled = false;
+      }
+    });
+  }
+
+  if (dlBtn) {
+    dlBtn.addEventListener("click", () => {
+      if (!lastBundle?.trilayer_manifest_json) return;
+      const blob = new Blob(
+        [JSON.stringify(lastBundle.trilayer_manifest_json, null, 2)],
+        { type: "application/json" }
+      );
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "ejesse_trilayer_sync_bundle.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+  }
+
+  if (snapBtn) {
+    snapBtn.addEventListener("click", async () => {
+      snapBtn.disabled = true;
+      try {
+        const res = await fetch("/api/v1/console/snapshots", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ label: "Homepage Console Deck Capture" }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showConsoleStatus(`Snapshot capture failed (HTTP ${res.status})`);
+          return;
+        }
+        const s = data.snapshot || {};
+        showConsoleStatus(
+          `${data.status}: ${s.id} (SHA-256 ${String(s.sha256 || "").slice(0, 12)}) · Total snapshots: ${data.total}`
+        );
+      } catch (err) {
+        showConsoleStatus(`Snapshot error: ${err.message || err}`);
+      } finally {
+        snapBtn.disabled = false;
+      }
+    });
+  }
+
+  if (rollbackBtn) {
+    rollbackBtn.addEventListener("click", async () => {
+      rollbackBtn.disabled = true;
+      try {
+        const [snapRes, relRes] = await Promise.all([
+          fetch("/api/v1/console/rollback", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ layer: "airgap_snapshot" }),
+          }),
+          fetch("/api/v1/console/rollback", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              layer: "release",
+              target: "git",
+              target_ref: "last-known-good",
+              execute: false,
+            }),
+          }),
+        ]);
+        const snapData = await snapRes.json();
+        const relData = await relRes.json();
+        const sId = snapData.restored_snapshot?.id || "baseline";
+        showConsoleStatus(
+          `Layer 1 (${snapData.status}): Restored ${sId}\nLayer 2 (${relData.status}): ${relData.action || ""}`
+        );
+      } catch (err) {
+        showConsoleStatus(`Rollback preview error: ${err.message || err}`);
+      } finally {
+        rollbackBtn.disabled = false;
+      }
+    });
+  }
+})();

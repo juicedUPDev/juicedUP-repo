@@ -179,6 +179,7 @@
           <li><a href="#library">Prompt Library</a></li>
           <li><a href="/cards">HustleHack Cards</a></li>
           <li><a href="/periodic-table-ai" title="03.GENAI / BIB-710.PT72">AI Periodic Table</a></li>
+          <li><a href="#console-deck">AI Console</a></li>
           <li><a href="#quickstart">Quickstart</a></li>
           <li><a href="#case-study">Case Study</a></li>
           <li><a href="#consult">Consult</a></li>
@@ -235,6 +236,82 @@
             <span id="stat-digest">SHA-256 {{ overview.bundle_sha_short }} · {{ overview.catalog_status }}</span>
           </div>
         </aside>
+      </div>
+    </section>
+
+    <section id="console-deck" class="console-embed-section" aria-labelledby="console-embed-heading">
+      <div class="container">
+        <div class="console-embed-head">
+          <div>
+            <div class="console-embed-kicker">03.GENAI / BIB-710.PT72 · S-Synthesis-710.PeriodicTableAIExplorer</div>
+            <h2 id="console-embed-heading">ejesse Master Prompt Library Console Deck</h2>
+            <p class="console-embed-sub">
+              6 Gemini Element Reactors flanking the 3D CubeUI Core — binding <strong>{{ console.ptoai_72_summary.total }} Extended AI Elements</strong>
+              ({{ console.ptoai_72_summary.tiers.BASE }} BASE · {{ console.ptoai_72_summary.tiers.RARE }} RARE · {{ console.ptoai_72_summary.tiers.APEX }} APEX)
+              and the <strong>17-Element Keen Matrix</strong> to live prompts, One-Button Tri-Layer Sync, and Dual-Layer Rollback.
+            </p>
+          </div>
+          <span class="console-embed-release">Release v{{ release.version }} · {{ release.last_known_good_tag }}</span>
+        </div>
+
+        <div class="console-embed-arena">
+          <div class="console-embed-wing" aria-label="Left Gemini Element Reactors">
+            {% for r in console.reactors if r.wing == 'left' %}
+            <a href="/periodic-table-ai" class="embed-reactor-card wing-{{ r.color }}">
+              <div class="embed-reactor-top">
+                <span class="embed-reactor-sym">{{ r.symbol }}</span>
+                <span>{{ r.atomic_mass }} u</span>
+              </div>
+              <div class="embed-reactor-name">{{ r.name }}</div>
+              <div class="embed-reactor-role">{{ r.role }}</div>
+            </a>
+            {% endfor %}
+          </div>
+
+          <div class="console-embed-core" aria-label="3D CubeUI Reactor Core">
+            <span class="embed-axis-label">PIVOTER_X</span>
+            <div class="embed-cube-scene">
+              <div class="embed-cube">
+                <div class="embed-cube-face embed-face-front">e<small>ejesse</small></div>
+                <div class="embed-cube-face embed-face-back">C<small>Carbon</small></div>
+                <div class="embed-cube-face embed-face-right">He<small>Helium</small></div>
+                <div class="embed-cube-face embed-face-left">Ti<small>Titanium</small></div>
+                <div class="embed-cube-face embed-face-top">Ne<small>Neon</small></div>
+                <div class="embed-cube-face embed-face-bottom">Ar<small>Argon</small></div>
+              </div>
+            </div>
+            <span class="embed-axis-label">JUICEBOTZ_Y</span>
+            <div class="embed-core-metrics">{{ console.ptoai_72_summary.total }} Extended · 17 Keen</div>
+          </div>
+
+          <div class="console-embed-wing" aria-label="Right Gemini Element Reactors">
+            {% for r in console.reactors if r.wing == 'right' %}
+            <a href="/periodic-table-ai" class="embed-reactor-card wing-{{ r.color }}">
+              <div class="embed-reactor-top">
+                <span class="embed-reactor-sym">{{ r.symbol }}</span>
+                <span>{{ r.atomic_mass }} u</span>
+              </div>
+              <div class="embed-reactor-name">{{ r.name }}</div>
+              <div class="embed-reactor-role">{{ r.role }}</div>
+            </a>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="console-embed-actions">
+          <div class="console-embed-btn-group">
+            <button id="home-trilayer-sync-btn" type="button" class="btn btn-primary btn-sm">One-Button Extract &amp; Sync (HH / jU / ejesse.com)</button>
+            <button id="home-airgap-snap-btn" type="button" class="btn btn-sm">Capture Air-Gap Snapshot</button>
+            <button id="home-rollback-btn" type="button" class="btn btn-sm">Rollback to Prior Version</button>
+          </div>
+          <a href="/periodic-table-ai" class="btn btn-sm">Launch Full 72-Element Console →</a>
+        </div>
+
+        <pre id="home-console-output" class="console-embed-output" role="status" aria-live="polite" hidden></pre>
+        <div id="home-console-output-actions" class="console-embed-output-actions" hidden>
+          <button id="home-download-bundle-btn" type="button" class="btn btn-sm">Download Tri-Layer JSON Bundle</button>
+          <a href="/periodic-table-ai#rollback-strip" class="btn btn-sm">Open Full Rollback Controls</a>
+        </div>
       </div>
     </section>
 

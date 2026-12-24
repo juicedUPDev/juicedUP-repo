@@ -461,12 +461,41 @@ app.mount("/static", StaticFiles(directory=str(static_path)), name="static")
 templates = Jinja2Templates(directory=str(templates_path))
 
 
+def _load_console_context() -> Dict[str, Any]:
+    """Load 6 Gemini Reactor specs, Carbon allotropes, and 72-element matrix metadata."""
+    try:
+        from backend.data.periodic_table_72 import (
+            CARBON_ALLOTROPES,
+            GEMINI_ELEMENT_REACTORS,
+            OMEGA_CORE_UNITS,
+            PTOAI_72_ELEMENTS,
+            compute_ptoai72_summary,
+        )
+    except ImportError:
+        from data.periodic_table_72 import (
+            CARBON_ALLOTROPES,
+            GEMINI_ELEMENT_REACTORS,
+            OMEGA_CORE_UNITS,
+            PTOAI_72_ELEMENTS,
+            compute_ptoai72_summary,
+        )
+    return {
+        "reactors": GEMINI_ELEMENT_REACTORS,
+        "allotropes": CARBON_ALLOTROPES,
+        "omega_units": OMEGA_CORE_UNITS,
+        "elements_72": PTOAI_72_ELEMENTS,
+        "ptoai_72_summary": compute_ptoai72_summary(),
+        "release_history": _load_release_history(),
+    }
+
+
 @app.get("/", response_class=HTMLResponse)
 @app.head("/", response_class=HTMLResponse, include_in_schema=False)
 async def root(request: Request):
     """Serve the main ejesse.com portal with CDN caching and canonical Link headers."""
     overview = _load_catalog_overview()
     release = _load_release_metadata()
+    console_ctx = _load_console_context()
     last_modified = _iso_date(
         release.get("updated_at") or overview.get("last_synced_at", "")
     )
@@ -477,6 +506,7 @@ async def root(request: Request):
             "overview": overview,
             "release": release,
             "featured_prompts": _load_featured_prompts(12),
+            "console": console_ctx,
             "last_modified": last_modified,
             "google_site_verification": _get_google_site_verification(),
             "is_vercel": release["platform"] == "vercel",
@@ -528,8 +558,10 @@ async def hustlehack_cards_page(request: Request):
 
 @app.get("/periodic-table-ai", response_class=HTMLResponse)
 @app.head("/periodic-table-ai", response_class=HTMLResponse, include_in_schema=False)
+@app.get("/console", response_class=HTMLResponse, include_in_schema=False)
+@app.head("/console", response_class=HTMLResponse, include_in_schema=False)
 async def periodic_table_ai_page(request: Request):
-    """Serve the AI Periodic Table Explorer (03.GENAI / BIB-710.PT72)."""
+    """Serve the ejesse Master Prompt Library Console & AI Periodic Table Explorer."""
     try:
         from backend.data.periodic_table_ai import (
             CATALOG_METADATA,
@@ -550,6 +582,9 @@ async def periodic_table_ai_page(request: Request):
         )
 
     release = _load_release_metadata()
+    overview = _load_catalog_overview()
+    cards_overview = _load_cards_overview()
+    console_ctx = _load_console_context()
     last_modified = _iso_date(release.get("updated_at", ""))
     upstream_url = os.getenv("MAYPO_FASTMCP_URL", "").strip()
     gemini_configured = bool(os.getenv("GEMINI_API_KEY", "").strip())
@@ -574,6 +609,9 @@ async def periodic_table_ai_page(request: Request):
         name="periodic_table_ai.html",
         context={
             "release": release,
+            "overview": overview,
+            "cards_overview": cards_overview,
+            "console": console_ctx,
             "catalog": catalog,
             "last_modified": last_modified,
             "google_site_verification": _get_google_site_verification(),
@@ -876,6 +914,15 @@ try:
     app.include_router(periodic_table_ai_router)
 except ImportError as e:
     print(f"Warning: Could not import periodic_table_ai router: {e}")
+
+try:
+    try:
+        from backend.routes.ecosystem_console import router as ecosystem_console_router
+    except ImportError:
+        from routes.ecosystem_console import router as ecosystem_console_router
+    app.include_router(ecosystem_console_router)
+except ImportError as e:
+    print(f"Warning: Could not import ecosystem_console router: {e}")
 
 
 if __name__ == "__main__":
