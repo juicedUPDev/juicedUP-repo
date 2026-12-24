@@ -498,6 +498,35 @@ async def legacy_table_redirect():
     return RedirectResponse(url="/cards", status_code=301)
 
 
+# Interim redirects for stale Search Console 404s (Phase 1, 2026-12-24).
+# /consult and /hustlehack/resources will become real pages in Phase 2;
+# until then send crawlers and visitors to the live equivalents instead
+# of returning 404. 302 (not 301) because the destinations are interim.
+_INTERIM_REDIRECTS = {
+    "/consult": "/#consult",
+    "/hustlehack": "https://hustle.ejesse.com/",
+    "/hustlehack/resources": "/cards",
+    "/resources": "/cards",
+    "/sitemap_index.xml": "/sitemap.xml",
+}
+
+
+def _make_interim_redirect(destination: str):
+    async def _redirect():
+        return RedirectResponse(url=destination, status_code=302)
+
+    return _redirect
+
+
+for _src, _dst in _INTERIM_REDIRECTS.items():
+    app.add_api_route(
+        _src,
+        _make_interim_redirect(_dst),
+        methods=["GET", "HEAD"],
+        include_in_schema=False,
+    )
+
+
 @app.get("/cards", response_class=HTMLResponse)
 @app.head("/cards", response_class=HTMLResponse, include_in_schema=False)
 async def hustlehack_cards_page(request: Request):
