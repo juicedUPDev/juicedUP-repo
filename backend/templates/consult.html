@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Architecture Consultation — ejesse.com</title>
+<meta name="description" content="Book an AI architecture consultation with Jesse Campbell: governed agent workflows, prompt systems, and B2B lead-scoring automation for ejesse.com, juicedUP, and HustleHack.">
+<link rel="canonical" href="https://ejesse.com/consult">
+{% if google_site_verification %}<meta name="google-site-verification" content="{{ google_site_verification }}">{% endif %}
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"ProfessionalService","name":"ejesse.com AI Architecture Consultation","url":"https://ejesse.com/consult","provider":{"@type":"Person","name":"Jesse Campbell"},"areaServed":"Worldwide","makesOffer":[{"@type":"Offer","name":"Consult","price":"250","priceCurrency":"USD","description":"Per hour"},{"@type":"Offer","name":"Audit / Architecture Sprint","price":"2500","priceCurrency":"USD","description":"Fixed, 2 weeks"},{"@type":"Offer","name":"Build Sprint","price":"5000","priceCurrency":"USD","description":"From"},{"@type":"Offer","name":"Retainer","price":"12500","priceCurrency":"USD","description":"Per month"}]}
+</script>
+<style>
+body{font-family:system-ui,sans-serif;background:#faf9f6;color:#14201b;margin:0;line-height:1.6}
+main{max-width:880px;margin:0 auto;padding:2.5rem 1.25rem 4rem}
+nav a{color:#0f6b56;margin-right:1rem}
+h1{font-size:2.2rem;line-height:1.15}.lede{font-size:1.15rem;color:#3c4a44}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:1rem;margin:1.5rem 0}
+.card{background:#fff;border:1px solid #e3e0d8;border-radius:14px;padding:1rem}
+.price{font-size:1.4rem;font-weight:700;color:#0f6b56}
+form{background:#fff;border:1px solid #e3e0d8;border-radius:14px;padding:1.25rem}
+label{display:block;font-weight:600;margin:.8rem 0 .3rem}
+input,select,textarea{width:100%;padding:.65rem;border:1px solid #c9c4b8;border-radius:8px;box-sizing:border-box}
+button{background:#0f6b56;color:#fff;border:0;border-radius:8px;padding:.8rem 1.4rem;font-weight:700;cursor:pointer;margin-top:1rem}
+#result{white-space:pre-wrap;background:#eef6f2;border-radius:8px;padding:1rem;margin-top:1rem;display:none}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="/">ejesse.com</a><a href="/cards">HustleHack Cards</a><a href="/hustlehack/resources">Resources</a><a href="/docs">API Docs</a></nav>
+<h1>AI architecture consultation</h1>
+<p class="lede">Governed agent workflows, versioned prompt systems, and B2B lead-scoring automation — designed, scored, and shipped with human approval gates, evidence, and rollback. By Jesse Campbell (juicedUP / HustleHack).</p>
+<div class="grid">
+<div class="card"><h2>Consult</h2><p class="price">$250/hr</p><p>Architecture review and next-step plan.</p></div>
+<div class="card"><h2>Audit / Architecture Sprint</h2><p class="price">$2,500 fixed</p><p>Two-week audit with a governed build blueprint.</p></div>
+<div class="card"><h2>Build Sprint</h2><p class="price">From $5,000</p><p>Implementation of the agreed system.</p></div>
+<div class="card"><h2>Retainer</h2><p class="price">$12,500/mo</p><p>Ongoing architecture and delivery.</p></div>
+</div>
+<h2>Request a consultation</h2>
+<p>Submit a brief to the live intake router (<code>POST /api/v1/consultations</code>) and get an immediate lead-scored recommendation. Nothing is booked or charged by this form; a human reviews every enterprise request before any proposal is sent.</p>
+<form id="consult-form">
+<label for="topic">Focus area</label>
+<select id="topic" name="topic">
+<option>System Architecture</option><option>Prompt Engineering</option>
+<option>Agent Workflows</option><option>B2B Lead Scoring</option>
+<option>Security &amp; Governance</option><option>Performance &amp; Cost</option>
+</select>
+<label for="organization">Organization</label>
+<input id="organization" name="organization" maxlength="160" autocomplete="organization">
+<label for="contact_email">Work email</label>
+<input id="contact_email" name="contact_email" type="email" maxlength="254" autocomplete="email">
+<label for="query">What are you building?</label>
+<textarea id="query" name="query" rows="6" minlength="3" maxlength="2000" required></textarea>
+<button type="submit">Get my recommendation</button>
+<div id="result" role="status"></div>
+</form>
+<p>Prefer email? <a href="mailto:jesse@ejesse.com?subject=Consult%20booking">jesse@ejesse.com</a> · Developer track instead? <a href="/hustlehack/resources">HustleHack resources</a></p>
+</main>
+<script>
+document.getElementById('consult-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const out = document.getElementById('result');
+  out.style.display = 'block'; out.textContent = 'Scoring your brief…';
+  const body = {
+    topic: document.getElementById('topic').value,
+    query: document.getElementById('query').value,
+    organization: document.getElementById('organization').value || null,
+    contact_email: document.getElementById('contact_email').value || null
+  };
+  try {
+    const r = await fetch('/api/v1/consultations', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || r.status);
+    out.textContent = 'Lead tier: ' + d.lead_tier + ' · Priority score: ' + d.priority_score + '\n\n' + d.recommendation + '\n\nNext step: ' + d.next_step_cta;
+  } catch (err) { out.textContent = 'Something went wrong: ' + err.message + '. Email jesse@ejesse.com instead.'; }
+});
+</script>
+</body>
+</html>

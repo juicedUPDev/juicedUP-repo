@@ -499,13 +499,10 @@ async def legacy_table_redirect():
 
 
 # Interim redirects for stale Search Console 404s (Phase 1, 2026-12-24).
-# /consult and /hustlehack/resources will become real pages in Phase 2;
-# until then send crawlers and visitors to the live equivalents instead
-# of returning 404. 302 (not 301) because the destinations are interim.
+# Remaining stale paths send crawlers and visitors to live equivalents
+# instead of returning 404. 302 (not 301) because destinations may move.
 _INTERIM_REDIRECTS = {
-    "/consult": "/#consult",
     "/hustlehack": "https://hustle.ejesse.com/",
-    "/hustlehack/resources": "/cards",
     "/resources": "/cards",
     "/sitemap_index.xml": "/sitemap.xml",
 }
@@ -525,6 +522,45 @@ for _src, _dst in _INTERIM_REDIRECTS.items():
         methods=["GET", "HEAD"],
         include_in_schema=False,
     )
+
+
+@app.get("/consult", response_class=HTMLResponse)
+@app.head("/consult", response_class=HTMLResponse, include_in_schema=False)
+async def consult_page(request: Request):
+    """Enterprise B2B consultation landing (lead-scoring >=100pt track)."""
+    response = templates.TemplateResponse(
+        request,
+        "consult.html",
+        {"google_site_verification": _get_google_site_verification()},
+    )
+    response.headers["Cache-Control"] = (
+        "public, max-age=120, s-maxage=86400, stale-while-revalidate=604800"
+    )
+    response.headers["Link"] = f'<{CANONICAL_ORIGIN}/consult>; rel="canonical"'
+    response.headers["Content-Language"] = "en"
+    return response
+
+
+@app.get("/hustlehack/resources", response_class=HTMLResponse)
+@app.head("/hustlehack/resources", response_class=HTMLResponse, include_in_schema=False)
+async def hustlehack_resources_page(request: Request):
+    """Developer-track HustleHack resources (lead-scoring <100pt track)."""
+    response = templates.TemplateResponse(
+        request,
+        "resources.html",
+        {
+            "cards_overview": _load_cards_overview(),
+            "google_site_verification": _get_google_site_verification(),
+        },
+    )
+    response.headers["Cache-Control"] = (
+        "public, max-age=120, s-maxage=86400, stale-while-revalidate=604800"
+    )
+    response.headers["Link"] = (
+        f'<{CANONICAL_ORIGIN}/hustlehack/resources>; rel="canonical"'
+    )
+    response.headers["Content-Language"] = "en"
+    return response
 
 
 @app.get("/cards", response_class=HTMLResponse)
@@ -763,6 +799,18 @@ async def sitemap_xml():
         f"    <lastmod>{home_lastmod}</lastmod>\n"
         "    <changefreq>weekly</changefreq>\n"
         "    <priority>0.8</priority>\n"
+        "  </url>\n"
+        "  <url>\n"
+        f"    <loc>{CANONICAL_ORIGIN}/consult</loc>\n"
+        f"    <lastmod>{home_lastmod}</lastmod>\n"
+        "    <changefreq>weekly</changefreq>\n"
+        "    <priority>0.9</priority>\n"
+        "  </url>\n"
+        "  <url>\n"
+        f"    <loc>{CANONICAL_ORIGIN}/hustlehack/resources</loc>\n"
+        f"    <lastmod>{cards_lastmod}</lastmod>\n"
+        "    <changefreq>weekly</changefreq>\n"
+        "    <priority>0.85</priority>\n"
         "  </url>\n"
         "  <url>\n"
         f"    <loc>{CANONICAL_ORIGIN}/docs</loc>\n"
