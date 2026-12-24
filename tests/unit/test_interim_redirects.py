@@ -1,7 +1,7 @@
-"""Interim redirect routes for stale Search Console 404s (Phase 1).
+"""Phase 2 pages + remaining interim redirects.
 
-/consult and /hustlehack/resources become real pages in Phase 2; until
-then these paths must redirect to live equivalents instead of 404ing.
+/consult and /hustlehack/resources are real pages (enterprise >=100pt and
+developer <100pt lead-scoring tracks); the other stale paths still redirect.
 """
 
 import pytest
@@ -15,9 +15,7 @@ client = TestClient(app, raise_server_exceptions=False)
 @pytest.mark.parametrize(
     "path,destination",
     [
-        ("/consult", "/#consult"),
         ("/hustlehack", "https://hustle.ejesse.com/"),
-        ("/hustlehack/resources", "/cards"),
         ("/resources", "/cards"),
         ("/sitemap_index.xml", "/sitemap.xml"),
     ],
@@ -28,6 +26,23 @@ def test_interim_redirects(path, destination):
     assert response.headers["location"] == destination
 
 
-def test_interim_redirect_head():
-    response = client.head("/consult", follow_redirects=False)
-    assert response.status_code == 302
+def test_consult_page():
+    response = client.get("/consult")
+    assert response.status_code == 200
+    assert "AI architecture consultation" in response.text
+    assert "/api/v1/consultations" in response.text
+    assert 'rel="canonical" href="https://ejesse.com/consult"' in response.text
+
+
+def test_resources_page():
+    response = client.get("/hustlehack/resources")
+    assert response.status_code == 200
+    assert "HustleHack resources" in response.text
+    assert 'rel="canonical" href="https://ejesse.com/hustlehack/resources"' in response.text
+
+
+def test_sitemap_lists_new_pages():
+    response = client.get("/sitemap.xml")
+    assert response.status_code == 200
+    assert "https://ejesse.com/consult" in response.text
+    assert "https://ejesse.com/hustlehack/resources" in response.text
