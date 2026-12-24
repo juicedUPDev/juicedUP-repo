@@ -542,9 +542,7 @@ async def consult_page(request: Request):
 
 
 @app.get("/hustlehack/resources", response_class=HTMLResponse)
-@app.head(
-    "/hustlehack/resources", response_class=HTMLResponse, include_in_schema=False
-)
+@app.head("/hustlehack/resources", response_class=HTMLResponse, include_in_schema=False)
 async def hustlehack_resources_page(request: Request):
     """Developer-track HustleHack resources (lead-scoring <100pt track)."""
     response = templates.TemplateResponse(
