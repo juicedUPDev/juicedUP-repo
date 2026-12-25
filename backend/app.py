@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import secrets
 from functools import lru_cache
@@ -21,6 +22,10 @@ from fastapi.responses import (
 )
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+
+# App loggers (e.g. lead alerts) must reach stdout/Render logs; uvicorn
+# only configures its own loggers, so without this INFO lines vanish.
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RELEASE_CURRENT_PATH = REPO_ROOT / ".release" / "current.json"
