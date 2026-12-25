@@ -898,7 +898,18 @@
     if (cEls.rtabGcp) cEls.rtabGcp.classList.toggle("btn-primary", cState.realityTab === "gcp_vertex_agent_platform");
   }
 
+  let simGeneration = 0;
+  function snapshotOwnerHeaders() {
+    let token = localStorage.getItem("ejesse-snapshot-owner") || "";
+    if (!token) {
+      token = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
+      localStorage.setItem("ejesse-snapshot-owner", token);
+    }
+    return { "X-Snapshot-Owner": token };
+  }
+
   async function simulateReality() {
+    const generation = ++simGeneration;
     if (!cState.staged72.length) {
       alertGate("Select at least one element from the 72-Element Matrix before simulating.");
       return;
@@ -921,6 +932,7 @@
         }),
       });
       const data = await res.json();
+      if (generation !== simGeneration) return; // cleared/superseded
       if (!res.ok) {
         alertGate(data.message || data.detail || `Simulation blocked (HTTP ${res.status})`);
         return;
@@ -969,7 +981,7 @@
     try {
       const res = await fetch(`${CONSOLE_API}/snapshots`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...snapshotOwnerHeaders() },
         body: JSON.stringify({
           label: `Console Snapshot (${cState.reactor} · ${cState.allotrope})`,
           active_reactor: cState.reactor,
@@ -979,9 +991,14 @@
       });
       const data = await res.json();
       if (res.ok && data.snapshot) {
+        if (data.owner_token) localStorage.setItem("ejesse-snapshot-owner", data.owner_token);
         if (cEls.stripSnapCount) cEls.stripSnapCount.textContent = String(data.total);
         alertGate(`Air-Gap Snapshot captured: ${data.snapshot.id} (SHA-256 ${data.snapshot.sha256.slice(0, 12)})`);
+      } else {
+        alertGate(`Snapshot capture failed (HTTP ${res.status}): ${data.detail || "error"}`);
       }
+    } catch (err) {
+      alertGate(`Snapshot capture error: ${err.message || err}`);
     } finally {
       if (cEls.captureBtn) cEls.captureBtn.disabled = false;
     }
@@ -1031,7 +1048,7 @@
     if (!cEls.rollbackDialog) return;
     if (cEls.rbOutput) cEls.rbOutput.classList.add("hidden");
     try {
-      const res = await fetch(`${CONSOLE_API}/rollback/targets`);
+      const res = await fetch(`${CONSOLE_API}/rollback/targets`, { headers: snapshotOwnerHeaders() });
       if (res.ok) {
         const data = await res.json();
         const snaps = data.airgap_snapshots || [];
@@ -1039,7 +1056,7 @@
         cEls.snapList.innerHTML = snaps
           .map(
             (s) =>
-              `<div class="rollback-item"><div><strong>${esc(s.id)}</strong><div class="small-muted">${esc(s.label)} · ${esc(s.active_reactor)}/${esc(s.allotrope)}</div></div><button type="button" class="btn btn-sm" data-restore-snap="${esc(s.id)}">Restore</button></div>`
+              `<div class="rollback-item"><div><strong>${esc(s.id)}</strong><div class="small-muted">${esc(s.label)} · ${esc(s.active_reactor)}/${esc(s.allotrope)}</div></div><button type="button" class="btn btn-sm" data-restore-snap="${esc(s.id)}">Replay selection</button></div>`
           )
           .join("");
         cEls.snapList.querySelectorAll("[data-restore-snap]").forEach((btn) => {
@@ -1061,9 +1078,10 @@
   }
 
   async function restoreSnapshot(snapshotId) {
+   try {
     const res = await fetch(`${CONSOLE_API}/rollback`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...snapshotOwnerHeaders() },
       body: JSON.stringify({ layer: "airgap_snapshot", snapshot_id: snapshotId }),
     });
     const data = await res.json();
@@ -1081,20 +1099,31 @@
         cEls.rbOutput.classList.remove("hidden");
         cEls.rbOutput.textContent = JSON.stringify(data, null, 2);
       }
+    } else {
+      alertGate(`Snapshot restore failed (HTTP ${res.status}): ${data.detail || "error"}`);
     }
+   } catch (err) {
+    alertGate(`Snapshot restore error: ${err.message || err}`);
+   }
   }
 
   async function previewReleaseRollback() {
     const target = cEls.rbTarget ? cEls.rbTarget.value : "git";
-    const res = await fetch(`${CONSOLE_API}/rollback`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ layer: "release", target, target_ref: "last-known-good", execute: false }),
-    });
-    const data = await res.json();
-    if (cEls.rbOutput) {
-      cEls.rbOutput.classList.remove("hidden");
-      cEls.rbOutput.textContent = JSON.stringify(data, null, 2);
+    try {
+      const res = await fetch(`${CONSOLE_API}/rollback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ layer: "release", target, target_ref: "last-known-good", execute: false }),
+      });
+      const data = await res.json();
+      if (cEls.rbOutput) {
+        cEls.rbOutput.classList.remove("hidden");
+        cEls.rbOutput.textContent = res.ok
+          ? JSON.stringify(data, null, 2)
+          : `Preview failed (HTTP ${res.status}): ${data.detail || "error"}`;
+      }
+    } catch (err) {
+      alertGate(`Rollback preview error: ${err.message || err}`);
     }
   }
 
@@ -1154,6 +1183,7 @@
     if (cEls.el72Family) cEls.el72Family.addEventListener("change", filter72);
     if (cEls.clear72Btn) {
       cEls.clear72Btn.addEventListener("click", () => {
+        simGeneration++;
         cState.staged72 = [];
         alertGate("");
         if (cEls.realityWrap) cEls.realityWrap.classList.add("hidden");

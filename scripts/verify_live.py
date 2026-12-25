@@ -60,7 +60,9 @@ def _http_request(
         return err.code, resp_headers, text
 
 
-def run_smoke_suite(base_url: str, timeout: float = 15.0) -> List[CheckResult]:
+def run_smoke_suite(
+    base_url: str, timeout: float = 15.0, baseline_only: bool = False
+) -> List[CheckResult]:
     """Execute end-to-end production readiness and security invariants."""
     root = _validate_url(base_url)
     results: List[CheckResult] = []
@@ -154,10 +156,15 @@ def run_smoke_suite(base_url: str, timeout: float = 15.0) -> List[CheckResult]:
         ("/sitemap.xml", "https://ejesse.com/periodic-table-ai"),
         ("/favicon.ico", "<svg"),
         ("/periodic-table-ai", "03.GENAI / BIB-710.PT72"),
-        ("/console", "03.GENAI / BIB-710.PT72"),
         ("/api/v1/mcp/periodic-table-ai", '"element_count":17'),
-        ("/api/v1/console/state", '"elements_72":72'),
-    ]:
+    ] + (
+        []
+        if baseline_only
+        else [
+            ("/console", "03.GENAI / BIB-710.PT72"),
+            ("/api/v1/console/state", '"elements_72":72'),
+        ]
+    ):
         code, _, body = _http_request(f"{root}{path}", timeout=timeout)
         ok = code == 200 and token in body
         results.append(
@@ -227,10 +234,17 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("base_url", help="Target base URL (e.g. https://ejesse.com)")
     parser.add_argument("--timeout", type=float, default=15.0)
     parser.add_argument("--json", action="store_true", dest="as_json")
+    parser.add_argument(
+        "--baseline-only",
+        action="store_true",
+        help="Skip console-feature checks (verifying a restored older release).",
+    )
     args = parser.parse_args(argv)
 
     try:
-        results = run_smoke_suite(args.base_url, timeout=args.timeout)
+        results = run_smoke_suite(
+            args.base_url, timeout=args.timeout, baseline_only=args.baseline_only
+        )
     except Exception as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2

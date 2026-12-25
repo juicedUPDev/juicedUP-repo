@@ -11,6 +11,7 @@ Provides:
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import json
@@ -63,6 +64,9 @@ logger = logging.getLogger("ejesse.console")
 router = APIRouter(prefix="/api/v1/console", tags=["console", "periodic-table-72"])
 
 MAX_AIRGAP_SNAPSHOTS = 16
+# Process-scoped by design: snapshots are selection-replay records, not durable
+# recovery points. Buckets isolate public owners from operator records so a
+# public capture can never evict or restore an operator pre-sync snapshot.
 _AIRGAP_SNAPSHOTS: List[Dict[str, Any]] = []
 
 
@@ -95,7 +99,9 @@ def _operator_sync_key() -> str:
 
 
 def _operator_rollback_key() -> str:
-    return (os.getenv("ROLLBACK_API_KEY") or _operator_sync_key()).strip()
+    # Separate release grant: the card-sync credential must never authorize
+    # hosting rollback, so there is deliberately no sync-key fallback.
+    return (os.getenv("ROLLBACK_API_KEY") or "").strip()
 
 
 def _verify_operator_key(request: Request, expected: str, scope: str) -> None:
@@ -116,6 +122,34 @@ def _is_sync_authed(request: Request) -> bool:
     expected = _operator_sync_key()
     supplied = _extract_token(request)
     return bool(expected and supplied and hmac.compare_digest(supplied, expected))
+
+
+def _snapshot_owner(request: Request) -> str:
+    """Hash the caller-supplied owner token; never store it raw."""
+    token = request.headers.get("x-snapshot-owner", "").strip()
+    if not token:
+        return ""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _public_snapshot(snap: Dict[str, Any]) -> Dict[str, Any]:
+    return {k: v for k, v in snap.items() if not k.startswith("_")}
+
+
+def _visible_snapshots(request: Request) -> List[Dict[str, Any]]:
+    _ensure_baseline_snapshot()
+    owner = _snapshot_owner(request)
+    operator = _is_sync_authed(request)
+    visible = []
+    for snap in _AIRGAP_SNAPSHOTS:
+        bucket = snap.get("_bucket", "public")
+        if bucket == "baseline":
+            visible.append(snap)
+        elif bucket == "operator" and operator:
+            visible.append(snap)
+        elif bucket == "public" and owner and snap.get("_owner") == owner:
+            visible.append(snap)
+    return [_public_snapshot(s) for s in reversed(visible)]
 
 
 def _load_manifests() -> tuple[Dict[str, Any], Dict[str, Any]]:
@@ -148,6 +182,8 @@ def _record_airgap_snapshot(
     active_reactor: str = "C",
     allotrope: str = "DIAMOND_LOCKED",
     staged_elements: Optional[List[int]] = None,
+    bucket: str = "public",
+    owner: str = "",
 ) -> Dict[str, Any]:
     prompts_m, cards_m = _load_manifests()
     prompts_ov, cards_ov = _overviews_from_manifests(prompts_m, cards_m)
@@ -156,6 +192,7 @@ def _record_airgap_snapshot(
     elements = (
         list(staged_elements) if staged_elements is not None else [1, 6, 7, 19, 42, 62]
     )
+    normalized_label = label.strip()[:120] or "Air-Gap Pre-Write Snapshot"
     digest_input = json.dumps(
         {
             "prompts": prompts_ov["bundle_sha256"],
@@ -164,14 +201,14 @@ def _record_airgap_snapshot(
             "reactor": active_reactor,
             "allotrope": allotrope,
             "elements": elements,
-            "label": label,
+            "label": normalized_label,
         },
         sort_keys=True,
     ).encode("utf-8")
     digest = hashlib.sha256(digest_input).hexdigest()
     snap = {
         "id": f"SNAP-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}-{secrets.token_hex(2).upper()}",
-        "label": label.strip()[:120] or "Air-Gap Pre-Write Snapshot",
+        "label": normalized_label,
         "created_at": ts,
         "sha256": digest,
         "active_reactor": active_reactor,
@@ -180,20 +217,33 @@ def _record_airgap_snapshot(
         "prompt_count": prompts_ov["prompt_count"],
         "card_count": cards_ov["card_count"],
         "element_count": summary_72["total"],
+        "prompts_bundle_sha256": prompts_ov["bundle_sha256"],
+        "cards_bundle_sha256": cards_ov["bundle_sha256"],
+        "scope": "selection_replay_only",
+        "_bucket": bucket,
+        "_owner": owner,
     }
     _AIRGAP_SNAPSHOTS.append(snap)
-    while len(_AIRGAP_SNAPSHOTS) > MAX_AIRGAP_SNAPSHOTS:
-        _AIRGAP_SNAPSHOTS.pop(0)
+    # Retention is per bucket/owner: public captures cannot evict baseline
+    # or operator records, and one owner cannot evict another's captures.
+    same_bucket = [
+        s
+        for s in _AIRGAP_SNAPSHOTS
+        if s.get("_bucket") == bucket and s.get("_owner") == owner
+    ]
+    while len(same_bucket) > MAX_AIRGAP_SNAPSHOTS:
+        _AIRGAP_SNAPSHOTS.remove(same_bucket.pop(0))
     return snap
 
 
 def _ensure_baseline_snapshot() -> None:
-    if not _AIRGAP_SNAPSHOTS:
+    if not any(s.get("_bucket") == "baseline" for s in _AIRGAP_SNAPSHOTS):
         _record_airgap_snapshot(
             label="Canonical Baseline (SHA-256 Verified)",
             active_reactor="C",
             allotrope="DIAMOND_LOCKED",
             staged_elements=[1, 6, 7, 11, 19, 42, 62],
+            bucket="baseline",
         )
 
 
@@ -253,7 +303,7 @@ def _integration_readiness(authed: bool) -> List[Dict[str, Any]]:
 class RealityModelRequest(BaseModel):
     """Input payload for 72-element reality-modeling simulation."""
 
-    element_numbers: List[int] = Field(..., min_length=1, max_length=24)
+    element_numbers: List[int] = Field(..., min_length=1, max_length=72)
     reactor_symbol: str = Field(default="C", max_length=4)
     allotrope: Literal["DIAMOND_LOCKED", "GRAPHENE_MESH", "FULLERENE_SANDBOX"] = (
         "DIAMOND_LOCKED"
@@ -262,7 +312,7 @@ class RealityModelRequest(BaseModel):
     goal: str = Field(
         default="Orchestrate HH / jU / ejesse.com reality-modeling mesh",
         min_length=3,
-        max_length=500,
+        max_length=600,
     )
 
 
@@ -275,7 +325,7 @@ class SnapshotCreateRequest(BaseModel):
         "DIAMOND_LOCKED"
     )
     staged_elements: List[int] = Field(
-        default_factory=lambda: [1, 6, 7, 19, 42, 62], max_length=24
+        default_factory=lambda: [1, 6, 7, 19, 42, 62], max_length=72
     )
 
 
@@ -288,7 +338,7 @@ class TriLayerSyncRequest(BaseModel):
         "DIAMOND_LOCKED"
     )
     staged_elements: List[int] = Field(
-        default_factory=lambda: [1, 6, 7, 19, 42, 62], max_length=24
+        default_factory=lambda: [1, 6, 7, 19, 42, 62], max_length=72
     )
 
 
@@ -299,6 +349,7 @@ class RollbackRequest(BaseModel):
     snapshot_id: Optional[str] = Field(default=None, max_length=80)
     target: Literal["git", "render", "vercel"] = "git"
     target_ref: str = Field(default="last-known-good", max_length=80)
+    deployment_id: Optional[str] = Field(default=None, max_length=120)
     execute: bool = False
 
 
@@ -329,7 +380,7 @@ async def get_console_state(request: Request) -> Dict[str, Any]:
             "elements_17": 17,
         },
         "integrations": _integration_readiness(authed),
-        "snapshots": list(reversed(_AIRGAP_SNAPSHOTS)),
+        "snapshots": _visible_snapshots(request),
     }
 
 
@@ -380,19 +431,32 @@ async def run_reality_model(request: Request, payload: RealityModelRequest):
 
 
 @router.post("/snapshots")
-async def create_airgap_snapshot(payload: SnapshotCreateRequest) -> Dict[str, Any]:
-    """Capture a bounded SHA-256 Air-Gap State Snapshot for instant Layer 1 rollback."""
+async def create_airgap_snapshot(
+    request: Request, payload: SnapshotCreateRequest
+) -> Dict[str, Any]:
+    """Capture an owner-scoped selection snapshot (process-scoped, replay only)."""
+    owner = _snapshot_owner(request)
+    generated = ""
+    if not owner:
+        generated = secrets.token_urlsafe(24)
+        owner = hashlib.sha256(generated.encode("utf-8")).hexdigest()
     snap = _record_airgap_snapshot(
         label=payload.label,
         active_reactor=payload.active_reactor,
         allotrope=payload.allotrope,
         staged_elements=payload.staged_elements,
+        bucket="public",
+        owner=owner,
     )
-    return {
+    result: Dict[str, Any] = {
         "status": "SNAPSHOT_CAPTURED",
-        "snapshot": snap,
-        "total": len(_AIRGAP_SNAPSHOTS),
+        "snapshot": _public_snapshot(snap),
+        "total": len(_visible_snapshots(request)) if not generated else 1,
     }
+    if generated:
+        # Returned once; the client stores it and sends X-Snapshot-Owner.
+        result["owner_token"] = generated
+    return result
 
 
 def _guardian_check() -> Dict[str, Any]:
@@ -416,6 +480,7 @@ async def trilayer_extract_and_sync(request: Request, payload: TriLayerSyncReque
             active_reactor=payload.active_reactor,
             allotrope=payload.allotrope,
             staged_elements=payload.staged_elements,
+            bucket="operator",
         )
         live_result: Dict[str, Any] = {
             "executed": False,
@@ -426,10 +491,15 @@ async def trilayer_extract_and_sync(request: Request, payload: TriLayerSyncReque
         try:
             import sync_hustlehack_cards  # type: ignore
 
-            live_result = {
-                "executed": True,
-                "cards_sync": sync_hustlehack_cards.run_sync(),
-            }
+            sync_result = await asyncio.wait_for(
+                asyncio.to_thread(sync_hustlehack_cards.run_sync), timeout=120
+            )
+            try:
+                from backend.routes.cards import clear_card_caches
+            except ImportError:
+                from routes.cards import clear_card_caches  # type: ignore
+            clear_card_caches()
+            live_result = {"executed": True, "cards_sync": sync_result}
         except Exception as exc:
             logger.warning("Live cards sync deferred: %s", exc)
             live_result = {
@@ -437,6 +507,10 @@ async def trilayer_extract_and_sync(request: Request, payload: TriLayerSyncReque
                 "error": "Upstream sync deferred; snapshot preserved",
             }
 
+        if live_result.get("executed"):
+            # Rebuild from committed files so the bundle adopts the new version.
+            prompts_m, cards_m = _load_manifests()
+            prompts_ov, cards_ov = _overviews_from_manifests(prompts_m, cards_m)
         bundle = build_trilayer_sync_bundle(
             prompts_ov,
             cards_ov,
@@ -446,9 +520,13 @@ async def trilayer_extract_and_sync(request: Request, payload: TriLayerSyncReque
             gcp_location=gcp_location,
         )
         return {
-            "status": "LIVE_SYNC_COMPLETED",
+            "status": (
+                "LIVE_SYNC_COMPLETED"
+                if live_result.get("executed")
+                else "LIVE_SYNC_DEFERRED"
+            ),
             "mode": "execute_live_sync",
-            "snapshot": snapshot,
+            "snapshot": _public_snapshot(snapshot),
             "guardian": _guardian_check(),
             "integrations": _integration_readiness(True),
             "live_result": live_result,
@@ -486,12 +564,11 @@ def _load_release_ledger() -> Dict[str, Any]:
 
 
 @router.get("/rollback/targets")
-async def list_rollback_targets() -> Dict[str, Any]:
-    """Return Layer 1 Air-Gap Snapshots and Layer 2 Release Ledger rollback targets."""
-    _ensure_baseline_snapshot()
+async def list_rollback_targets(request: Request) -> Dict[str, Any]:
+    """Return caller-visible Layer 1 snapshots and Layer 2 ledger targets."""
     history = _load_release_ledger()
     return {
-        "airgap_snapshots": list(reversed(_AIRGAP_SNAPSHOTS)),
+        "airgap_snapshots": _visible_snapshots(request),
         "release_ledger": history,
         "last_known_good_tag": history.get("last_known_good_tag", "last-known-good"),
     }
@@ -502,23 +579,39 @@ async def execute_dual_layer_rollback(request: Request, payload: RollbackRequest
     """Unified Dual-Layer Rollback (Air-Gap Snapshot restore or Dry-Run/Authed Release rollback)."""
     _ensure_baseline_snapshot()
     if payload.layer == "airgap_snapshot":
-        target = None
-        if payload.snapshot_id:
-            target = next(
-                (s for s in _AIRGAP_SNAPSHOTS if s["id"] == payload.snapshot_id), None
+        if not payload.snapshot_id:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="snapshot_id is required; there is no implicit latest target.",
             )
-        else:
-            target = _AIRGAP_SNAPSHOTS[-1]
+        target = next(
+            (s for s in _AIRGAP_SNAPSHOTS if s["id"] == payload.snapshot_id), None
+        )
+        if target is not None:
+            bucket = target.get("_bucket", "public")
+            owner = _snapshot_owner(request)
+            allowed = (
+                bucket == "baseline"
+                or (bucket == "public" and owner and target.get("_owner") == owner)
+                or (bucket == "operator" and _is_sync_authed(request))
+            )
+            if not allowed:
+                target = None
         if target is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Air-Gap snapshot '{payload.snapshot_id}' not found.",
             )
         return {
-            "status": "SNAPSHOT_RESTORED",
+            "status": "SNAPSHOT_SELECTION_RESTORED",
             "layer": "airgap_snapshot",
-            "restored_snapshot": target,
-            "restored_at": _utc_now_iso(),
+            "scope": "selection_replay_only",
+            "message": (
+                "Console selection replayed in this browser only; synced card "
+                "data and shared state were not rolled back."
+            ),
+            "restored_snapshot": _public_snapshot(target),
+            "selection_restored_at": _utc_now_iso(),
         }
 
     # Layer 2: Release / Hosting Rollback (dry-run by default; fail-closed auth on execute=True)
@@ -527,41 +620,121 @@ async def execute_dual_layer_rollback(request: Request, payload: RollbackRequest
     prior_release = (
         releases[-2] if len(releases) >= 2 else (releases[-1] if releases else {})
     )
+    concrete_ref = payload.target_ref
+    if concrete_ref == "last-known-good":
+        concrete_ref = str(
+            prior_release.get("git_tag")
+            or prior_release.get("git_sha")
+            or history.get("last_known_good_tag", "last-known-good")
+        )
     if not payload.execute:
         return {
             "status": "DRY_RUN_ROLLBACK_PREVIEW",
             "layer": "release",
             "target": payload.target,
-            "target_ref": payload.target_ref,
+            "target_ref": concrete_ref,
+            "deployment_id": payload.deployment_id,
             "prior_release": prior_release,
             "executed": False,
             "action": (
                 f"DRY RUN: scripts/rollback.py {payload.target} "
-                f"--ref {payload.target_ref} (pass operator key + execute=true to apply)"
+                f"--ref {concrete_ref} (execute with the same target_ref"
+                + (" and deployment_id" if payload.target != "git" else "")
+                + " plus the separate ROLLBACK_API_KEY to apply)"
             ),
         }
+    if payload.target in {"render", "vercel"} and not payload.deployment_id:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                "deployment_id from the reviewed preview is required for live "
+                "Render/Vercel rollback; refusing to auto-select at execution."
+            ),
+        )
 
     _verify_operator_key(request, _operator_rollback_key(), "release rollback")
+    if _operator_rollback_key() == _operator_sync_key() and _operator_sync_key():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="ROLLBACK_API_KEY must differ from the card-sync credential.",
+        )
     if str(SCRIPTS_DIR) not in sys.path:
         sys.path.insert(0, str(SCRIPTS_DIR))
-    import rollback as rollback_ctrl  # type: ignore
+    try:
+        import rollback as rollback_ctrl  # type: ignore
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Rollback controller is not packaged in this runtime.",
+        ) from exc
 
-    if payload.target == "git":
-        plan = rollback_ctrl.rollback_git(target_ref=payload.target_ref, execute=True)
-    elif payload.target == "render":
-        plan = rollback_ctrl.rollback_render(
-            service_id=os.getenv("RENDER_SERVICE_ID", ""),
-            api_key=os.getenv("RENDER_API_KEY", ""),
-            execute=True,
-        )
-    else:
-        plan = rollback_ctrl.rollback_vercel(
-            project_id=os.getenv("VERCEL_PROJECT_ID", ""),
-            token=os.getenv("VERCEL_TOKEN", ""),
-            execute=True,
-        )
+    try:
+        if payload.target == "git":
+            plan = await asyncio.wait_for(
+                asyncio.to_thread(
+                    rollback_ctrl.rollback_git,
+                    target_ref=concrete_ref,
+                    execute=True,
+                ),
+                timeout=180,
+            )
+            outcome = "branch_prepared"
+        elif payload.target == "render":
+            service_id = os.getenv("RENDER_SERVICE_ID", "").strip()
+            render_key = os.getenv("RENDER_API_KEY", "").strip()
+            if not service_id or not render_key:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="RENDER_SERVICE_ID and RENDER_API_KEY must be configured.",
+                )
+            plan = await asyncio.wait_for(
+                asyncio.to_thread(
+                    rollback_ctrl.rollback_render,
+                    service_id=service_id,
+                    api_key=render_key,
+                    deploy_id=payload.deployment_id,
+                    execute=True,
+                ),
+                timeout=240,
+            )
+            outcome = (
+                "verified_live"
+                if plan.get("final_status") == "live"
+                else "requested_pending_verification"
+            )
+        else:
+            project_id = os.getenv("VERCEL_PROJECT_ID", "").strip()
+            vercel_token = os.getenv("VERCEL_TOKEN", "").strip()
+            if not project_id or not vercel_token:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="VERCEL_PROJECT_ID and VERCEL_TOKEN must be configured.",
+                )
+            plan = await asyncio.wait_for(
+                asyncio.to_thread(
+                    rollback_ctrl.rollback_vercel,
+                    project_id=project_id,
+                    token=vercel_token,
+                    team_id=os.getenv("VERCEL_ORG_ID", "").strip() or None,
+                    deployment_id=payload.deployment_id,
+                    execute=True,
+                ),
+                timeout=180,
+            )
+            outcome = "requested_pending_verification"
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.warning("Release rollback failed: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Release rollback failed at the provider; see server logs.",
+        ) from exc
     return {
-        "status": "RELEASE_ROLLBACK_EXECUTED",
+        "status": "RELEASE_ROLLBACK_" + outcome.upper(),
+        "outcome": outcome,
         "layer": "release",
+        "target_ref": concrete_ref,
+        "deployment_id": payload.deployment_id,
         "result": plan,
     }
