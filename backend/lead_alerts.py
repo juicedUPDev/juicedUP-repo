@@ -22,6 +22,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import logging
 import os
 import smtplib
 import time
@@ -32,6 +33,7 @@ from email.message import EmailMessage
 from typing import Any, Callable, Dict, List, Mapping, Optional
 
 ALERT_EVENT = "lead.enterprise_threshold_crossed"
+logger = logging.getLogger(__name__)
 _MAX_ATTEMPTS = 3
 _BACKOFF_SECONDS = (0.5, 1.5)
 _HTTP_TIMEOUT = 5
@@ -110,7 +112,7 @@ def _send_webhook(
                 return {"channel": "webhook", "status": "sent", "attempts": attempt}
             last_error = f"HTTP {status}"
         except Exception as exc:  # network/DNS/timeout: retry, then surface
-            last_error = type(exc).__name__
+            last_error = f"{type(exc).__name__}: {exc}"[:200]
         if attempt < _MAX_ATTEMPTS:
             sleep(_BACKOFF_SECONDS[attempt - 1])
     return {
@@ -125,7 +127,8 @@ def _smtp_send(env: Mapping[str, str], message: EmailMessage) -> None:
     host = (env.get("SMTP_HOST") or "").strip()
     port = int(env.get("SMTP_PORT") or 587)
     user = (env.get("SMTP_USER") or "").strip()
-    password = env.get("SMTP_PASSWORD") or ""
+    # Google displays app passwords grouped with spaces; accept either form.
+    password = "".join((env.get("SMTP_PASSWORD") or "").split())
     with smtplib.SMTP(host, port, timeout=_SMTP_TIMEOUT) as server:
         server.starttls()
         if user:
@@ -176,7 +179,7 @@ def _send_email(
             smtp_send(env, message)
             return {"channel": "email", "status": "sent", "attempts": attempt}
         except Exception as exc:
-            last_error = type(exc).__name__
+            last_error = f"{type(exc).__name__}: {exc}"[:200]
         if attempt < _MAX_ATTEMPTS:
             sleep(_BACKOFF_SECONDS[attempt - 1])
     return {
@@ -225,6 +228,15 @@ def dispatch_alert(
         results.append(_send_webhook(payload, env, http_post or _http_post, sleep))
     if "email" in channels:
         results.append(_send_email(payload, env, smtp_send or _smtp_send, sleep))
+    for r in results:
+        logger.info(
+            "lead alert %s channel=%s status=%s attempts=%s error=%s",
+            record.get("id"),
+            r["channel"],
+            r["status"],
+            r["attempts"],
+            r.get("error", ""),
+        )
     sent = [r for r in results if r["status"] == "sent"]
     return {
         "alert_status": "sent" if sent else "failed",
