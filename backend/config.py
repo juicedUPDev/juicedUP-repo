@@ -27,11 +27,18 @@ def _init_firebase():
         except Exception:
             return None
 
-    try:
-        firebase_admin.initialize_app()
-        return firestore.client()
-    except Exception:
-        return None
+    # No credentials file configured: Firestore is off. Do NOT fall back
+    # to application-default credentials here -- initialize_app() succeeds
+    # lazily and every later operation then stalls on credential/metadata
+    # lookups (observed 15-90s+ hangs on production lead intake, which
+    # also delayed enterprise alerts). ADC is opt-in only.
+    if os.getenv("FIREBASE_USE_ADC") == "1":
+        try:
+            firebase_admin.initialize_app()
+            return firestore.client()
+        except Exception:
+            return None
+    return None
 
 
 # Backward-compatible handle; None until first use (tests may patch it).
