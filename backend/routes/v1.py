@@ -2,19 +2,24 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import re
+import secrets
 from datetime import datetime, timezone
 from typing import Any, Dict, FrozenSet, List, Optional
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Header, HTTPException, Query, status
 from pydantic import BaseModel, Field, field_validator
 
 try:
     from backend.config import FirestoreService
-except ImportError:
+    from backend.lead_scoring import LeadSignals, score_lead, scoring_rules
+except ImportError:  # pragma: no cover - flat backend/ import layout
     from config import FirestoreService
+    from lead_scoring import LeadSignals, score_lead, scoring_rules
 
 v1_router = APIRouter(prefix="/api/v1", tags=["v1"])
 
@@ -23,9 +28,6 @@ MAX_SUBMISSION_BYTES = 32_768
 MAX_IN_MEMORY_RECORDS = 256
 REFERENCE_MODEL_NAME = "ejesse-reference-router"
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-_FREEMAIL_DOMAINS = frozenset(
-    {"gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "icloud.com", "aol.com"}
-)
 SEED_CONSULTATION_IDS: FrozenSet[str] = frozenset({"c_101", "c_102"})
 SEED_SUBMISSION_IDS: FrozenSet[str] = frozenset({"sub_123"})
 
@@ -50,6 +52,38 @@ class ConsultationRequest(BaseModel):
         default=None,
         max_length=120,
         description="Optional prompt ID escalated from Prompt Studio",
+    )
+    # Optional lead-scoring signals (self-reported in v1; see
+    # backend/lead_scoring.py). All optional so existing clients keep working.
+    role: Optional[str] = Field(
+        default=None, max_length=80, description="Submitter role/title"
+    )
+    company_size: Optional[str] = Field(
+        default=None,
+        max_length=32,
+        description="Company size band, e.g. '51-200' or '1000+'",
+    )
+    timeline: Optional[str] = Field(
+        default=None,
+        max_length=40,
+        description="Decision timeline, e.g. 'immediate' or 'this quarter'",
+    )
+    source_channel: Optional[str] = Field(
+        default=None,
+        max_length=60,
+        description="Intake channel, e.g. 'consult-form', 'youtube', 'gmail'",
+    )
+    signals_24h: int = Field(
+        default=0,
+        ge=0,
+        le=50,
+        description="Known signals from this lead in the last 24 hours",
+    )
+    estimated_value_usd: Optional[float] = Field(
+        default=None, ge=0, le=10_000_000, description="Estimated engagement value"
+    )
+    estimated_delivery_cost_usd: Optional[float] = Field(
+        default=None, ge=0, le=10_000_000, description="Estimated delivery cost"
     )
 
     @field_validator("contact_email")
@@ -109,7 +143,19 @@ class ConsultationResponse(BaseModel):
     recommended_cards: List[Dict[str, Any]] = Field(default_factory=list)
     recommended_loadout: Optional[Dict[str, Any]] = None
     lead_tier: str = "self-serve-starter"
-    priority_score: int = 50
+    priority_score: int = 0
+    scoring_version: str = "lead-scoring-v1"
+    score_breakdown: List[Dict[str, Any]] = Field(default_factory=list)
+    route_track: str = "developer"
+    route_band: str = "self-serve"
+    route_url: str = "/hustlehack/resources"
+    enterprise_threshold: int = 100
+    escalation_queue: str = "none"
+    value_multiplier: Optional[float] = None
+    multiplier_gate: str = "not_evaluated"
+    multiplier_gate_threshold: float = 4.5
+    proposal_draft_allowed: bool = False
+    approval_required_for_outbound: bool = True
     next_step_cta: str = (
         "Install `pip install mpl-starter` (MIT) or request a dedicated architecture sprint."
     )
@@ -252,55 +298,51 @@ def _evict_bounded(store: Dict[str, Dict[str, Any]], protected: FrozenSet[str]) 
         store.pop(victim, None)
 
 
-def _tier_for_score(score: int) -> Dict[str, Any]:
-    if score >= 80:
-        return {
-            "lead_tier": "enterprise-priority",
-            "priority_score": score,
-            "next_step_cta": (
-                "Priority Enterprise Architecture Review: deploy private 389-prompt SST "
-                "vault + Gemini 4 / Antigravity SDK governance sprint."
-            ),
-        }
-    if score >= 65:
-        return {
-            "lead_tier": "team-growth",
-            "priority_score": score,
-            "next_step_cta": (
-                "Team Growth Track: bootstrap with `mpl-starter` (MIT) and schedule "
-                "a custom CI/CD prompt evaluation integration."
-            ),
-        }
-    return {
-        "lead_tier": "self-serve-starter",
-        "priority_score": score,
-        "next_step_cta": (
-            "Self-Serve Open Core: install `pip install mpl-starter` from "
-            "github.com/hockhocking/mpl-starter or add organization details to escalate."
-        ),
-    }
-
-
 def _score_consultation_lead(req: ConsultationRequest) -> Dict[str, Any]:
-    score = 50
-    if (req.organization or "").strip():
-        score += 15
-    if req.contact_email:
-        domain = req.contact_email.split("@", 1)[-1].lower()
-        score += 20 if domain not in _FREEMAIL_DOMAINS else 8
-    topic_lower = req.topic.lower()
-    if (
-        "security" in topic_lower
-        or "architecture" in topic_lower
-        or "governance" in topic_lower
-        or "performance" in topic_lower
-    ):
-        score += 10
-    if len(req.query.strip()) >= 80:
-        score += 5
-    if req.source_prompt_id:
-        score += 5
-    return _tier_for_score(min(100, score))
+    """Run the explainable lead-scoring router (see backend/lead_scoring.py)."""
+    return score_lead(
+        LeadSignals(
+            query=req.query,
+            topic=req.topic,
+            context=req.context,
+            contact_email=req.contact_email,
+            organization=req.organization,
+            source_prompt_id=req.source_prompt_id,
+            role=req.role,
+            company_size=req.company_size,
+            timeline=req.timeline,
+            source_channel=req.source_channel,
+            signals_24h=req.signals_24h,
+            estimated_value_usd=req.estimated_value_usd,
+            estimated_delivery_cost_usd=req.estimated_delivery_cost_usd,
+        )
+    )
+
+
+def _require_leads_admin(
+    x_api_key: Optional[str], authorization: Optional[str]
+) -> None:
+    """Fail closed on lead read-back: queries are private business data.
+
+    Requires a dedicated LEADS_API_KEY (never a sync/chat/rollback key).
+    Creating a consultation stays public; listing/reading them does not.
+    """
+    configured = (os.getenv("LEADS_API_KEY") or "").strip()
+    if not configured:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Lead read-back is disabled until LEADS_API_KEY is configured.",
+        )
+    presented = (x_api_key or "").strip()
+    if not presented and authorization:
+        scheme, _, token = authorization.partition(" ")
+        if scheme.lower() == "bearer":
+            presented = token.strip()
+    if not presented or not secrets.compare_digest(presented, configured):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Valid X-API-Key or Authorization Bearer header required.",
+        )
 
 
 def _build_recommendation(topic: str, query: str) -> str:
@@ -405,9 +447,36 @@ def _list_prompts() -> List[Dict[str, Any]]:
     summary="Create a new AI consultation",
     description="Submit a consulting query and receive a deterministic routing recommendation with matched HustleHack strategy cards.",
 )
-async def create_consultation(request: ConsultationRequest):
-    """Create a new AI consultation (persisted to Firestore when configured, else in-memory)."""
-    consultation_id = _new_consultation_id()
+async def create_consultation(
+    request: ConsultationRequest,
+    idempotency_key: Optional[str] = Header(
+        default=None, alias="Idempotency-Key", max_length=200
+    ),
+):
+    """Create a consultation and score/route the lead in one step.
+
+    Persisted to Firestore when configured, else bounded in-memory.
+    An Idempotency-Key makes retries safe: the same key + payload returns
+    the original record; the same key with a different payload is a 409.
+    """
+    fingerprint = None
+    if idempotency_key:
+        fingerprint = hashlib.sha256(
+            json.dumps(request.model_dump(), sort_keys=True, default=str).encode()
+        ).hexdigest()
+        consultation_id = (
+            "c_" + hashlib.sha256(idempotency_key.encode()).hexdigest()[:16]
+        )
+        existing = _get_consultation_by_id(consultation_id)
+        if existing is not None:
+            if existing.get("idempotency_fingerprint") != fingerprint:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Idempotency-Key already used with a different payload.",
+                )
+            return existing
+    else:
+        consultation_id = _new_consultation_id()
     recommended_cards: List[Dict[str, Any]] = []
     recommended_loadout: Optional[Dict[str, Any]] = None
     try:
@@ -442,23 +511,49 @@ async def create_consultation(request: ConsultationRequest):
         "contact_email": request.contact_email,
         "organization": (request.organization or "").strip() or None,
         "context": request.context,
+        "role": (request.role or "").strip() or None,
+        "company_size": (request.company_size or "").strip() or None,
+        "timeline": (request.timeline or "").strip() or None,
+        "source_channel": (request.source_channel or "").strip() or None,
+        "signals_24h": request.signals_24h,
+        "estimated_value_usd": request.estimated_value_usd,
+        "estimated_delivery_cost_usd": request.estimated_delivery_cost_usd,
+        "idempotency_fingerprint": fingerprint,
         **scoring,
     }
     return _store_consultation(consultation)
 
 
 @v1_router.get(
+    "/lead-scoring/rules",
+    status_code=status.HTTP_200_OK,
+    summary="Lead-scoring rules and routing thresholds",
+    description=(
+        "Public, PII-free scoring contract: >=100 pts enterprise B2B "
+        "(/consult), <100 developer track (/hustlehack/resources), "
+        "4.50x multiplier gate for automated proposal drafts."
+    ),
+)
+async def get_lead_scoring_rules():
+    """Return the versioned scoring rules so clients can explain a route."""
+    return scoring_rules()
+
+
+@v1_router.get(
     "/consultations",
     status_code=status.HTTP_200_OK,
     response_model=ConsultationListResponse,
-    summary="List consultations with pagination",
-    description="Retrieve a paginated list of consultations.",
+    summary="List consultations with pagination (admin)",
+    description="Admin-only: requires LEADS_API_KEY via X-API-Key or Bearer.",
 )
 async def list_consultations(
     skip: int = Query(0, ge=0, description="Number of records to skip"),
     limit: int = Query(10, ge=1, le=100, description="Maximum records to return"),
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    authorization: Optional[str] = Header(default=None),
 ):
-    """List consultations with pagination."""
+    """List consultations with pagination (admin-only, fail-closed)."""
+    _require_leads_admin(x_api_key, authorization)
     return {
         "data": _list_consultations(skip=skip, limit=limit),
         "pagination": {
@@ -473,11 +568,16 @@ async def list_consultations(
     "/consultations/{consultation_id}",
     status_code=status.HTTP_200_OK,
     response_model=ConsultationResponse,
-    summary="Retrieve a specific consultation",
-    description="Get details of a specific consultation by ID.",
+    summary="Retrieve a specific consultation (admin)",
+    description="Admin-only: requires LEADS_API_KEY via X-API-Key or Bearer.",
 )
-async def get_consultation(consultation_id: str):
-    """Retrieve a specific consultation by ID."""
+async def get_consultation(
+    consultation_id: str,
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    authorization: Optional[str] = Header(default=None),
+):
+    """Retrieve a specific consultation by ID (admin-only, fail-closed)."""
+    _require_leads_admin(x_api_key, authorization)
     if not consultation_id.startswith("c_"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -664,9 +764,13 @@ async def submit_data_legacy(request: SubmitRequest):
 async def consultation_history_legacy(
     skip: int = Query(0, ge=0, description="Number of records to skip"),
     limit: int = Query(10, ge=1, le=100, description="Maximum records to return"),
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    authorization: Optional[str] = Header(default=None),
 ):
     """Backward-compatible alias for the old consultation history endpoint."""
-    return await list_consultations(skip=skip, limit=limit)
+    return await list_consultations(
+        skip=skip, limit=limit, x_api_key=x_api_key, authorization=authorization
+    )
 
 
 @v1_router.get(

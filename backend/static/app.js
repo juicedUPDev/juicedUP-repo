@@ -712,7 +712,7 @@
           const recCards = Array.isArray(data.recommended_cards) ? data.recommended_cards : [];
           const loadout = data.recommended_loadout || null;
           const tierBadge = data.lead_tier
-            ? `<span class="lead-tier-badge">${escapeHtml(data.lead_tier)} · Score ${escapeHtml(data.priority_score)}/100</span>`
+            ? `<span class="lead-tier-badge">${escapeHtml(data.lead_tier)} · Score ${escapeHtml(data.priority_score)} pts</span>`
             : "";
           const ctaLine = data.next_step_cta
             ? `<div class="consult-next-cta">${escapeHtml(data.next_step_cta)}</div>`

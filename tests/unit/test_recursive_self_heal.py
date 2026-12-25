@@ -136,7 +136,7 @@ def test_b2b_consultation_lead_tier_scoring():
     assert res.status_code == 201
     body = res.json()
     assert body["lead_tier"] == "enterprise-priority"
-    assert body["priority_score"] >= 80
+    assert body["priority_score"] >= 100
     assert body["source_prompt_id"] == "meta.gem-arch-001"
     assert v1_routes.CONSULTATIONS["c_101"]["id"] == "c_101"
 

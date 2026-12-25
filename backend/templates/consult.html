@@ -49,6 +49,16 @@ button{background:#0f6b56;color:#fff;border:0;border-radius:8px;padding:.8rem 1.
 <input id="organization" name="organization" maxlength="160" autocomplete="organization">
 <label for="contact_email">Work email</label>
 <input id="contact_email" name="contact_email" type="email" maxlength="254" autocomplete="email">
+<label for="role">Your role (optional, helps routing)</label>
+<input id="role" name="role" maxlength="80" autocomplete="organization-title" placeholder="e.g. CTO, VP Engineering, Founder">
+<label for="company_size">Company size (optional)</label>
+<select id="company_size" name="company_size">
+<option value="">Prefer not to say</option><option>1-10</option><option>11-50</option><option>51-200</option><option>201-1000</option><option>1000+</option>
+</select>
+<label for="timeline">Timeline (optional)</label>
+<select id="timeline" name="timeline">
+<option value="">Exploring</option><option value="immediate">Immediate / this month</option><option value="this quarter">This quarter</option><option value="planning">Planning ahead</option>
+</select>
 <label for="query">What are you building?</label>
 <textarea id="query" name="query" rows="6" minlength="3" maxlength="2000" required></textarea>
 <button type="submit">Get my recommendation</button>
@@ -65,13 +75,18 @@ document.getElementById('consult-form').addEventListener('submit', async (e) => 
     topic: document.getElementById('topic').value,
     query: document.getElementById('query').value,
     organization: document.getElementById('organization').value || null,
-    contact_email: document.getElementById('contact_email').value || null
+    contact_email: document.getElementById('contact_email').value || null,
+    role: document.getElementById('role').value || null,
+    company_size: document.getElementById('company_size').value || null,
+    timeline: document.getElementById('timeline').value || null,
+    source_channel: 'consult-form'
   };
   try {
     const r = await fetch('/api/v1/consultations', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
     const d = await r.json();
     if (!r.ok) throw new Error(d.detail || r.status);
-    out.textContent = 'Lead tier: ' + d.lead_tier + ' · Priority score: ' + d.priority_score + '\n\n' + d.recommendation + '\n\nNext step: ' + d.next_step_cta;
+    const why = (d.score_breakdown || []).map(e => (e.points >= 0 ? '+' : '') + e.points + ' ' + e.explanation).join('\n');
+    out.textContent = 'Lead tier: ' + d.lead_tier + ' · Score: ' + d.priority_score + ' pts (enterprise gate: ' + d.enterprise_threshold + ') · Route: ' + d.route_url + '\n\nWhy:\n' + why + '\n\n' + d.recommendation + '\n\nNext step: ' + d.next_step_cta;
   } catch (err) { out.textContent = 'Something went wrong: ' + err.message + '. Email jesse@ejesse.com instead.'; }
 });
 </script>

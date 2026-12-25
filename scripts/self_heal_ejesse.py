@@ -293,11 +293,14 @@ def _check_b2b_lead_funnel(root: Path) -> CheckResult:
     idx_html = _read_text(root / "backend" / "templates" / "index.html")
     js = _read_text(root / "backend" / "static" / "app.js")
     v1_py = _read_text(root / "backend" / "routes" / "v1.py")
+    scoring_py = _read_text(root / "backend" / "lead_scoring.py")
     ok = (
         "escalate-consult-btn" in idx_html
         and "escalateActivePromptToConsult" in js
         and "_score_consultation_lead" in v1_py
-        and "enterprise-priority" in v1_py
+        and "enterprise-priority" in scoring_py
+        and "ENTERPRISE_THRESHOLD = 100" in scoring_py
+        and "MULTIPLIER_GATE = 4.50" in scoring_py
     )
     return CheckResult(
         "growth.b2b_lead_scoring_and_escalation",
