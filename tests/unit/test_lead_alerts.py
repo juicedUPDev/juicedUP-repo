@@ -228,6 +228,7 @@ def test_email_channel_prefers_resend_https(monkeypatch):
     def fake_urlopen(request, timeout=None):
         captured["url"] = request.full_url
         captured["auth"] = request.headers.get("Authorization")
+        captured["ua"] = request.headers.get("User-agent")
         captured["body"] = json.loads(request.data)
         return FakeResp(b'{"id":"email_123"}')
 
@@ -241,5 +242,6 @@ def test_email_channel_prefers_resend_https(monkeypatch):
     assert result["alert_status"] == "sent"
     assert captured["url"] == "https://api.resend.com/emails"
     assert captured["auth"] == "Bearer re_test_key"
+    assert captured["ua"] == "ejesse-lead-alerts/1.0"
     assert captured["body"]["to"] == ["juice@example.test"]
     assert "Enterprise lead" in captured["body"]["subject"]

@@ -213,6 +213,9 @@ def _send_email_resend(payload, env, subject, body, sleep):
         headers={
             "Content-Type": "application/json",
             "Authorization": f"Bearer {api_key}",
+            # Resend sits behind Cloudflare, which 403s (error 1010)
+            # requests with the default Python-urllib user agent.
+            "User-Agent": "ejesse-lead-alerts/1.0",
         },
         method="POST",
     )
