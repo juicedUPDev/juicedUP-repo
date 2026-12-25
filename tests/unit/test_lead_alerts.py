@@ -161,3 +161,43 @@ def test_alerts_queue_is_admin_only(monkeypatch):
     body = ok.json()
     assert "configured_channels" in body
     assert all(item["priority_score"] >= 100 for item in body["data"])
+
+
+def test_smtp_password_whitespace_is_stripped(monkeypatch):
+    """Google shows app passwords grouped with spaces; pasting them verbatim
+    must not break SMTP login."""
+    import backend.lead_alerts as la
+
+    seen = {}
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout=None):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def starttls(self):
+            pass
+
+        def login(self, user, password):
+            seen["password"] = password
+
+        def send_message(self, message):
+            pass
+
+    monkeypatch.setattr(la.smtplib, "SMTP", FakeSMTP)
+    from email.message import EmailMessage
+
+    la._smtp_send(
+        {
+            "SMTP_HOST": "smtp.gmail.com",
+            "SMTP_USER": "hustlehack@www.ejesse.com",
+            "SMTP_PASSWORD": "abcd efgh ijkl mnop",
+        },
+        EmailMessage(),
+    )
+    assert seen["password"] == "abcdefghijklmnop"
