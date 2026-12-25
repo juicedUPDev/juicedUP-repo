@@ -136,6 +136,13 @@ def test_enterprise_intake_queues_and_records_alert_outcome(monkeypatch):
     body = res.json()
     assert body["priority_score"] >= 100
     assert body["alert_status"] == "queued"
+    # Alert dispatch runs in a daemon thread; wait for it to record.
+    import time as _time
+
+    for _ in range(100):
+        if v1_routes.CONSULTATIONS[body["id"]].get("alert_status") != "queued":
+            break
+        _time.sleep(0.05)
     # Background task ran under TestClient: outcome recorded, fail-visible.
     stored = v1_routes.CONSULTATIONS[body["id"]]
     assert stored["alert_status"] == "not_configured"

@@ -7,6 +7,7 @@ import json
 import os
 import re
 import secrets
+import threading
 from datetime import datetime, timezone
 from typing import Any, Dict, FrozenSet, List, Optional
 from uuid import uuid4
@@ -564,7 +565,16 @@ async def create_consultation(
     }
     stored = _store_consultation(consultation)
     if scoring["route_band"] == "enterprise":
-        background_tasks.add_task(_dispatch_enterprise_alert, dict(stored))
+        # Daemon thread, not BackgroundTasks: with the http middleware in
+        # backend/app.py, background tasks delayed the intake response by
+        # the full alert retry window (observed 38s in production).
+        # Snapshot before dispatch: the alert thread records its outcome
+        # on the stored record, which must not mutate this response.
+        snapshot = dict(stored)
+        threading.Thread(
+            target=_dispatch_enterprise_alert, args=(dict(stored),), daemon=True
+        ).start()
+        return snapshot
     return stored
 
 
