@@ -79,7 +79,7 @@ verifies the canon constants in `backend/lead_scoring.py`.
    email/domain identity resolution; decay intent after 14/30 days.
 2. **Alerts (built, Phase 2):** ≥100-pt leads dispatch in a background
    task via webhook (`LEAD_ALERT_WEBHOOK_URL` + optional HMAC secret)
-   and/or SMTP email (`LEAD_ALERT_EMAIL_TO` + `SMTP_*`), 3 bounded
+   and/or email (`LEAD_ALERT_EMAIL_TO` + `RESEND_API_KEY` HTTPS API, preferred where SMTP ports are blocked, or `SMTP_*`), 3 bounded
    retries, outcome recorded on the lead (`alert_status`
    queued/sent/failed/not_configured) and listed for admins at
    `GET /api/v1/lead-scoring/alerts`. Intake never blocks on alerts;

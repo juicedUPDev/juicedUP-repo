@@ -208,3 +208,38 @@ def test_smtp_password_whitespace_is_stripped(monkeypatch):
         EmailMessage(),
     )
     assert seen["password"] == "abcdefghijklmnop"
+
+
+def test_email_channel_prefers_resend_https(monkeypatch):
+    import io
+    import backend.lead_alerts as alerts
+
+    captured = {}
+
+    class FakeResp(io.BytesIO):
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(request, timeout=None):
+        captured["url"] = request.full_url
+        captured["auth"] = request.headers.get("Authorization")
+        captured["body"] = json.loads(request.data)
+        return FakeResp(b'{"id":"email_123"}')
+
+    monkeypatch.setattr(alerts.urllib.request, "urlopen", fake_urlopen)
+    env = {
+        "LEAD_ALERT_EMAIL_TO": "juice@example.test",
+        "RESEND_API_KEY": "re_test_key",
+        "SMTP_HOST": "smtp.gmail.com",
+    }
+    result = dispatch_alert(RECORD, env=env, sleep=NO_SLEEP)
+    assert result["alert_status"] == "sent"
+    assert captured["url"] == "https://api.resend.com/emails"
+    assert captured["auth"] == "Bearer re_test_key"
+    assert captured["body"]["to"] == ["juice@example.test"]
+    assert "Enterprise lead" in captured["body"]["subject"]
