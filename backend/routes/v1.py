@@ -11,14 +11,16 @@ from datetime import datetime, timezone
 from typing import Any, Dict, FrozenSet, List, Optional
 from uuid import uuid4
 
-from fastapi import APIRouter, Header, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Query, status
 from pydantic import BaseModel, Field, field_validator
 
 try:
     from backend.config import FirestoreService
+    from backend.lead_alerts import configured_channels, dispatch_alert
     from backend.lead_scoring import LeadSignals, score_lead, scoring_rules
 except ImportError:  # pragma: no cover - flat backend/ import layout
     from config import FirestoreService
+    from lead_alerts import configured_channels, dispatch_alert
     from lead_scoring import LeadSignals, score_lead, scoring_rules
 
 v1_router = APIRouter(prefix="/api/v1", tags=["v1"])
@@ -156,6 +158,7 @@ class ConsultationResponse(BaseModel):
     multiplier_gate_threshold: float = 4.5
     proposal_draft_allowed: bool = False
     approval_required_for_outbound: bool = True
+    alert_status: str = "not_required"
     next_step_cta: str = (
         "Install `pip install mpl-starter` (MIT) or request a dedicated architecture sprint."
     )
@@ -440,6 +443,34 @@ def _list_prompts() -> List[Dict[str, Any]]:
         return list(PROMPTS.values())
 
 
+def _dispatch_enterprise_alert(record: Dict[str, Any]) -> None:
+    """Background: alert on a >=100-pt lead and record the outcome.
+
+    Never raises into intake. The outcome (sent/failed/not_configured)
+    is written back onto the lead record so failure is visible to admins
+    via GET /api/v1/lead-scoring/alerts, never silent.
+    """
+    try:
+        outcome = dispatch_alert(record)
+    except Exception as exc:  # dispatch_alert is designed not to raise
+        outcome = {
+            "alert_status": "failed",
+            "alert_channels": [],
+            "alert_attempts": 0,
+            "alerted_at": None,
+            "alert_detail": f"Alert dispatch error: {type(exc).__name__}",
+        }
+    updated = {**record, **outcome}
+    if record.get("id") in CONSULTATIONS:
+        CONSULTATIONS[record["id"]].update(outcome)
+    try:
+        FirestoreService("consultations").create(
+            record["id"], {**updated, "mode": "firestore"}
+        )
+    except RuntimeError:
+        pass  # in-memory mode: CONSULTATIONS update above is the record
+
+
 @v1_router.post(
     "/consultations",
     status_code=status.HTTP_201_CREATED,
@@ -449,6 +480,7 @@ def _list_prompts() -> List[Dict[str, Any]]:
 )
 async def create_consultation(
     request: ConsultationRequest,
+    background_tasks: BackgroundTasks,
     idempotency_key: Optional[str] = Header(
         default=None, alias="Idempotency-Key", max_length=200
     ),
@@ -520,8 +552,20 @@ async def create_consultation(
         "estimated_delivery_cost_usd": request.estimated_delivery_cost_usd,
         "idempotency_fingerprint": fingerprint,
         **scoring,
+        # Enterprise leads alert in the background; everyone else does not.
+        # Idempotent replays return above and never re-alert.
+        "alert_status": (
+            "queued" if scoring["route_band"] == "enterprise" else "not_required"
+        ),
+        "alert_channels": [],
+        "alert_attempts": 0,
+        "alerted_at": None,
+        "alert_detail": None,
     }
-    return _store_consultation(consultation)
+    stored = _store_consultation(consultation)
+    if scoring["route_band"] == "enterprise":
+        background_tasks.add_task(_dispatch_enterprise_alert, dict(stored))
+    return stored
 
 
 @v1_router.get(
@@ -537,6 +581,51 @@ async def create_consultation(
 async def get_lead_scoring_rules():
     """Return the versioned scoring rules so clients can explain a route."""
     return scoring_rules()
+
+
+@v1_router.get(
+    "/lead-scoring/alerts",
+    status_code=status.HTTP_200_OK,
+    summary="Enterprise lead alerts queue (admin)",
+    description=(
+        "Admin-only: >=100-pt leads with alert delivery status "
+        "(queued/sent/failed/not_configured). Requires LEADS_API_KEY."
+    ),
+)
+async def list_lead_alerts(
+    limit: int = Query(50, ge=1, le=100, description="Max alerts to return"),
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    authorization: Optional[str] = Header(default=None),
+):
+    """List enterprise leads and whether their alert actually delivered."""
+    _require_leads_admin(x_api_key, authorization)
+    enterprise = [
+        record
+        for record in _list_consultations(skip=0, limit=100)
+        if int(record.get("priority_score") or 0)
+        >= int(record.get("enterprise_threshold") or 100)
+    ][:limit]
+    return {
+        "configured_channels": configured_channels(os.environ),
+        "total": len(enterprise),
+        "data": [
+            {
+                "lead_id": r.get("id"),
+                "created_at": r.get("created_at"),
+                "priority_score": r.get("priority_score"),
+                "organization": r.get("organization"),
+                "contact_email": r.get("contact_email"),
+                "role": r.get("role"),
+                "topic": r.get("topic"),
+                "alert_status": r.get("alert_status", "unknown"),
+                "alert_channels": r.get("alert_channels", []),
+                "alert_attempts": r.get("alert_attempts", 0),
+                "alerted_at": r.get("alerted_at"),
+                "alert_detail": r.get("alert_detail"),
+            }
+            for r in enterprise
+        ],
+    }
 
 
 @v1_router.get(
@@ -743,7 +832,10 @@ async def get_consult_legacy(
 )
 async def post_consult_legacy(request: ConsultationRequest):
     """Backward-compatible alias for the original consultation POST route."""
-    return await create_consultation(request)
+    background_tasks = BackgroundTasks()
+    result = await create_consultation(request, background_tasks)
+    await background_tasks()
+    return result
 
 
 @v1_router.post(
