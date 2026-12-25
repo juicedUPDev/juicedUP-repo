@@ -77,9 +77,14 @@ verifies the canon constants in `backend/lead_scoring.py`.
 1. **Server-side velocity:** replace self-reported `signals_24h` with real
    Signal events (form, prompt render, API, video click-through) keyed by
    email/domain identity resolution; decay intent after 14/30 days.
-2. **Alerts:** ≥100-pt leads currently land in `b2b-escalation` on the
-   record; wire that queue to the 6:00 AM summary + an immediate ping
-   (channel choice is Juice's: email vs chat).
+2. **Alerts (built, Phase 2):** ≥100-pt leads dispatch in a background
+   task via webhook (`LEAD_ALERT_WEBHOOK_URL` + optional HMAC secret)
+   and/or SMTP email (`LEAD_ALERT_EMAIL_TO` + `SMTP_*`), 3 bounded
+   retries, outcome recorded on the lead (`alert_status`
+   queued/sent/failed/not_configured) and listed for admins at
+   `GET /api/v1/lead-scoring/alerts`. Intake never blocks on alerts;
+   idempotent replays never re-alert. Remaining: pick a destination
+   and set its env vars in Render.
 3. **Override loop:** log Juice's accept/override per lead; tune rule
    weights when override rate climbs. Re-score is free (pure function).
 4. **Proposal drafting:** only behind `proposal_draft_allowed`, draft-only,
