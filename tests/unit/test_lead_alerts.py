@@ -80,6 +80,10 @@ def test_webhook_sends_signed_payload():
     assert payload["event"] == "lead.enterprise_threshold_crossed"
     assert payload["priority_score"] == 105
     assert payload["contact_email"] == "vp-eng@acme-enterprise.ai"
+    # IFTTT simple-trigger ingredients, no filter code required.
+    assert payload["value1"] == "105 pts enterprise lead — Acme Enterprise AI"
+    assert payload["value2"].startswith("vp-eng@acme-enterprise.ai")
+    assert payload["value3"].startswith("Security & Governance:")
     expected = hmac.new(b"test-secret", seen["body"], hashlib.sha256).hexdigest()
     assert seen["headers"]["X-Ejesse-Signature"] == f"sha256={expected}"
 
