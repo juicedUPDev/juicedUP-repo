@@ -1,5 +1,6 @@
 """End-to-end integration tests for ejesse.com web portal and API workflows."""
 
+import os
 import sys
 from pathlib import Path
 
@@ -55,7 +56,11 @@ class TestEjesseEndToEndWorkflow:
         assert consult.status_code == 201
         cid = consult.json()["id"]
 
-        fetched = client.get(f"/api/v1/consultations/{cid}")
+        os.environ["LEADS_API_KEY"] = "test-leads-key"
+        fetched = client.get(
+            f"/api/v1/consultations/{cid}",
+            headers={"X-API-Key": "test-leads-key"},
+        )
         assert fetched.status_code == 200
         assert fetched.json()["id"] == cid
 

@@ -81,7 +81,8 @@ def test_get_seed_submission_validates_response_model():
     assert body["message"]
 
 
-def test_create_and_get_consultation():
+def test_create_and_get_consultation(monkeypatch):
+    monkeypatch.setenv("LEADS_API_KEY", "test-leads-key")
     create_res = client.post(
         "/api/v1/consultations",
         json={"query": "Optimize prompt latency", "topic": "performance"},
@@ -92,7 +93,10 @@ def test_create_and_get_consultation():
     assert created["model"] == "ejesse-reference-router"
     assert created["mode"] in {"reference-memory", "firestore"}
 
-    get_res = client.get(f"/api/v1/consultations/{created['id']}")
+    get_res = client.get(
+        f"/api/v1/consultations/{created['id']}",
+        headers={"X-API-Key": "test-leads-key"},
+    )
     assert get_res.status_code == 200
     assert get_res.json()["query"] == "Optimize prompt latency"
 

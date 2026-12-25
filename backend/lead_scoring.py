@@ -1,0 +1,426 @@
+"""Explainable B2B lead-scoring router for ejesse.com / juicedUP / HustleHack.
+
+Canon (Juice's ecosystem map, 2026-12-23):
+  * >= 100 pts -> Enterprise B2B track -> /consult + escalation queue
+  * <  100 pts -> Developer track      -> /hustlehack/resources
+  * Automated enterprise proposal drafts only clear the >= 4.50x value gate
+  * Zero-trust: no outbound proposal/reply sends without human approval
+
+This module is deliberately pure (no I/O, no framework imports) so scoring is
+deterministic, unit-testable, and cheap: the same input always produces the
+same score, route, and human-readable breakdown, and every point is traceable
+to a named rule. Score = Fit + Intent + Velocity - Risk, floored at 0 and
+intentionally *not* capped at 100, so the >=100 enterprise gate is a real
+threshold rather than a perfect score.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional
+
+SCORING_VERSION = "lead-scoring-v1"
+ENTERPRISE_THRESHOLD = 100
+WARM_THRESHOLD = 60
+MULTIPLIER_GATE = 4.50
+
+_FREEMAIL_DOMAINS = frozenset(
+    {
+        "gmail.com",
+        "yahoo.com",
+        "hotmail.com",
+        "outlook.com",
+        "icloud.com",
+        "aol.com",
+        "proton.me",
+        "protonmail.com",
+    }
+)
+# Small, conservative disposable-domain list. Extend from observed abuse,
+# not from a giant third-party list that will false-positive real buyers.
+_DISPOSABLE_DOMAINS = frozenset(
+    {
+        "mailinator.com",
+        "guerrillamail.com",
+        "10minutemail.com",
+        "tempmail.com",
+        "throwaway.email",
+        "yopmail.com",
+        "sharklasers.com",
+        "getnada.com",
+    }
+)
+
+_SENIOR_ROLE_RE = re.compile(
+    r"\b(chief|ceo|cto|cio|ciso|coo|cfo|founder|co-?founder|owner|president|"
+    r"vp|vice president|director|head of|partner|principal)\b"
+)
+_MANAGER_ROLE_RE = re.compile(
+    r"\b(manager|lead|architect|engineer|developer|consultant|operator)\b"
+)
+_HIGH_VALUE_TOPIC_RE = re.compile(
+    r"(security|architecture|governance|performance|lead scoring|"
+    r"agent workflow|automation|consulting)"
+)
+# Enterprise-scale signals in the brief itself; each distinct signal is
+# worth points, capped, so keyword stuffing cannot buy the enterprise track.
+_SCALE_SIGNALS = (
+    ("private_deployment", re.compile(r"\b(private|self-hosted|on-?prem)\b")),
+    ("enterprise_scope", re.compile(r"\b(enterprise|company-?wide|org-?wide)\b")),
+    (
+        "multi_team",
+        re.compile(r"\b(squads?|teams?|departments?|business units?)\b"),
+    ),
+    (
+        "rollout",
+        re.compile(r"\b(deploy(ment)?|migration|rollout|implementation)\b"),
+    ),
+    (
+        "policy_governance",
+        re.compile(r"\b(policy|policies|compliance|audit|governance)\b"),
+    ),
+)
+_SCALE_POINTS_EACH = 5
+_SCALE_POINTS_CAP = 15
+
+RULE_CATALOG: List[Dict[str, Any]] = [
+    {"rule_id": "intent.brief_submitted", "category": "intent", "points": 25},
+    {"rule_id": "fit.organization", "category": "fit", "points": 15},
+    {"rule_id": "fit.corporate_email", "category": "fit", "points": 20},
+    {"rule_id": "fit.freemail", "category": "fit", "points": 5},
+    {"rule_id": "fit.senior_role", "category": "fit", "points": 20},
+    {"rule_id": "fit.practitioner_role", "category": "fit", "points": 10},
+    {"rule_id": "fit.company_size", "category": "fit", "points": "2-15"},
+    {"rule_id": "fit.enterprise_scale", "category": "fit", "points": "0-15"},
+    {"rule_id": "intent.high_value_topic", "category": "intent", "points": 15},
+    {"rule_id": "intent.detailed_brief", "category": "intent", "points": "5-10"},
+    {"rule_id": "intent.context_provided", "category": "intent", "points": 5},
+    {"rule_id": "intent.source_prompt", "category": "intent", "points": 5},
+    {"rule_id": "intent.timeline", "category": "intent", "points": "5-15"},
+    {"rule_id": "intent.estimated_value", "category": "intent", "points": "5-15"},
+    {"rule_id": "velocity.signals_24h", "category": "velocity", "points": "5-15"},
+    {"rule_id": "risk.no_contact_email", "category": "risk", "points": -10},
+    {"rule_id": "risk.disposable_email", "category": "risk", "points": -25},
+    {"rule_id": "risk.short_brief", "category": "risk", "points": -5},
+]
+
+
+@dataclass(frozen=True)
+class LeadSignals:
+    """Normalized intake signals. Optional fields are self-reported in v1."""
+
+    query: str
+    topic: str = "general"
+    context: str = ""
+    contact_email: Optional[str] = None
+    organization: Optional[str] = None
+    source_prompt_id: Optional[str] = None
+    role: Optional[str] = None
+    company_size: Optional[str] = None
+    timeline: Optional[str] = None
+    source_channel: Optional[str] = None
+    signals_24h: int = 0
+    estimated_value_usd: Optional[float] = None
+    estimated_delivery_cost_usd: Optional[float] = None
+
+
+@dataclass
+class _Breakdown:
+    events: List[Dict[str, Any]] = field(default_factory=list)
+
+    def add(self, rule_id: str, category: str, points: int, explanation: str) -> None:
+        if points:
+            self.events.append(
+                {
+                    "rule_id": rule_id,
+                    "category": category,
+                    "points": points,
+                    "explanation": explanation,
+                }
+            )
+
+    @property
+    def total(self) -> int:
+        return sum(event["points"] for event in self.events)
+
+
+def _company_size_points(raw: Optional[str]) -> int:
+    if not raw:
+        return 0
+    text = raw.strip().lower().replace(",", "")
+    numbers = [int(n) for n in re.findall(r"\d+", text)]
+    if not numbers:
+        return 0
+    # Ranges ("51-200") score on the top of the range the lead claims.
+    size = max(numbers)
+    if size >= 1000:
+        return 15
+    if size >= 201:
+        return 12
+    if size >= 51:
+        return 10
+    if size >= 11:
+        return 5
+    return 2
+
+
+def _timeline_points(raw: Optional[str]) -> int:
+    if not raw:
+        return 0
+    text = raw.strip().lower()
+    if any(k in text for k in ("immediate", "now", "asap", "30", "month")):
+        return 15
+    if any(k in text for k in ("quarter", "90", "q1", "q2", "q3", "q4")):
+        return 10
+    if any(k in text for k in ("planning", "exploring", "later", "year")):
+        return 5
+    return 0
+
+
+def _value_points(value: Optional[float]) -> int:
+    if not value or value <= 0:
+        return 0
+    if value >= 12500:
+        return 15
+    if value >= 5000:
+        return 10
+    if value >= 2500:
+        return 5
+    return 0
+
+
+def score_lead(signals: LeadSignals) -> Dict[str, Any]:
+    """Score one lead and return the full routing decision.
+
+    The returned dict is JSON-serializable and safe to persist and to return
+    to the submitter: it contains no contact details, only rule outcomes.
+    """
+    breakdown = _Breakdown()
+    query = (signals.query or "").strip()
+    topic = (signals.topic or "").strip()
+    context = (signals.context or "").strip()
+
+    breakdown.add(
+        "intent.brief_submitted",
+        "intent",
+        25,
+        "Consultation brief submitted",
+    )
+    if (signals.organization or "").strip():
+        breakdown.add("fit.organization", "fit", 15, "Organization provided")
+
+    email = (signals.contact_email or "").strip().lower()
+    if not email:
+        breakdown.add(
+            "risk.no_contact_email",
+            "risk",
+            -10,
+            "No contact email: follow-up is impossible until one is provided",
+        )
+    else:
+        domain = email.rsplit("@", 1)[-1]
+        if domain in _DISPOSABLE_DOMAINS:
+            breakdown.add(
+                "risk.disposable_email",
+                "risk",
+                -25,
+                "Disposable email domain",
+            )
+        elif domain in _FREEMAIL_DOMAINS:
+            breakdown.add("fit.freemail", "fit", 5, "Personal/freemail contact address")
+        else:
+            breakdown.add(
+                "fit.corporate_email",
+                "fit",
+                20,
+                "Corporate-domain contact email",
+            )
+
+    role = (signals.role or "").strip().lower()
+    if role and _SENIOR_ROLE_RE.search(role):
+        breakdown.add("fit.senior_role", "fit", 20, "Senior decision-maker role")
+    elif role and _MANAGER_ROLE_RE.search(role):
+        breakdown.add("fit.practitioner_role", "fit", 10, "Manager/practitioner role")
+
+    size_points = _company_size_points(signals.company_size)
+    breakdown.add(
+        "fit.company_size",
+        "fit",
+        size_points,
+        f"Company size band: {signals.company_size}",
+    )
+
+    scale_text = f"{query} {context}".lower()
+    matched = [name for name, pattern in _SCALE_SIGNALS if pattern.search(scale_text)]
+    scale_points = min(_SCALE_POINTS_CAP, _SCALE_POINTS_EACH * len(matched))
+    if scale_points:
+        breakdown.add(
+            "fit.enterprise_scale",
+            "fit",
+            scale_points,
+            "Enterprise-scale signals in brief: " + ", ".join(matched),
+        )
+
+    if _HIGH_VALUE_TOPIC_RE.search(topic.lower()):
+        breakdown.add(
+            "intent.high_value_topic",
+            "intent",
+            15,
+            f"High-value focus area: {topic}",
+        )
+    if len(query) >= 80:
+        breakdown.add(
+            "intent.detailed_brief", "intent", 10, "Detailed brief (80+ chars)"
+        )
+    elif len(query) >= 40:
+        breakdown.add(
+            "intent.detailed_brief", "intent", 5, "Substantive brief (40+ chars)"
+        )
+    elif len(query) < 20:
+        breakdown.add(
+            "risk.short_brief", "risk", -5, "Very short brief (under 20 chars)"
+        )
+    if len(context) >= 20:
+        breakdown.add(
+            "intent.context_provided", "intent", 5, "Supporting context provided"
+        )
+    if (signals.source_prompt_id or "").strip():
+        breakdown.add(
+            "intent.source_prompt",
+            "intent",
+            5,
+            "Escalated from a Master Prompt Library prompt",
+        )
+
+    breakdown.add(
+        "intent.timeline",
+        "intent",
+        _timeline_points(signals.timeline),
+        f"Timeline: {signals.timeline}",
+    )
+    breakdown.add(
+        "intent.estimated_value",
+        "intent",
+        _value_points(signals.estimated_value_usd),
+        "Estimated engagement value tier",
+    )
+
+    velocity = max(0, min(int(signals.signals_24h or 0), 50))
+    velocity_points = (
+        15 if velocity >= 3 else 10 if velocity == 2 else 5 if velocity == 1 else 0
+    )
+    breakdown.add(
+        "velocity.signals_24h",
+        "velocity",
+        velocity_points,
+        f"{velocity} signal(s) in 24h (self-reported in v1, capped)",
+    )
+
+    raw_total = breakdown.total
+    score = max(0, raw_total)
+    if score != raw_total:
+        breakdown.add(
+            "risk.score_floor", "risk", score - raw_total, "Score floored at 0"
+        )
+
+    # --- Routing (canon thresholds, preserved exactly) ---
+    if score >= ENTERPRISE_THRESHOLD:
+        lead_tier = "enterprise-priority"
+        route_track = "enterprise-b2b"
+        route_band = "enterprise"
+        route_url = "/consult"
+        escalation_queue = "b2b-escalation"
+        next_step_cta = (
+            "Enterprise B2B track: human review in the escalation queue, "
+            "then a proposal draft only if the 4.50x value gate clears. "
+            "Nothing is sent without human approval."
+        )
+    elif score >= WARM_THRESHOLD:
+        lead_tier = "team-growth"
+        route_track = "developer"
+        route_band = "warm"
+        route_url = "/hustlehack/resources"
+        escalation_queue = "morning-priority"
+        next_step_cta = (
+            "Developer track (warm): start with the HustleHack resources "
+            "and matched cards, with a 24-hour quick-win follow-up. "
+            "Add role, company size, or timeline to re-score toward "
+            "the enterprise track."
+        )
+    else:
+        lead_tier = "self-serve-starter"
+        route_track = "developer"
+        route_band = "self-serve"
+        route_url = "/hustlehack/resources"
+        escalation_queue = "none"
+        next_step_cta = (
+            "Developer track (self-serve): install `pip install mpl-starter` "
+            "(MIT), work the HustleHack resources, and resubmit with "
+            "organization and work-email details to escalate."
+        )
+
+    # --- 4.50x value-multiplier gate for automated proposal drafts ---
+    value = signals.estimated_value_usd
+    cost = signals.estimated_delivery_cost_usd
+    if value and cost and value > 0 and cost > 0:
+        multiplier: Optional[float] = round(value / cost, 4)
+        gate = "passed" if multiplier >= MULTIPLIER_GATE else "failed"
+    else:
+        multiplier = None
+        gate = "not_evaluated"
+    proposal_draft_allowed = route_band == "enterprise" and gate == "passed"
+
+    return {
+        "lead_tier": lead_tier,
+        "priority_score": score,
+        "next_step_cta": next_step_cta,
+        "scoring_version": SCORING_VERSION,
+        "score_breakdown": breakdown.events,
+        "route_track": route_track,
+        "route_band": route_band,
+        "route_url": route_url,
+        "enterprise_threshold": ENTERPRISE_THRESHOLD,
+        "escalation_queue": escalation_queue,
+        "value_multiplier": multiplier,
+        "multiplier_gate": gate,
+        "multiplier_gate_threshold": MULTIPLIER_GATE,
+        "proposal_draft_allowed": proposal_draft_allowed,
+        # Zero-trust canon: drafting may be automated, sending never is.
+        "approval_required_for_outbound": True,
+    }
+
+
+def scoring_rules() -> Dict[str, Any]:
+    """Public, PII-free description of the live scoring contract."""
+    return {
+        "scoring_version": SCORING_VERSION,
+        "enterprise_threshold": ENTERPRISE_THRESHOLD,
+        "warm_threshold": WARM_THRESHOLD,
+        "multiplier_gate_threshold": MULTIPLIER_GATE,
+        "routes": [
+            {
+                "band": "enterprise",
+                "min_score": ENTERPRISE_THRESHOLD,
+                "track": "enterprise-b2b",
+                "url": "/consult",
+                "escalation_queue": "b2b-escalation",
+            },
+            {
+                "band": "warm",
+                "min_score": WARM_THRESHOLD,
+                "track": "developer",
+                "url": "/hustlehack/resources",
+                "escalation_queue": "morning-priority",
+            },
+            {
+                "band": "self-serve",
+                "min_score": 0,
+                "track": "developer",
+                "url": "/hustlehack/resources",
+                "escalation_queue": "none",
+            },
+        ],
+        "rules": RULE_CATALOG,
+        "approval_required_for_outbound": True,
+    }

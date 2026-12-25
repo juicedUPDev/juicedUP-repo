@@ -1,0 +1,90 @@
+# B2B Lead-Scoring Router v1
+
+Plan → design → build → test → optimize for the ejesse.com / juicedUP /
+HustleHack ecosystem map (`B2B_Lead_Scoring_Automation`, 2026-12-23).
+Canon preserved exactly:
+
+- **≥100 pts → Enterprise B2B track → `/consult`** + `b2b-escalation` queue
+- **<100 pts → Developer track → `/hustlehack/resources`**
+  (60–99 warm → `morning-priority` queue; <60 self-serve)
+- **≥4.50x value multiplier** required before an automated enterprise
+  proposal *draft* is allowed
+- **Zero-trust:** drafting may be automated, sending never is —
+  `approval_required_for_outbound` is always `true`
+
+## What was wrong before (audit, 2026-12-25, production `76bf027`)
+
+1. The live scorer started every lead at 50, capped at 100, and called
+   **≥80** enterprise — so the map's ≥100 gate was unreachable as a real
+   threshold and weak leads scored 50+.
+2. No explanation: a score with no rule trace, no route, no queue, no gate.
+3. `GET /api/v1/consultations` and `/{id}` were public — anyone could list
+   every lead's query/topic. Contact email was filtered, the brief was not.
+4. No idempotency: a retried submit created a duplicate lead.
+5. Intake captured no role/company-size/timeline, so fit was guesswork.
+
+## Design
+
+- `backend/lead_scoring.py` — pure, deterministic, no I/O. Score =
+  **Fit + Intent + Velocity − Risk**, floored at 0, uncapped. Every point is
+  a named `ScoreEvent` in `score_breakdown`; the breakdown sums to the score.
+- `POST /api/v1/consultations` — same endpoint, backward compatible. New
+  optional signals: `role`, `company_size`, `timeline`, `source_channel`,
+  `signals_24h`, `estimated_value_usd`, `estimated_delivery_cost_usd`
+  (self-reported in v1, bounded, capped contribution). Response adds
+  `scoring_version`, `score_breakdown`, `route_track/band/url`,
+  `escalation_queue`, `value_multiplier`, `multiplier_gate`,
+  `proposal_draft_allowed`. `lead_tier`/`priority_score`/`next_step_cta`
+  keep their names; `priority_score` is now points, not a /100 grade.
+- `GET /api/v1/lead-scoring/rules` — public, PII-free scoring contract.
+- Lead read-back (`GET /api/v1/consultations*`, legacy `/history`) is
+  admin-only and **fails closed**: set a dedicated `LEADS_API_KEY` in the
+  deploy environment (never reuse sync/chat/rollback keys), then send
+  `X-API-Key` or `Authorization: Bearer …`. Unset → 503, wrong → 401.
+- `Idempotency-Key` header: same key + payload returns the original record;
+  same key + different payload → 409. Works on Firestore and in-memory
+  because the record ID is derived from the key hash.
+- Storage unchanged (Firestore when configured, bounded in-memory else) —
+  no new infra, no migration. Postgres/pgvector stays a Phase-2 decision
+  behind the same `LeadSignals`/`score_lead` contract.
+- `/consult` form now asks optional role/company-size/timeline and shows
+  the score, gate, route, and the why-breakdown to the submitter.
+
+## Calibration (measured against the shipped rules)
+
+| Archetype | Score | Route |
+|---|---:|---|
+| Existing enterprise test brief (org + corp email + scale signals) | 105 | enterprise `/consult` |
+| Full enterprise (CTO, 1000+, immediate, 3 signals/24h, $45k/$10k) | 185 | enterprise, gate passed, draft allowed |
+| Org + corporate email, generic brief | 65 | developer warm, morning-priority |
+| Solo freemail, substantive brief | 35 | developer self-serve |
+| No contact, short performance query | 30 | developer self-serve |
+| Disposable email, thin brief | 0 | developer self-serve |
+
+Scoring cost: ~21 µs/lead locally (10k scores ≈ 0.21 s) — no caching needed.
+
+## Test
+
+`tests/unit/test_lead_scoring.py` covers the 100-pt gate, warm/self-serve
+bands, breakdown-sum invariant, disposable-email floor, 4.50x gate
+(pass/fail/not-evaluated), public rules endpoint, contact-detail redaction,
+fail-closed admin read-back, idempotency dedupe/conflict, and input bounds.
+Full suite: **134 passed** (2026-12-25). The self-heal B2B funnel check now
+verifies the canon constants in `backend/lead_scoring.py`.
+
+## Optimize next (Phase 2, in priority order)
+
+1. **Server-side velocity:** replace self-reported `signals_24h` with real
+   Signal events (form, prompt render, API, video click-through) keyed by
+   email/domain identity resolution; decay intent after 14/30 days.
+2. **Alerts:** ≥100-pt leads currently land in `b2b-escalation` on the
+   record; wire that queue to the 6:00 AM summary + an immediate ping
+   (channel choice is Juice's: email vs chat).
+3. **Override loop:** log Juice's accept/override per lead; tune rule
+   weights when override rate climbs. Re-score is free (pure function).
+4. **Proposal drafting:** only behind `proposal_draft_allowed`, draft-only,
+   human approval recorded before any send.
+5. **Data store:** move Lead/Signal/ScoreEvent to Postgres+pgvector when
+   signal volume justifies it; keep Firestore as edge, never a second truth.
+6. **Abuse:** rate-limit public intake per IP/email domain; extend the
+   disposable-domain list from observed abuse only.
