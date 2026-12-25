@@ -372,7 +372,7 @@ def _store_consultation(record: Dict[str, Any]) -> Dict[str, Any]:
         service = FirestoreService("consultations")
         record_with_mode = {**record, "mode": "firestore"}
         return service.create(record["id"], record_with_mode)
-    except RuntimeError:
+    except Exception:  # any Firestore failure falls back to in-memory
         _evict_bounded(CONSULTATIONS, SEED_CONSULTATION_IDS)
         CONSULTATIONS[record["id"]] = record
         return record
@@ -381,14 +381,14 @@ def _store_consultation(record: Dict[str, Any]) -> Dict[str, Any]:
 def _get_consultation_by_id(consultation_id: str) -> Optional[Dict[str, Any]]:
     try:
         return FirestoreService("consultations").get(consultation_id)
-    except RuntimeError:
+    except Exception:  # any Firestore failure falls back to in-memory
         return CONSULTATIONS.get(consultation_id)
 
 
 def _list_consultations(skip: int = 0, limit: int = 10) -> List[Dict[str, Any]]:
     try:
         return FirestoreService("consultations").list(skip=skip, limit=limit)
-    except RuntimeError:
+    except Exception:  # any Firestore failure falls back to in-memory
         ordered = sorted(
             CONSULTATIONS.values(), key=lambda item: item["created_at"], reverse=True
         )
@@ -398,7 +398,7 @@ def _list_consultations(skip: int = 0, limit: int = 10) -> List[Dict[str, Any]]:
 def _count_consultations() -> int:
     try:
         return FirestoreService("consultations").count()
-    except RuntimeError:
+    except Exception:  # any Firestore failure falls back to in-memory
         return len(CONSULTATIONS)
 
 
@@ -407,7 +407,7 @@ def _store_submission(record: Dict[str, Any]) -> Dict[str, Any]:
         service = FirestoreService("submissions")
         record_with_mode = {**record, "mode": "firestore"}
         return service.create(record["id"], record_with_mode)
-    except RuntimeError:
+    except Exception:  # any Firestore failure falls back to in-memory
         _evict_bounded(SUBMISSIONS, SEED_SUBMISSION_IDS)
         SUBMISSIONS[record["id"]] = record
         return record
@@ -416,7 +416,7 @@ def _store_submission(record: Dict[str, Any]) -> Dict[str, Any]:
 def _get_submission_by_id(submission_id: str) -> Optional[Dict[str, Any]]:
     try:
         return FirestoreService("submissions").get(submission_id)
-    except RuntimeError:
+    except Exception:  # any Firestore failure falls back to in-memory
         return SUBMISSIONS.get(submission_id)
 
 
@@ -424,7 +424,7 @@ def _store_prompt(record: Dict[str, Any]) -> Dict[str, Any]:
     try:
         service = FirestoreService("prompts")
         return service.create(record["id"], record)
-    except RuntimeError:
+    except Exception:  # any Firestore failure falls back to in-memory
         PROMPTS[record["id"]] = record
         return record
 
@@ -432,14 +432,14 @@ def _store_prompt(record: Dict[str, Any]) -> Dict[str, Any]:
 def _get_prompt_by_id(prompt_id: str) -> Optional[Dict[str, Any]]:
     try:
         return FirestoreService("prompts").get(prompt_id)
-    except RuntimeError:
+    except Exception:  # any Firestore failure falls back to in-memory
         return PROMPTS.get(prompt_id)
 
 
 def _list_prompts() -> List[Dict[str, Any]]:
     try:
         return FirestoreService("prompts").list(skip=0, limit=100)
-    except RuntimeError:
+    except Exception:  # any Firestore failure falls back to in-memory
         return list(PROMPTS.values())
 
 
@@ -467,7 +467,7 @@ def _dispatch_enterprise_alert(record: Dict[str, Any]) -> None:
         FirestoreService("consultations").create(
             record["id"], {**updated, "mode": "firestore"}
         )
-    except RuntimeError:
+    except Exception:  # any Firestore failure falls back to in-memory
         pass  # in-memory mode: CONSULTATIONS update above is the record
 
 
