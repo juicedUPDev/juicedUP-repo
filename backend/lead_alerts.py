@@ -40,7 +40,18 @@ _SMTP_TIMEOUT = 10
 
 def build_alert_payload(record: Mapping[str, Any]) -> Dict[str, Any]:
     """Actionable alert payload for Juice's own destination systems."""
+    org = record.get("organization") or "Unknown organization"
+    contact = record.get("contact_email") or "no contact email"
+    brief = (record.get("query") or "").strip()
+    if len(brief) > 240:
+        brief = brief[:237] + "..."
     return {
+        # IFTTT "Receive a web request" ingredients (no filter code needed):
+        # Value1 = headline, Value2 = contact, Value3 = brief excerpt.
+        # Full structured payload follows for JSON-payload triggers.
+        "value1": f"{record.get('priority_score')} pts enterprise lead — {org}",
+        "value2": f"{contact} ({record.get('role') or 'role n/a'})",
+        "value3": f"{record.get('topic')}: {brief}",
         "event": ALERT_EVENT,
         "lead_id": record.get("id"),
         "created_at": record.get("created_at"),
