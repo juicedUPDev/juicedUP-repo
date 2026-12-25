@@ -4,8 +4,10 @@ Channels are configured by environment, never hard-coded:
   * Webhook:  LEAD_ALERT_WEBHOOK_URL (+ optional LEAD_ALERT_WEBHOOK_SECRET
     for an HMAC-SHA256 `X-Ejesse-Signature` header). Works with Zapier,
     IFTTT, Slack/Discord incoming webhooks, HubSpot workflows, etc.
-  * Email:    LEAD_ALERT_EMAIL_TO + SMTP_HOST / SMTP_USER / SMTP_PASSWORD
-    (+ optional SMTP_PORT, default 587 STARTTLS; SMTP_FROM).
+  * Email:    LEAD_ALERT_EMAIL_TO + RESEND_API_KEY (HTTPS API, preferred;
+    works where outbound SMTP ports are blocked, e.g. Render free tier;
+    optional RESEND_FROM, default onboarding@resend.dev) or SMTP_HOST /
+    SMTP_USER / SMTP_PASSWORD (+ optional SMTP_PORT, SMTP_FROM).
 
 Design rules:
   * Alerts never block or fail intake. Dispatch runs in a background task
@@ -143,21 +145,13 @@ def _send_email(
     sleep: Callable[[float], None],
 ) -> Dict[str, Any]:
     to_addr = (env.get("LEAD_ALERT_EMAIL_TO") or "").strip()
-    from_addr = (env.get("SMTP_FROM") or env.get("SMTP_USER") or "").strip()
     org = payload.get("organization") or "Unknown organization"
-    message = EmailMessage()
-    message["Subject"] = (
-        f"[ejesse] Enterprise lead {payload.get('priority_score')} pts — {org}"
-    )
-    message["From"] = from_addr
-    message["To"] = to_addr
-    if payload.get("contact_email"):
-        message["Reply-To"] = str(payload["contact_email"])
+    subject = f"[ejesse] Enterprise lead {payload.get('priority_score')} pts — {org}"
     why = "\n".join(
         f"  {e.get('points', 0):+d} {e.get('explanation', '')}"
         for e in payload.get("score_breakdown", [])
     )
-    message.set_content(
+    body = (
         "A lead crossed the >=100-pt enterprise gate on ejesse.com.\n\n"
         f"Lead: {payload.get('lead_id')}  Score: {payload.get('priority_score')} pts\n"
         f"Organization: {org}\n"
@@ -173,6 +167,16 @@ def _send_email(
         "Next: human review in the b2b-escalation queue. Nothing sends "
         "without your approval.\n"
     )
+    if (env.get("RESEND_API_KEY") or "").strip():
+        return _send_email_resend(payload, env, subject, body, sleep)
+    from_addr = (env.get("SMTP_FROM") or env.get("SMTP_USER") or "").strip()
+    message = EmailMessage()
+    message["Subject"] = subject
+    message["From"] = from_addr
+    message["To"] = to_addr
+    if payload.get("contact_email"):
+        message["Reply-To"] = str(payload["contact_email"])
+    message.set_content(body)
     last_error = ""
     for attempt in range(1, _MAX_ATTEMPTS + 1):
         try:
@@ -190,13 +194,58 @@ def _send_email(
     }
 
 
+def _send_email_resend(payload, env, subject, body, sleep):
+    """Email via Resend HTTPS API (port 443; SMTP ports may be blocked)."""
+    api_key = (env.get("RESEND_API_KEY") or "").strip()
+    to_addr = (env.get("LEAD_ALERT_EMAIL_TO") or "").strip()
+    from_addr = (env.get("RESEND_FROM") or "onboarding@resend.dev").strip()
+    data = {
+        "from": from_addr,
+        "to": [to_addr],
+        "subject": subject,
+        "text": body,
+    }
+    if payload.get("contact_email"):
+        data["reply_to"] = str(payload["contact_email"])
+    request = urllib.request.Request(
+        "https://api.resend.com/emails",
+        data=json.dumps(data).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+        },
+        method="POST",
+    )
+    last_error = ""
+    for attempt in range(1, _MAX_ATTEMPTS + 1):
+        try:
+            with urllib.request.urlopen(request, timeout=_HTTP_TIMEOUT) as resp:
+                if 200 <= int(resp.status) < 300:
+                    return {"channel": "email", "status": "sent", "attempts": attempt}
+                last_error = f"HTTP {resp.status}"
+        except urllib.error.HTTPError as exc:
+            detail = exc.read()[:160].decode("utf-8", "replace")
+            last_error = f"HTTP {exc.code}: {detail}"[:200]
+        except Exception as exc:
+            last_error = f"{type(exc).__name__}: {exc}"[:200]
+        if attempt < _MAX_ATTEMPTS:
+            sleep(_BACKOFF_SECONDS[attempt - 1])
+    return {
+        "channel": "email",
+        "status": "failed",
+        "attempts": _MAX_ATTEMPTS,
+        "error": last_error,
+    }
+
+
 def configured_channels(env: Mapping[str, str]) -> List[str]:
     channels = []
     if (env.get("LEAD_ALERT_WEBHOOK_URL") or "").strip():
         channels.append("webhook")
     if (env.get("LEAD_ALERT_EMAIL_TO") or "").strip() and (
-        env.get("SMTP_HOST") or ""
-    ).strip():
+        (env.get("RESEND_API_KEY") or "").strip()
+        or (env.get("SMTP_HOST") or "").strip()
+    ):
         channels.append("email")
     return channels
 
@@ -219,7 +268,7 @@ def dispatch_alert(
             "alerted_at": None,
             "alert_detail": (
                 "No alert channel configured: set LEAD_ALERT_WEBHOOK_URL "
-                "or LEAD_ALERT_EMAIL_TO + SMTP_* in the deploy environment."
+                "or LEAD_ALERT_EMAIL_TO + RESEND_API_KEY/SMTP_* in the deploy environment."
             ),
         }
     payload = build_alert_payload(record)
