@@ -651,7 +651,7 @@
     </section>
 
     <!-- Inline Rollback Ledger Strip (always visible alongside footer/release info) -->
-    <section class="rollback-strip" aria-label="Release Ledger and Rollback Status">
+    <section id="rollback-strip" class="rollback-strip" aria-label="Release Ledger and Rollback Status">
       <div>
         <div class="kicker">RELEASE PROVENANCE &amp; AIR-GAP RECOVERY</div>
         <div class="mono small-muted">
@@ -696,7 +696,7 @@
         </form>
       </div>
       <p class="inspector-summary">
-        <strong>Layer 1</strong> instantly restores any SHA-256 Air-Gap State Snapshot.
+        <strong>Layer 1</strong> replays a SHA-256 Air-Gap snapshot selection in this browser only — it does not roll back synced card data or shared state.
         <strong>Layer 2</strong> previews or executes a Render / Vercel / Git <code>last-known-good</code> release rollback.
       </p>
       <div class="dossier-sections">

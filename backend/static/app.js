@@ -874,7 +874,10 @@
       try {
         const res = await fetch("/api/v1/console/snapshots", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "X-Snapshot-Owner": localStorage.getItem("ejesse-snapshot-owner") || "",
+          },
           body: JSON.stringify({ label: "Homepage Console Deck Capture" }),
         });
         const data = await res.json();
@@ -883,6 +886,7 @@
           return;
         }
         const s = data.snapshot || {};
+        if (data.owner_token) localStorage.setItem("ejesse-snapshot-owner", data.owner_token);
         showConsoleStatus(
           `${data.status}: ${s.id} (SHA-256 ${String(s.sha256 || "").slice(0, 12)}) · Total snapshots: ${data.total}`
         );
@@ -899,10 +903,10 @@
       rollbackBtn.disabled = true;
       try {
         const [snapRes, relRes] = await Promise.all([
-          fetch("/api/v1/console/rollback", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ layer: "airgap_snapshot" }),
+          fetch("/api/v1/console/rollback/targets", {
+            headers: {
+              "X-Snapshot-Owner": localStorage.getItem("ejesse-snapshot-owner") || "",
+            },
           }),
           fetch("/api/v1/console/rollback", {
             method: "POST",
@@ -917,9 +921,11 @@
         ]);
         const snapData = await snapRes.json();
         const relData = await relRes.json();
-        const sId = snapData.restored_snapshot?.id || "baseline";
+        const latest = (snapData.airgap_snapshots || [])[0];
         showConsoleStatus(
-          `Layer 1 (${snapData.status}): Restored ${sId}\nLayer 2 (${relData.status}): ${relData.action || ""}`
+          `Layer 1 preview only: latest visible snapshot ${latest?.id || "none"} ` +
+            `(selection replay happens in the full console; nothing restored here)\n` +
+            `Layer 2 (${relData.status}): ${relData.action || ""}`
         );
       } catch (err) {
         showConsoleStatus(`Rollback preview error: ${err.message || err}`);

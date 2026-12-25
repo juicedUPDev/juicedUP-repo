@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import re
-
-from fastapi.testclient import TestClient
+import sys
+import types
 
 from backend.app import app
 from backend.data.periodic_table_72 import (
@@ -14,6 +14,7 @@ from backend.data.periodic_table_72 import (
     PTOAI_72_ELEMENTS,
     compute_ptoai72_summary,
 )
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 
@@ -144,7 +145,11 @@ def test_trilayer_sync_dry_run_and_auth_guards(monkeypatch):
     )
     assert bad.status_code == 401
 
-    # Valid key captures SNAP-* before live sync
+    # Valid key captures SNAP-* before live sync (adapter stubbed: no live I/O)
+    fake = types.ModuleType("sync_hustlehack_cards")
+    calls = []
+    fake.run_sync = lambda: calls.append("sync") or {"stubbed": True}
+    monkeypatch.setitem(sys.modules, "sync_hustlehack_cards", fake)
     authed = client.post(
         "/api/v1/console/sync",
         json={"mode": "execute_live_sync"},
@@ -154,11 +159,25 @@ def test_trilayer_sync_dry_run_and_auth_guards(monkeypatch):
     authed_body = authed.json()
     assert authed_body["status"] == "LIVE_SYNC_COMPLETED"
     assert authed_body["snapshot"]["id"].startswith("SNAP-")
+    assert calls == ["sync"]
+    assert authed_body["live_result"]["cards_sync"] == {"stubbed": True}
+
+    # Adapter failure is reported honestly, snapshot preserved
+    fake.run_sync = lambda: (_ for _ in ()).throw(RuntimeError("boom"))
+    deferred = client.post(
+        "/api/v1/console/sync",
+        json={"mode": "execute_live_sync"},
+        headers={"X-API-Key": "test-sync-secret"},
+    )
+    assert deferred.json()["status"] == "LIVE_SYNC_DEFERRED"
+    assert deferred.json()["snapshot"]["id"].startswith("SNAP-")
 
 
 def test_snapshots_and_dual_layer_rollback(monkeypatch):
+    owner = {"X-Snapshot-Owner": "owner-a-token"}
     snap_res = client.post(
         "/api/v1/console/snapshots",
+        headers=owner,
         json={
             "label": "Test Console Snapshot",
             "active_reactor": "He",
@@ -170,16 +189,35 @@ def test_snapshots_and_dual_layer_rollback(monkeypatch):
     snap_id = snap_res.json()["snapshot"]["id"]
     assert snap_id.startswith("SNAP-")
 
-    targets = client.get("/api/v1/console/rollback/targets")
+    targets = client.get("/api/v1/console/rollback/targets", headers=owner)
     assert targets.status_code == 200
     assert any(s["id"] == snap_id for s in targets.json()["airgap_snapshots"])
 
+    # Another owner cannot see or restore it; no implicit latest target
+    other = {"X-Snapshot-Owner": "owner-b-token"}
+    other_targets = client.get("/api/v1/console/rollback/targets", headers=other)
+    assert not any(s["id"] == snap_id for s in other_targets.json()["airgap_snapshots"])
+    denied = client.post(
+        "/api/v1/console/rollback",
+        headers=other,
+        json={"layer": "airgap_snapshot", "snapshot_id": snap_id},
+    )
+    assert denied.status_code == 404
+    implicit = client.post(
+        "/api/v1/console/rollback",
+        headers=owner,
+        json={"layer": "airgap_snapshot"},
+    )
+    assert implicit.status_code == 422
+
     restored = client.post(
         "/api/v1/console/rollback",
+        headers=owner,
         json={"layer": "airgap_snapshot", "snapshot_id": snap_id},
     )
     assert restored.status_code == 200
-    assert restored.json()["status"] == "SNAPSHOT_RESTORED"
+    assert restored.json()["status"] == "SNAPSHOT_SELECTION_RESTORED"
+    assert restored.json()["scope"] == "selection_replay_only"
     assert restored.json()["restored_snapshot"]["id"] == snap_id
 
     preview = client.post(
@@ -203,6 +241,15 @@ def test_snapshots_and_dual_layer_rollback(monkeypatch):
         json={"layer": "release", "target": "git", "execute": True},
     )
     assert unconfigured.status_code == 503
+
+    # Sync credential alone never authorizes release rollback
+    monkeypatch.setenv("SYNC_API_KEY", "sync-only-secret")
+    sync_only = client.post(
+        "/api/v1/console/rollback",
+        json={"layer": "release", "target": "git", "execute": True},
+        headers={"X-API-Key": "sync-only-secret"},
+    )
+    assert sync_only.status_code == 503
 
     monkeypatch.setenv("ROLLBACK_API_KEY", "rb-secret")
     denied = client.post(
@@ -232,3 +279,13 @@ def test_console_html_pages_and_csp_hygiene():
 
     console_head = client.head("/console")
     assert console_head.status_code == 200
+
+
+def test_element_limit_aligned_at_72():
+    res = client.post(
+        "/api/v1/console/snapshots",
+        headers={"X-Snapshot-Owner": "limit-owner"},
+        json={"label": "All 72", "staged_elements": list(range(1, 73))},
+    )
+    assert res.status_code == 200
+    assert len(res.json()["snapshot"]["staged_elements"]) == 72

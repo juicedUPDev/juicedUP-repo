@@ -1363,6 +1363,16 @@ def _build_reality_sdk_snippets(
     formula = " · ".join(f"{el['atomic_number']}:{el['symbol']}" for el in staged)
     project_lit = gcp_project_id or "<GCP_PROJECT_ID>"
     model_id = reactor["model_id"]
+    # Encode every interpolated value as a source-language string literal.
+    contents_lit = json.dumps(f"Simulate [{formula}] ({allotrope['id']}) for: {goal}")
+    system_lit = json.dumps(
+        f"S-Synthesis-710.PeriodicTableAIExplorer | Elements={symbols}"
+    )
+    goal_lit = json.dumps(goal)
+    ts_system_lit = json.dumps(
+        f"S-Synthesis-710.PeriodicTableAIExplorer [{','.join(symbols)}]"
+    )
+    part_lit = json.dumps(f"[{formula}] {goal}")
 
     python_genai = (
         '"""Reality-Modeling Synthesis (google-genai) — ejesse Console."""\n'
@@ -1371,10 +1381,10 @@ def _build_reality_sdk_snippets(
         "from google.genai import types\n\n"
         'client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])\n'
         "response = client.models.generate_content(\n"
-        f'    model="{model_id}",\n'
-        f'    contents="Simulate [{formula}] ({allotrope["id"]}) for: {goal}",\n'
+        f"    model={json.dumps(model_id)},\n"
+        f"    contents={contents_lit},\n"
         "    config=types.GenerateContentConfig(\n"
-        f'        system_instruction="S-Synthesis-710.PeriodicTableAIExplorer | Elements={symbols}",\n'
+        f"        system_instruction={system_lit},\n"
         f'        temperature={0.1 if allotrope["id"] == "DIAMOND_LOCKED" else 0.3},\n'
         "    ),\n"
         ")\n"
@@ -1384,9 +1394,9 @@ def _build_reality_sdk_snippets(
         'import { generateText } from "ai";\n\n'
         f"// Reality-Modeling Compound: {formula} | Allotrope: {allotrope['id']}\n"
         "const { text } = await generateText({\n"
-        '  model: "google/gemini-3.8-flash",\n'
-        f'  system: "S-Synthesis-710.PeriodicTableAIExplorer [{",".join(symbols)}]",\n'
-        f'  prompt: "{goal}",\n'
+        f"  model: {json.dumps('google/' + model_id)},\n"
+        f"  system: {ts_system_lit},\n"
+        f"  prompt: {goal_lit},\n"
         "});\n"
         "console.log(text);\n"
     )
@@ -1395,13 +1405,14 @@ def _build_reality_sdk_snippets(
         "import vertexai\n"
         "from google.genai import types as genai_types\n"
         "from vertexai import types\n\n"
-        f'client = vertexai.Client(project="{project_lit}", location="{gcp_location}")\n'
+        f"client = vertexai.Client(project={json.dumps(project_lit)}, "
+        f"location={json.dumps(gcp_location)})\n"
         "prompt = types.Prompt(\n"
         "    prompt_data=types.PromptData(\n"
-        f'        model="{model_id}",\n'
+        f"        model={json.dumps(model_id)},\n"
         "        contents=[\n"
         "            genai_types.Content(\n"
-        f'                parts=[genai_types.Part(text="[{formula}] {goal}")]\n'
+        f"                parts=[genai_types.Part(text={part_lit})]\n"
         "            )\n"
         "        ],\n"
         "    )\n"

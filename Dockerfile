@@ -21,6 +21,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY --chown=appuser:appuser src/ src/
 COPY --chown=appuser:appuser backend/ backend/
 COPY --chown=appuser:appuser .release/ .release/
+COPY --chown=appuser:appuser scripts/rollback.py scripts/sync_hustlehack_cards.py scripts/
 
 USER appuser
 
