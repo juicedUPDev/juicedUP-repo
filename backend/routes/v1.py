@@ -16,14 +16,14 @@ from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Query, st
 from pydantic import BaseModel, Field, field_validator
 
 try:
+    from backend import lead_store
     from backend.config import FirestoreService
     from backend.lead_alerts import configured_channels, dispatch_alert
-    from backend import lead_store
     from backend.lead_scoring import LeadSignals, score_lead, scoring_rules
 except ImportError:  # pragma: no cover - flat backend/ import layout
+    import lead_store
     from config import FirestoreService
     from lead_alerts import configured_channels, dispatch_alert
-    import lead_store
     from lead_scoring import LeadSignals, score_lead, scoring_rules
 
 v1_router = APIRouter(prefix="/api/v1", tags=["v1"])
