@@ -42,11 +42,13 @@ Canon preserved exactly:
   deploy environment (never reuse sync/chat/rollback keys), then send
   `X-API-Key` or `Authorization: Bearer …`. Unset → 503, wrong → 401.
 - `Idempotency-Key` header: same key + payload returns the original record;
-  same key + different payload → 409. Works on Firestore and in-memory
+  same key + different payload → 409. Works on Postgres and in-memory
   because the record ID is derived from the key hash.
-- Storage unchanged (Firestore when configured, bounded in-memory else) —
-  no new infra, no migration. Postgres/pgvector stays a Phase-2 decision
-  behind the same `LeadSignals`/`score_lead` contract.
+- Storage: **Neon Postgres is live** (2026-12-26, PR #114, production
+  `d6009d5`). When `DATABASE_URL` is set, leads persist durably in Neon
+  (`mode: "postgres"`, verified with a test consultation 2026-12-26) with
+  alert outcome written back to the row; bounded in-memory is fallback
+  only when no database is configured. See [PROCESS_DAG.md](PROCESS_DAG.md).
 - `/consult` form now asks optional role/company-size/timeline and shows
   the score, gate, route, and the why-breakdown to the submitter.
 
@@ -83,13 +85,18 @@ verifies the canon constants in `backend/lead_scoring.py`.
    retries, outcome recorded on the lead (`alert_status`
    queued/sent/failed/not_configured) and listed for admins at
    `GET /api/v1/lead-scoring/alerts`. Intake never blocks on alerts;
-   idempotent replays never re-alert. Remaining: pick a destination
-   and set its env vars in Render.
+   idempotent replays never re-alert. **Destinations are live**
+   (2026-12-25): Resend HTTPS email from `alerts@ejesse.com` (domain
+   verified in Resend) + IFTTT push (applet `ejesse enterprise lead
+   alert`), both verified end-to-end with a 180-pt test lead. Gmail SMTP
+   cannot work from Render's free tier (outbound SMTP ports blocked), so
+   Resend is the email leg.
 3. **Override loop:** log Juice's accept/override per lead; tune rule
    weights when override rate climbs. Re-score is free (pure function).
 4. **Proposal drafting:** only behind `proposal_draft_allowed`, draft-only,
    human approval recorded before any send.
-5. **Data store:** move Lead/Signal/ScoreEvent to Postgres+pgvector when
-   signal volume justifies it; keep Firestore as edge, never a second truth.
+5. **Data store (done for leads):** Neon Postgres lead store is live
+   (above). Remaining Phase-2 work: Signal/ScoreEvent tables and
+   pgvector when signal volume justifies it; never a second truth.
 6. **Abuse:** rate-limit public intake per IP/email domain; extend the
    disposable-domain list from observed abuse only.

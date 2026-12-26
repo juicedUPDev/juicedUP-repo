@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-blue.svg)](.python-version)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.128-009688.svg)](backend/app.py)
-[![Release v2.1.0](https://img.shields.io/badge/Version-2.1.0-informational.svg)](.release/current.json)
+[![Release v2.2.0](https://img.shields.io/badge/Version-2.2.0-informational.svg)](.release/current.json)
 
 Production FastAPI web portal and REST API for **[ejesse.com](https://ejesse.com)**, engineered and maintained by **Jesse Campbell** (renamed *LEROY* (originally scaffolded as *Maypo*) under `juicedUPDev/juicedUP-repo`).
 
@@ -17,9 +17,9 @@ It serves the SHA-256-verified **Master Prompt Library** (389 canonical prompts,
   - Web UI & interactive Prompt Studio (`/`) with CDN `Cache-Control` headers, native `<dialog>`, light/dark system theme, and JSON-LD metadata.
   - Full Master Prompt Library search, filter, stats, and server-side `{{variable}}` template rendering (`/api/prompts/*`).
   - Release provenance & health endpoints (`/health`, `/api/release`), plus `/robots.txt`, `/sitemap.xml`, and `/favicon.ico`.
-- **Optional Firestore persistence (`/api/v1/*`):**
-  - When `FIREBASE_CREDENTIALS_PATH` (or GCP ADC) is configured, consultations and submissions persist to Cloud Firestore (`mode: "firestore"`).
-  - Without Firestore credentials, `/api/v1/*` runs in deterministic in-memory reference mode (`mode: "reference-memory"`).
+- **Durable lead persistence (`/api/v1/*`):**
+  - When `DATABASE_URL` is configured, consultations/leads persist to Neon Postgres (`mode: "postgres"`, live in production since 2026-12-26).
+  - Without a database, `/api/v1/*` falls back to deterministic in-memory reference mode (`mode: "reference-memory"`).
 - **Auth-gated Gemini streaming (`/api/chat/*`):**
   - Uses the official `google-genai` SDK with strict model allowlisting, Pydantic payload bounds, and per-IP rate limiting (`CHAT_RATE_LIMIT_PER_MINUTE`).
   - **Fail-closed:** if `GEMINI_API_KEY` is set without `CHAT_API_KEY`, `/api/chat/*` returns `HTTP 503` to prevent unauthorized billing spend. When `GEMINI_API_KEY` is unset, endpoints return an explicit deterministic `mode: "demo"` response.
@@ -104,6 +104,8 @@ bandit -r backend/ src/ scripts/ -ll
 ## Documentation & Ecosystem Links
 
 - [Architecture Overview](ARCHITECTURE.md)
+- [Process DAG — Live vs Planned](docs/PROCESS_DAG.md)
+- [Lead Scoring Canon](docs/LEAD_SCORING.md)
 - [Release & Rollback Runbook](docs/ROLLBACK.md)
 - [Security Policy](SECURITY.md)
 - [Vercel Deployment Notes](VERCEL_DEPLOYMENT.md)

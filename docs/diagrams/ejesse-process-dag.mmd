@@ -1,0 +1,50 @@
+flowchart LR
+  subgraph DEMAND["DEMAND"]
+    A[JuicedUP<br/>creates demand]
+  end
+  subgraph QUALIFY["QUALIFY"]
+    B[HustleHack<br/>qualifies + educates<br/>138 cards]
+    H[Developer track<br/>/hustlehack/resources]
+    W[Warm 60-99<br/>morning-priority queue]
+    S[Self-serve <60<br/>developer resources]
+  end
+  subgraph CONVERT["CONVERT + GOVERN - ejesse.com"]
+    D[Lead intake<br/>/consult - 389 prompts]
+    E[Score lead<br/>Fit + Intent + Velocity - Risk]
+    F{Score >= 100?}
+    G[Enterprise B2B track<br/>/consult + b2b-escalation]
+    I{Value >= 4.50x?}
+    J[Proposal draft allowed<br/>draft only]
+    K[No auto-draft<br/>human review]
+    L[Zero-trust approval<br/>Juice approves outbound]
+    M[Alerts >=100 only<br/>Resend alerts@ejesse.com<br/>+ IFTTT push]
+    O[Consult $250/hr - Audit $2,500<br/>Build from $5,000<br/>Retainer $12,500/mo]
+  end
+  subgraph STORE["SYSTEM OF RECORD"]
+    N[(Neon Postgres<br/>durable lead store<br/>DATABASE_URL)]
+  end
+  A --> D
+  B --> D
+  D --> E
+  E --> F
+  F -- ">=100" --> G
+  F -- "60-99" --> W
+  F -- "<60" --> S
+  W --> H
+  S --> H
+  G --> I
+  G --> M
+  I -- yes --> J
+  I -- no --> K
+  J --> L
+  L --> O
+  E --> N
+  M --> N
+  classDef demand fill:#FFE156,stroke:#12131A,color:#12131A
+  classDef qualify fill:#BFE3FF,stroke:#12131A,color:#12131A
+  classDef convert fill:#FFD9C7,stroke:#FF5C1A,color:#12131A
+  classDef store fill:#CFF5DD,stroke:#1FC16B,color:#12131A
+  class A demand
+  class B,H,W,S qualify
+  class D,E,F,G,I,J,K,L,M,O convert
+  class N store

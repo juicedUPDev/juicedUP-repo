@@ -1,0 +1,110 @@
+# ejesse.com Process DAG
+
+How a lead moves through JuicedUP / HustleHack / ejesse.com. This page is
+split into **Live** (verified in production) and **Planned** (not built yet)
+so the diagram never presents planned work as fact — the same discipline as
+the prompt SST.
+
+## Canon
+
+| Source | What it governs |
+|---|---|
+| [docs/LEAD_SCORING.md](LEAD_SCORING.md) | Lead-scoring canon: gates, bands, calibration |
+| [`GET /api/v1/lead-scoring/rules`](https://ejesse.com/api/v1/lead-scoring/rules) | Live rules: enterprise threshold 100, warm threshold 60, multiplier gate 4.5, outbound approval required |
+| [ARCHITECTURE.md](../ARCHITECTURE.md) | Runtime architecture; prompt SST is `backend/data/prompt_library_master_manifest.json` (SHA-256, 389 prompts) |
+| `docs/diagrams/ejesse-process-dag.mmd` | Mermaid source copy of the Live diagram below |
+
+Canon gates, preserved exactly:
+
+- **>=100 pts -> Enterprise B2B track -> `/consult`** + `b2b-escalation` queue
+- **60-99 pts -> warm -> `morning-priority`** queue, developer track
+- **<60 pts -> self-serve** developer track (`/hustlehack/resources`)
+- **>=4.50x value multiplier** required before an automated enterprise
+  proposal *draft* is allowed
+- **Zero-trust:** drafting may be automated, sending never is —
+  `approval_required_for_outbound` is always `true`
+
+## Live (verified 2026-12-26)
+
+Production `d6009d5`, healthy, 389 prompts. Durable lead store is Neon
+Postgres via `DATABASE_URL` (test consultation returned `mode: "postgres"`,
+2026-12-26); in-memory is fallback only. Enterprise (>=100) alerts are live
+via Resend (`alerts@ejesse.com`) + IFTTT push. Pricing: Consult $250/hr,
+Audit/Architecture Sprint $2,500 fixed, Build Sprint from $5,000, Retainer
+$12,500/mo. HustleHack: 138 cards.
+
+```mermaid
+flowchart LR
+  subgraph DEMAND["DEMAND"]
+    A[JuicedUP<br/>creates demand]
+  end
+  subgraph QUALIFY["QUALIFY"]
+    B[HustleHack<br/>qualifies + educates<br/>138 cards]
+    H[Developer track<br/>/hustlehack/resources]
+    W[Warm 60-99<br/>morning-priority queue]
+    S[Self-serve <60<br/>developer resources]
+  end
+  subgraph CONVERT["CONVERT + GOVERN - ejesse.com"]
+    D[Lead intake<br/>/consult - 389 prompts]
+    E[Score lead<br/>Fit + Intent + Velocity - Risk]
+    F{Score >= 100?}
+    G[Enterprise B2B track<br/>/consult + b2b-escalation]
+    I{Value >= 4.50x?}
+    J[Proposal draft allowed<br/>draft only]
+    K[No auto-draft<br/>human review]
+    L[Zero-trust approval<br/>Juice approves outbound]
+    M[Alerts >=100 only<br/>Resend alerts@ejesse.com<br/>+ IFTTT push]
+    O[Consult $250/hr - Audit $2,500<br/>Build from $5,000<br/>Retainer $12,500/mo]
+  end
+  subgraph STORE["SYSTEM OF RECORD"]
+    N[(Neon Postgres<br/>durable lead store<br/>DATABASE_URL)]
+  end
+  A --> D
+  B --> D
+  D --> E
+  E --> F
+  F -- ">=100" --> G
+  F -- "60-99" --> W
+  F -- "<60" --> S
+  W --> H
+  S --> H
+  G --> I
+  G --> M
+  I -- yes --> J
+  I -- no --> K
+  J --> L
+  L --> O
+  E --> N
+  M --> N
+  classDef demand fill:#FFE156,stroke:#12131A,color:#12131A
+  classDef qualify fill:#BFE3FF,stroke:#12131A,color:#12131A
+  classDef convert fill:#FFD9C7,stroke:#FF5C1A,color:#12131A
+  classDef store fill:#CFF5DD,stroke:#1FC16B,color:#12131A
+  class A demand
+  class B,H,W,S qualify
+  class D,E,F,G,I,J,K,L,M,O convert
+  class N store
+```
+
+## Planned (not live)
+
+These nodes are design intent from the ecosystem blueprint / Phase 2 list in
+[docs/LEAD_SCORING.md](LEAD_SCORING.md). They are **not** in production:
+nurture + re-score loop, Learn / scoring-weight tuning from outcomes,
+quarantine state for spam/junk (today only a disposable-email risk rule),
+human-review manual/nurture/reject branches, approval revise/reject loops,
+won/lost outcome tracking, and any report reading leads from Neon.
+
+```mermaid
+flowchart LR
+  H[Developer track] --> Nurture[Nurture loop<br/>card progress + return visit]
+  Nurture -- re-score --> E[Score lead]
+  Review[Human review] --> Manual[Manual proposal]
+  Review --> Nurture
+  Review --> Quarantine[Quarantine<br/>spam / junk]
+  Approval{Approval} -- revise --> Draft[Proposal draft]
+  Approval -- reject --> Quarantine
+  Outcome[Outcome won / lost] --> Learn[Learn<br/>tune scoring weights]
+  Learn -.-> E
+  Outcome --> Store[(Neon Postgres)]
+```
