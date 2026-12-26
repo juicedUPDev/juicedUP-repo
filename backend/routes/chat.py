@@ -49,8 +49,15 @@ GEMINI_4_MODELS = frozenset(
         "gemini-4-carbon",
         "gemini-4-neon",
         "gemini-4-argon",
+        # No DeepMind model card as of 2026-12-25; kept for continuity,
+        # flagged unverified in backend/data/model_catalog.py.
         "gemini-4-titanium",
+        "gemini-3.8-flash",
+        "gemini-3.7-flash",
+        "gemini-3.6-flash",
+        "gemini-3.5-flash",
         "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
     }
 )
 LEGACY_MODEL_ALIASES: Dict[str, str] = {
