@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Periodic Table of AI Elements and GenAI Stack Architect: stage 17 AI elements into compounds with HH050 f-Block governance, curated presets, and google-genai code synthesis by Jesse Campbell." />
+  <link rel="canonical" href="https://ejesse.com/genai-stack-architect" />
+  <title>Periodic Table of AI Elements (03.GENAI / BIB-710.PT72)</title>
+  <script nonce="{{ csp_nonce }}" src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #faf9f6;
+      --foreground: #171a1f;
+      --card: #ffffff;
+      --border: #e3e0d8;
+      --primary: #0f766e;
+      --accent: #b45309;
+      --muted-foreground: #5f6b7a;
+      --error: #b91c1c;
+      --warning: #d97706;
+      color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #111418;
+        --foreground: #e8eaed;
+        --card: #1a1f26;
+        --border: #2c333d;
+        --primary: #2dd4bf;
+        --accent: #fbbf24;
+        --muted-foreground: #9aa5b1;
+        --error: #f87171;
+        --warning: #fbbf24;
+        color-scheme: dark;
+      }
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-6xl mx-auto px-4 py-5 space-y-5">
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
+      <div>
+        <div class="text-xs font-mono uppercase tracking-wider text-[var(--primary)]">
+          03.GENAI / BIB-710.PT72 · 01.ECO-PTH-003 · GOOGLE GENAI
+        </div>
+        <h1 class="text-xl sm:text-2xl font-bold mt-1">Periodic Table of AI Elements &amp; GenAI Stack Architect</h1>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-mono cursor-pointer">
+          <input id="hh050-toggle" type="checkbox" class="accent-[var(--primary)]" />
+          <span id="hh050-label">HH050 Gate: LOCKED</span>
+        </label>
+        <button id="clear-btn" type="button" class="px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">
+          Clear Stack
+        </button>
+      </div>
+    </header>
+
+    <!-- Presets -->
+    <section class="space-y-2">
+      <div class="text-xs font-mono uppercase text-[var(--muted-foreground)]">Curated AI Compounds (One-Click Presets)</div>
+      <div id="presets-row" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+    </section>
+
+    <!-- Alert -->
+    <div id="gate-alert" class="hidden rounded-lg border border-[var(--error)] bg-[var(--card)] px-4 py-2.5 text-xs text-[var(--error)] font-medium"></div>
+
+    <!-- 4x5 Matrix -->
+    <section class="space-y-3">
+      <div class="hidden md:grid grid-cols-5 gap-2.5 text-xs">
+        <div class="p-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)]"><div class="font-mono text-[var(--primary)] font-bold">G1</div><div class="font-semibold">Reactive</div><div class="text-[var(--muted-foreground)]">BA-01 · Control &amp; Action</div></div>
+        <div class="p-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)]"><div class="font-mono text-[var(--primary)] font-bold">G2</div><div class="font-semibold">Retrieval</div><div class="text-[var(--muted-foreground)]">AA-01 · Search &amp; Memory</div></div>
+        <div class="p-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)]"><div class="font-mono text-[var(--primary)] font-bold">G3</div><div class="font-semibold">Orchestration</div><div class="text-[var(--muted-foreground)]">BA-01/AA-01 · Combining</div></div>
+        <div class="p-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)]"><div class="font-mono text-[var(--primary)] font-bold">G4</div><div class="font-semibold">Validation</div><div class="text-[var(--muted-foreground)]">GA-01 · Safety &amp; Trust</div></div>
+        <div class="p-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)]"><div class="font-mono text-[var(--primary)] font-bold">G5</div><div class="font-semibold">Models</div><div class="text-[var(--muted-foreground)]">AA-01/GA-01 · Core Engines</div></div>
+      </div>
+      <div id="matrix" class="space-y-3"></div>
+    </section>
+
+    <!-- GenAI Synthesizer & Inspector -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="p-4 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-bold">GenAI Compound Synthesizer</h2>
+          <span id="tier-badge" class="text-xs font-mono px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)]">0 elements</span>
+        </div>
+        <div id="staged-bar" class="flex flex-wrap gap-1.5 min-h-[34px] p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs items-center">
+          <span class="text-[var(--muted-foreground)]">Click any element tile to stage your AI compound.</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input id="use-case" type="text" value="Citation-locked enterprise RAG & agent workflow" class="sm:col-span-2 px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs" />
+          <select id="model-select" class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-mono">
+            <option value="gemini-4-carbon">gemini-4-carbon</option>
+            <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
+            <option value="gemini-4-helium">gemini-4-helium</option>
+            <option value="gemini-4-argon">gemini-4-argon</option>
+            <option value="gemini-4-neon">gemini-4-neon</option>
+            <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+            <option value="gemini-3.7-flash">gemini-3.7-flash</option>
+            <option value="gemini-3.6-flash">gemini-3.6-flash</option>
+            <option value="gemini-3.5-flash">gemini-3.5-flash</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+            <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite</option>
+          </select>
+        </div>
+        <div id="warnings" class="space-y-1.5 text-xs"></div>
+        <pre id="code-preview" class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-mono overflow-x-auto whitespace-pre-wrap"></pre>
+      </div>
+
+      <div class="p-4 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 id="insp-title" class="text-sm font-bold">Element Inspector &amp; Bonding Graph</h2>
+          <span id="insp-badge" class="text-xs font-mono px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)]">Select a tile</span>
+        </div>
+        <p id="insp-summary" class="text-xs text-[var(--muted-foreground)]">
+          Click any element in the 4×5 matrix to inspect its HustleHack anchor card, orbital block, active chemical bonds, reference protocols, and unsafe antipatterns.
+        </p>
+        <div id="insp-details" class="grid grid-cols-2 gap-2 text-xs"></div>
+      </div>
+    </section>
+  </div>
+
+  <script nonce="{{ csp_nonce }}">
+    const ROWS = [
+      { row: 1, name: "Row 1: Primitives", routing: "Gemini 4 Hydrogen" },
+      { row: 2, name: "Row 2: Compositions", routing: "Gemini 4 Hydrogen / Carbon" },
+      { row: 3, name: "Row 3: Deployment", routing: "Gemini 4 Argon & Carbon" },
+      { row: 4, name: "Row 4: Emerging", routing: "Gemini 4 Neon" },
+    ];
+    const ELEMENTS = [
+      { n: 1, mass: "1.01", sym: "PR", name: "Prompts", row: 1, col: 1, block: "s-Block", card: "HH005", model: "Gemini 4 Hydrogen", hh050: false, bonds: ["LG", "FC", "RG", "GR"], summary: "Structured instructions and zero-trust XML system registers governing model behavior." },
+      { n: 2, mass: "4.00", sym: "EM", name: "Embeddings", row: 1, col: 2, block: "d-Block", card: "HH002", model: "Gemini 4 Hydrogen", hh050: false, bonds: ["VX", "RG", "SY"], summary: "Dense semantic vector representations powering similarity search and memory indexing." },
+      { n: 3, mass: "6.94", sym: "LG", name: "Large Language Models", row: 1, col: 5, block: "d-Block", card: "HH012", model: "Gemini 4 Carbon", hh050: false, bonds: ["PR", "FC", "RG", "GR"], summary: "General-purpose foundation language models serving as reasoning and generation engines." },
+      { n: 4, mass: "9.01", sym: "FC", name: "Function Calling", row: 2, col: 1, block: "p-Block", card: "HH009", model: "Gemini 4 Carbon", hh050: false, bonds: ["PR", "LG", "AG", "FW"], summary: "Deterministic schema-bound tool invocation bridging models to APIs and FastMCP servers." },
+      { n: 5, mass: "10.81", sym: "VX", name: "Vector Databases", row: 2, col: 2, block: "d-Block", card: "HH004", model: "Gemini 4 Carbon", hh050: false, bonds: ["EM", "RG", "IN"], summary: "High-recall HNSW/ANN indices storing chunked knowledge vaults for sub-50ms retrieval." },
+      { n: 6, mass: "12.01", sym: "RG", name: "RAG", row: 2, col: 3, block: "Cross-Block", card: "HH001", model: "Gemini 4 Carbon", hh050: false, bonds: ["EM", "VX", "GR", "IN"], summary: "Retrieval-Augmented Generation grounding responses with Reciprocal Rank Fusion (RRF)." },
+      { n: 7, mass: "14.01", sym: "GR", name: "Guardrails", row: 2, col: 4, block: "f-Block", card: "HH120", model: "Gemini 4 Carbon", hh050: true, bonds: ["PR", "RG", "AG", "RT"], summary: "Inline policy filters enforcing air-gapped safety, PII scrubbing, and schema bounds." },
+      { n: 8, mass: "16.00", sym: "M", name: "Multi-modal Models", row: 2, col: 5, block: "d-Block", card: "HH012", model: "Gemini 4 Carbon / Veo 3.1", hh050: false, bonds: ["PR", "FC", "GR", "TH"], summary: "Unified vision, audio, video, and text models enabling cross-modal synthesis." },
+      { n: 9, mass: "19.00", sym: "AG", name: "Agents", row: 3, col: 1, block: "p-Block", card: "HH042", model: "Gemini 4 Argon", hh050: false, bonds: ["FC", "FW", "GR", "RT"], summary: "Goal-directed autonomous loops combining planning, memory, and tool execution." },
+      { n: 10, mass: "20.18", sym: "FT", name: "Fine-tuning", row: 3, col: 2, block: "d-Block", card: "HH020", model: "Gemini 4 Argon", hh050: false, bonds: ["SY", "SM", "RT"], summary: "Supervised and preference-aligned weight specialization for domain-locked accuracy." },
+      { n: 11, mass: "22.99", sym: "FW", name: "Frameworks", row: 3, col: 3, block: "Cross-Block", card: "HH050", model: "Gemini 4 Carbon", hh050: false, bonds: ["FC", "RG", "AG", "MA"], summary: "Composable orchestration runtimes enforcing acyclic DAG execution and state transitions." },
+      { n: 12, mass: "24.31", sym: "RT", name: "Red Teaming", row: 3, col: 4, block: "f-Block", card: "HH126", model: "Gemini 4 Argon", hh050: true, bonds: ["GR", "AG", "MA", "IN"], summary: "Adversarial probing, prompt-injection audits, and automated jailbreak stress suites." },
+      { n: 13, mass: "26.98", sym: "SM", name: "Small Models", row: 3, col: 5, block: "d-Block", card: "HH015", model: "Gemini 3.8 Flash", hh050: false, bonds: ["PR", "FC", "FT"], summary: "High-throughput, low-cost distilled models for edge classification and fast routing." },
+      { n: 14, mass: "28.09", sym: "MA", name: "Multi-agent Systems", row: 4, col: 1, block: "p-Block", card: "HH090", model: "Gemini 4 Neon", hh050: false, bonds: ["AG", "FW", "GR", "RT", "TH"], summary: "Coordinated specialist agent swarms with council precedence and shared message boards." },
+      { n: 15, mass: "30.97", sym: "SY", name: "Synthetic Data", row: 4, col: 2, block: "d-Block", card: "HH085", model: "Gemini 4 Argon", hh050: false, bonds: ["EM", "FT", "RT"], summary: "Verified synthetic training and evaluation corpora generated under strict rubric filters." },
+      { n: 16, mass: "35.45", sym: "IN", name: "Interpretability", row: 4, col: 4, block: "f-Block", card: "HH138", model: "Gemini 4 Neon", hh050: true, bonds: ["RG", "GR", "RT", "TH"], summary: "Citation-locked attribution, circuit tracing, and explainable decision provenance." },
+      { n: 17, mass: "39.95", sym: "TH", name: "Thinking Models", row: 4, col: 5, block: "f-Block", card: "HH138", model: "Gemini 4 Neon", hh050: true, bonds: ["PR", "FW", "MA", "IN"], summary: "Extended test-time reasoning models for formal verification and multi-step synthesis." },
+    ];
+    const PRESETS = [
+      { name: "Edge Router", els: ["PR", "FC", "SM"], hh050: false, model: "gemini-3.5-flash-lite", useCase: "Sub-100ms customer intent routing with strict JSON tool schemas" },
+      { name: "RAG-Safe Vault", els: ["PR", "EM", "VX", "RG", "GR", "IN"], hh050: true, model: "gemini-4-carbon", useCase: "Enterprise pgvector(768) RRF knowledge vault with guardrails and citations" },
+      { name: "Guarded Agent", els: ["PR", "FC", "FW", "AG", "GR", "RT"], hh050: true, model: "gemini-4-argon", useCase: "FastMCP tool-calling worker with SkillStackPlan DAG and red-team probes" },
+      { name: "Apex Swarm", els: ["PR", "FW", "MA", "GR", "RT", "IN", "TH"], hh050: true, model: "gemini-4-neon", useCase: "Tier 5 multi-agent council (GA-01 > AA-01 > BA-01) with deep reasoning" },
+    ];
+
+    const bySym = Object.fromEntries(ELEMENTS.map(e => [e.sym, e]));
+    let staged = ["PR", "FC", "SM"];
+    let hh050Cleared = false;
+    let activeSym = "PR";
+
+    const blockAccent = (b) => b === "s-Block" ? "border-t-emerald-500" : b === "d-Block" ? "border-t-cyan-500" : b === "p-Block" ? "border-t-amber-500" : b === "f-Block" ? "border-t-fuchsia-500" : "border-t-indigo-500";
+
+    function showAlert(msg) {
+      const box = document.getElementById("gate-alert");
+      if (!msg) { box.classList.add("hidden"); box.textContent = ""; return; }
+      box.textContent = msg;
+      box.classList.remove("hidden");
+    }
+
+    function renderPresets() {
+      const wrap = document.getElementById("presets-row");
+      wrap.innerHTML = PRESETS.map((p, i) => `
+        <button data-preset="${i}" class="text-left p-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] transition">
+          <div class="text-xs font-bold">${p.name}</div>
+          <div class="text-xs font-mono text-[var(--primary)] mt-0.5">${p.els.join(" + ")}</div>
+        </button>
+      `).join("");
+      wrap.querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const p = PRESETS[Number(btn.dataset.preset)];
+          if (p.hh050 && !hh050Cleared) {
+            showAlert(`HH050 Gate LOCKED — clear HH050 to load "${p.name}" (contains f-Block elements).`);
+            return;
+          }
+          showAlert("");
+          staged = [...p.els];
+          activeSym = staged[0];
+          document.getElementById("use-case").value = p.useCase;
+          document.getElementById("model-select").value = p.model;
+          renderAll();
+        });
+      });
+    }
+
+    function renderMatrix() {
+      const bonded = new Set((bySym[activeSym] && bySym[activeSym].bonds) || []);
+      const wrap = document.getElementById("matrix");
+      wrap.innerHTML = ROWS.map(r => {
+        const cells = [1, 2, 3, 4, 5].map(col => {
+          const el = ELEMENTS.find(e => e.row === r.row && e.col === col);
+          if (!el) return `<div class="hidden md:block rounded-lg border border-dashed border-[var(--border)] opacity-35 min-h-[104px]"></div>`;
+          const isStaged = staged.includes(el.sym);
+          const isBond = bonded.has(el.sym);
+          return `
+            <button data-sym="${el.sym}" class="text-left p-2.5 rounded-lg bg-[var(--card)] border ${isStaged ? "border-[var(--primary)] ring-2 ring-[var(--primary)]/30" : isBond ? "border-[var(--accent)]" : "border-[var(--border)]"} border-t-4 ${blockAccent(el.block)} min-h-[104px] flex flex-col justify-between transition hover:-translate-y-0.5">
+              <div class="flex justify-between text-xs font-mono text-[var(--muted-foreground)]">
+                <span>${String(el.n).padStart(2, "0")}·${el.mass}</span>
+                <span>${el.block}</span>
+              </div>
+              <div class="font-mono text-xl font-extrabold my-1">${el.sym}</div>
+              <div class="text-xs font-semibold leading-tight">${el.name}</div>
+              <div class="flex justify-between items-center mt-1.5 text-xs font-mono text-[var(--muted-foreground)]">
+                <span>${el.card}</span>
+                ${el.hh050 ? `<span class="text-fuchsia-500 font-bold">HH050</span>` : ""}
+              </div>
+            </button>
+          `;
+        }).join("");
+        return `
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs">
+              <span class="font-bold">${r.name}</span>
+              <span class="font-mono text-[var(--muted-foreground)]">${r.routing}</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">${cells}</div>
+          </div>
+        `;
+      }).join("");
+
+      wrap.querySelectorAll("button[data-sym]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const sym = btn.dataset.sym;
+          activeSym = sym;
+          const el = bySym[sym];
+          if (staged.includes(sym)) {
+            staged = staged.filter(s => s !== sym);
+            showAlert("");
+          } else if (el.hh050 && !hh050Cleared) {
+            showAlert(`HH050 Gate LOCKED — cannot stage f-Block element ${sym} (${el.name}) until HH050 is cleared.`);
+          } else {
+            showAlert("");
+            staged.push(sym);
+          }
+          renderAll();
+        });
+      });
+    }
+
+    function renderSynthesizer() {
+      const bar = document.getElementById("staged-bar");
+      const warnBox = document.getElementById("warnings");
+      const code = document.getElementById("code-preview");
+      const badge = document.getElementById("tier-badge");
+      const model = document.getElementById("model-select").value;
+      const useCase = document.getElementById("use-case").value.trim() || "Enterprise AI workflow";
+
+      if (!staged.length) {
+        bar.innerHTML = `<span class="text-[var(--muted-foreground)]">Click any element tile to stage your AI compound.</span>`;
+        warnBox.innerHTML = "";
+        code.textContent = "# Stage one or more elements to generate google-genai Python code.";
+        badge.textContent = "0 elements";
+        return;
+      }
+
+      bar.innerHTML = staged.map(s => `<span class="px-2 py-0.5 rounded-full font-mono bg-[var(--card)] border border-[var(--primary)]">${s}</span>`).join("");
+      const set = new Set(staged);
+      const warns = [];
+      if ((set.has("AG") || set.has("MA")) && !(set.has("GR") && set.has("RT"))) {
+        warns.push("UNGUARDED_AGENT_GAP: Pair Agents (AG/MA) with Guardrails (GR) and Red Teaming (RT).");
+      }
+      if (set.has("RG") && !(set.has("IN") || set.has("GR"))) {
+        warns.push("RAG_VALIDATION_DEFICIT: Pair RAG (RG) with Interpretability (IN) or Guardrails (GR).");
+      }
+      warnBox.innerHTML = warns.map(w => `<div class="px-2.5 py-1.5 rounded bg-[var(--background)] border-l-2 border-[var(--warning)] text-[var(--muted-foreground)]">${w}</div>`).join("");
+
+      const hasG4 = staged.some(s => ["GR", "RT", "IN"].includes(s));
+      const tier = hasG4 ? "Tier 3/4 Production Candidate" : "Tier 2 Sandboxed Preview";
+      badge.textContent = `${staged.length} elements · ${tier}`;
+
+      const safeUseCase = useCase.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      code.textContent = `import os\nfrom google import genai\nfrom google.genai import types\n\nclient = genai.Client(api_key=os.environ["GEMINI_API_KEY"])\nresponse = client.models.generate_content(\n    model="${model}",\n    contents="Execute ${staged.join(" + ")} for: ${safeUseCase}",\n    config=types.GenerateContentConfig(\n        system_instruction="03.GENAI / BIB-710.PT72 · Elements: [${staged.join(", ")}] · ${tier}",\n        temperature=0.2,\n    ),\n)\nprint(response.text)`;
+    }
+
+    function renderInspector() {
+      const el = bySym[activeSym];
+      if (!el) return;
+      document.getElementById("insp-title").textContent = `${el.sym} — ${el.name} (#${el.n} · Mass ${el.mass})`;
+      document.getElementById("insp-badge").textContent = `${el.block} · ${el.card}${el.hh050 ? " · HH050" : ""}`;
+      document.getElementById("insp-summary").textContent = el.summary;
+      document.getElementById("insp-details").innerHTML = [
+        ["Orbital Block", el.block],
+        ["HustleHack Anchor", el.card],
+        ["Antigravity Model", el.model],
+        ["Synergistic Bonds", el.bonds.join(", ")],
+      ].map(([k, v]) => `<div class="p-2 rounded bg-[var(--background)] border border-[var(--border)]"><div class="text-[var(--muted-foreground)] font-mono">${k}</div><div class="font-semibold mt-0.5">${v}</div></div>`).join("");
+    }
+
+    function renderAll() {
+      document.getElementById("hh050-label").textContent = hh050Cleared ? "HH050 Gate: CLEARED" : "HH050 Gate: LOCKED";
+      renderMatrix();
+      renderSynthesizer();
+      renderInspector();
+    }
+
+    document.getElementById("hh050-toggle").addEventListener("change", (e) => {
+      hh050Cleared = e.target.checked;
+      if (!hh050Cleared) {
+        staged = staged.filter(s => !(bySym[s] && bySym[s].hh050));
+      }
+      showAlert("");
+      renderAll();
+    });
+    document.getElementById("clear-btn").addEventListener("click", () => {
+      staged = [];
+      showAlert("");
+      renderAll();
+    });
+    document.getElementById("use-case").addEventListener("input", renderSynthesizer);
+    document.getElementById("model-select").addEventListener("change", renderSynthesizer);
+
+    renderPresets();
+    renderAll();
+  </script>
+</body>
+</html>
