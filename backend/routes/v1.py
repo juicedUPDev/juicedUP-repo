@@ -18,10 +18,12 @@ from pydantic import BaseModel, Field, field_validator
 try:
     from backend.config import FirestoreService
     from backend.lead_alerts import configured_channels, dispatch_alert
+    from backend import lead_store
     from backend.lead_scoring import LeadSignals, score_lead, scoring_rules
 except ImportError:  # pragma: no cover - flat backend/ import layout
     from config import FirestoreService
     from lead_alerts import configured_channels, dispatch_alert
+    import lead_store
     from lead_scoring import LeadSignals, score_lead, scoring_rules
 
 v1_router = APIRouter(prefix="/api/v1", tags=["v1"])
@@ -369,6 +371,11 @@ def _build_recommendation(topic: str, query: str) -> str:
 
 
 def _store_consultation(record: Dict[str, Any]) -> Dict[str, Any]:
+    if lead_store.configured():
+        try:
+            return lead_store.upsert_consultation(record)
+        except Exception:  # DB failure must never block intake
+            pass
     try:
         service = FirestoreService("consultations")
         record_with_mode = {**record, "mode": "firestore"}
@@ -380,6 +387,13 @@ def _store_consultation(record: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _get_consultation_by_id(consultation_id: str) -> Optional[Dict[str, Any]]:
+    if lead_store.configured():
+        try:
+            found = lead_store.get_consultation(consultation_id)
+            if found is not None:
+                return found
+        except Exception:
+            pass
     try:
         return FirestoreService("consultations").get(consultation_id)
     except Exception:  # any Firestore failure falls back to in-memory
@@ -387,6 +401,11 @@ def _get_consultation_by_id(consultation_id: str) -> Optional[Dict[str, Any]]:
 
 
 def _list_consultations(skip: int = 0, limit: int = 10) -> List[Dict[str, Any]]:
+    if lead_store.configured():
+        try:
+            return lead_store.list_consultations(skip=skip, limit=limit)
+        except Exception:
+            pass
     try:
         return FirestoreService("consultations").list(skip=skip, limit=limit)
     except Exception:  # any Firestore failure falls back to in-memory
@@ -397,6 +416,11 @@ def _list_consultations(skip: int = 0, limit: int = 10) -> List[Dict[str, Any]]:
 
 
 def _count_consultations() -> int:
+    if lead_store.configured():
+        try:
+            return lead_store.count_consultations()
+        except Exception:
+            pass
     try:
         return FirestoreService("consultations").count()
     except Exception:  # any Firestore failure falls back to in-memory
@@ -464,6 +488,12 @@ def _dispatch_enterprise_alert(record: Dict[str, Any]) -> None:
     updated = {**record, **outcome}
     if record.get("id") in CONSULTATIONS:
         CONSULTATIONS[record["id"]].update(outcome)
+    if lead_store.configured():
+        try:
+            lead_store.upsert_consultation(updated)
+            return
+        except Exception:
+            pass
     try:
         FirestoreService("consultations").create(
             record["id"], {**updated, "mode": "firestore"}
@@ -488,7 +518,7 @@ async def create_consultation(
 ):
     """Create a consultation and score/route the lead in one step.
 
-    Persisted to Firestore when configured, else bounded in-memory.
+    Persisted to Postgres (DATABASE_URL) or Firestore when configured, else bounded in-memory.
     An Idempotency-Key makes retries safe: the same key + payload returns
     the original record; the same key with a different payload is a 409.
     """
