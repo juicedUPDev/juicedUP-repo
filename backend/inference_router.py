@@ -14,8 +14,7 @@ import math
 import re
 import threading
 import time
-from collections import OrderedDict
-from collections import Counter
+from collections import Counter, OrderedDict
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -103,8 +102,13 @@ class RouterIndex:
                 self.postings.setdefault(term, []).append(pos)
         self._cache: "OrderedDict[Any, List[Dict[str, Any]]]" = OrderedDict()
         self.cache_capacity = 256
-        self._stats = {"routes": 0, "cache_hits": 0, "cache_misses": 0,
-                       "clarifies": 0, "latencies_ms": []}
+        self._stats = {
+            "routes": 0,
+            "cache_hits": 0,
+            "cache_misses": 0,
+            "clarifies": 0,
+            "latencies_ms": [],
+        }
         total = max(len(prompts), 1)
         self.idf = {
             term: math.log((total + 1) / (df + 1)) + 1.0
@@ -208,8 +212,12 @@ class RouterIndex:
         """
         started = time.perf_counter()
         merged = self._merged_weights(weights)
-        cache_key = (query.strip().lower(), tuple(sorted(merged.items())),
-                     limit, min_score)
+        cache_key = (
+            query.strip().lower(),
+            tuple(sorted(merged.items())),
+            limit,
+            min_score,
+        )
         cached = self._cache.get(cache_key)
         if cached is not None:
             self._cache.move_to_end(cache_key)
@@ -262,8 +270,10 @@ class RouterIndex:
         min_score: float = 0.0,
     ) -> List[List[Dict[str, Any]]]:
         """Route many queries against the shared index/cache."""
-        return [self.route(q, weights=weights, limit=limit,
-                           min_score=min_score) for q in queries]
+        return [
+            self.route(q, weights=weights, limit=limit, min_score=min_score)
+            for q in queries
+        ]
 
     def metrics(self) -> Dict[str, Any]:
         """In-memory counters only; queries are never stored in metrics."""
@@ -272,8 +282,7 @@ class RouterIndex:
         def pct(p: float) -> float:
             if not latencies:
                 return 0.0
-            return round(latencies[min(len(latencies) - 1,
-                                        int(p * len(latencies)))], 3)
+            return round(latencies[min(len(latencies) - 1, int(p * len(latencies)))], 3)
 
         return {
             "catalog_prompts": len(self.prompts),
@@ -285,8 +294,7 @@ class RouterIndex:
             "cache_size": len(self._cache),
             "cache_capacity": self.cache_capacity,
             "latency_ms": {
-                "avg": round(sum(latencies) / len(latencies), 3)
-                if latencies else 0.0,
+                "avg": round(sum(latencies) / len(latencies), 3) if latencies else 0.0,
                 "p50": pct(0.5),
                 "p95": pct(0.95),
             },

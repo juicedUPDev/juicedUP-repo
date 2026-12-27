@@ -48,8 +48,9 @@ async def route_query(body: RouteRequest) -> Dict[str, Any]:
     started = time.perf_counter()
     index = get_index()
     weights = body.weights.model_dump() if body.weights else None
-    results = index.route(body.query, weights=weights, limit=body.limit,
-                          min_score=body.min_score)
+    results = index.route(
+        body.query, weights=weights, limit=body.limit, min_score=body.min_score
+    )
     merged = dict(DEFAULT_WEIGHTS)
     if weights:
         merged.update({k: v for k, v in weights.items() if v is not None})

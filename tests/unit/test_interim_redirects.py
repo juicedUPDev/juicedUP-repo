@@ -5,8 +5,9 @@ developer <100pt lead-scoring tracks); the other stale paths still redirect.
 """
 
 import pytest
-from backend.app import app
 from fastapi.testclient import TestClient
+
+from backend.app import app
 
 client = TestClient(app, raise_server_exceptions=False)
 

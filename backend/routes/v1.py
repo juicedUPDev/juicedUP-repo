@@ -615,6 +615,48 @@ def _dispatch_enterprise_alert(record: Dict[str, Any]) -> None:
         pass
 
 
+async def _idempotent_replay(
+    consultation_id: str, fingerprint: str
+) -> Optional[Dict[str, Any]]:
+    """Original record for a same-payload retry; 409 on changed payload."""
+    existing = await asyncio.to_thread(_get_consultation_by_id, consultation_id)
+    if existing is None:
+        return None
+    if existing.get("idempotency_fingerprint") != fingerprint:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Idempotency-Key already used with a different payload.",
+        )
+    return existing
+
+
+async def _accept_consultation(
+    consultation: Dict[str, Any], fingerprint: Optional[str]
+) -> Tuple[Dict[str, Any], bool]:
+    """Store a new lead; (record, created), replay returns created=False."""
+    if not fingerprint:
+        stored = await asyncio.to_thread(_store_consultation, consultation)
+        return stored, True
+    try:
+        stored, created = await asyncio.to_thread(
+            _store_consultation_idempotent, consultation
+        )
+    except LeadStoreUnavailable:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "Lead store temporarily unavailable; "
+                "retry with the same Idempotency-Key."
+            ),
+        )
+    if not created and stored.get("idempotency_fingerprint") != fingerprint:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Idempotency-Key already used with a different payload.",
+        )
+    return stored, created
+
+
 @v1_router.post(
     "/consultations",
     status_code=status.HTTP_201_CREATED,
@@ -643,14 +685,9 @@ async def create_consultation(
         consultation_id = (
             "c_" + hashlib.sha256(idempotency_key.encode()).hexdigest()[:16]
         )
-        existing = await asyncio.to_thread(_get_consultation_by_id, consultation_id)
-        if existing is not None:
-            if existing.get("idempotency_fingerprint") != fingerprint:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="Idempotency-Key already used with a different payload.",
-                )
-            return existing
+        replay = await _idempotent_replay(consultation_id, fingerprint)
+        if replay is not None:
+            return replay
     else:
         consultation_id = _new_consultation_id()
     recommended_cards: List[Dict[str, Any]] = []
@@ -706,28 +743,9 @@ async def create_consultation(
         "alerted_at": None,
         "alert_detail": None,
     }
-    if fingerprint:
-        try:
-            stored, created = await asyncio.to_thread(
-                _store_consultation_idempotent, consultation
-            )
-        except LeadStoreUnavailable:
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail=(
-                    "Lead store temporarily unavailable; "
-                    "retry with the same Idempotency-Key."
-                ),
-            )
-        if not created:
-            if stored.get("idempotency_fingerprint") != fingerprint:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="Idempotency-Key already used with a different payload.",
-                )
-            return stored  # replay: original record, never re-alert
-    else:
-        stored = await asyncio.to_thread(_store_consultation, consultation)
+    stored, created = await _accept_consultation(consultation, fingerprint)
+    if not created:
+        return stored  # replay: original record, never re-alert
     if scoring["route_band"] == "enterprise":
         # Daemon thread, not BackgroundTasks: with the http middleware in
         # backend/app.py, background tasks delayed the intake response by
@@ -847,9 +865,7 @@ async def get_consultation(
             detail="Invalid consultation ID format",
         )
 
-    consultation = await asyncio.to_thread(
-        _get_consultation_by_id, consultation_id
-    )
+    consultation = await asyncio.to_thread(_get_consultation_by_id, consultation_id)
     if consultation is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

@@ -32,7 +32,10 @@ def test_share_url_roundtrip_and_pick():
         "text:f.shareText(p.task,results[1],389)}));"
     )
     got = _node(script)
-    assert got["p"] == {"task": "write a launch email", "prompt": "writing.professional-email"}
+    assert got["p"] == {
+        "task": "write a launch email",
+        "prompt": "writing.professional-email",
+    }
     assert got["picked"] == "writing.professional-email"
     assert got["fallback"] == "a.x"
     assert "389-prompt" in got["text"]

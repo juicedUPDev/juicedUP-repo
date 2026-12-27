@@ -212,6 +212,7 @@ def test_smtp_password_whitespace_is_stripped(monkeypatch):
 
 def test_email_channel_prefers_resend_https(monkeypatch):
     import io
+
     import backend.lead_alerts as alerts
 
     captured = {}
