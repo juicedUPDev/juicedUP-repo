@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import os
@@ -9,7 +10,7 @@ import re
 import secrets
 import threading
 from datetime import datetime, timezone
-from typing import Any, Dict, FrozenSet, List, Optional
+from typing import Any, Dict, FrozenSet, List, Optional, Tuple
 from uuid import uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Query, status
@@ -370,12 +371,83 @@ def _build_recommendation(topic: str, query: str) -> str:
     )
 
 
-def _store_consultation(record: Dict[str, Any]) -> Dict[str, Any]:
+# Alert statuses that mean delivery already resolved; a copy still
+# showing "queued" in another store must not mask them in merged reads.
+_TERMINAL_ALERT_STATUSES = frozenset({"sent", "failed", "not_configured"})
+_ALERT_OUTCOME_KEYS = (
+    "alert_status",
+    "alert_channels",
+    "alert_attempts",
+    "alerted_at",
+    "alert_detail",
+)
+# Admin reads merge every store; cap each source so a merged list/count
+# stays bounded. Well above the admin page/alert limits (100).
+_MERGED_READ_CAP = 1000
+
+
+class LeadStoreUnavailable(RuntimeError):
+    """A configured lead store could not answer an idempotent intake."""
+
+
+def _merge_consultation_copies(copies: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Merge copies of one lead from different stores into one record.
+
+    Later copies win for ordinary fields, except a terminal alert
+    outcome always wins over a still-queued copy, whichever store
+    recorded it -- that is what keeps alert status from splitting
+    across stores after a partial write-back.
+    """
+    merged: Dict[str, Any] = {}
+    terminal: Dict[str, Any] = {}
+    for copy in copies:
+        if not copy:
+            continue
+        merged.update(copy)
+        if copy.get("alert_status") in _TERMINAL_ALERT_STATUSES:
+            terminal = {key: copy[key] for key in _ALERT_OUTCOME_KEYS if key in copy}
+    merged.update(terminal)
+    return merged
+
+
+def _fallback_consultations(cap: int) -> List[Dict[str, Any]]:
+    """Firestore + in-memory copies; either may hold accepted leads."""
+    records: List[Dict[str, Any]] = []
+    try:
+        records.extend(FirestoreService("consultations").list(skip=0, limit=cap))
+    except Exception:  # Firestore off/unavailable: memory still counts
+        pass
+    records.extend(CONSULTATIONS.values())
+    return records
+
+
+def _merged_consultations(cap: int = _MERGED_READ_CAP) -> List[Dict[str, Any]]:
+    """Every discoverable lead, deduped by id across all stores.
+
+    Postgres answering successfully (even empty) must not hide leads
+    Firestore or memory accepted before DATABASE_URL was set or during
+    a Postgres outage, and vice versa after a rollback.
+    """
+    by_id: Dict[str, List[Dict[str, Any]]] = {}
+    sources: List[List[Dict[str, Any]]] = [_fallback_consultations(cap)]
     if lead_store.configured():
         try:
-            return lead_store.upsert_consultation(record)
-        except Exception:  # DB failure must never block intake
-            pass
+            sources.append(lead_store.list_consultations(skip=0, limit=cap))
+        except Exception:
+            pass  # fallback copies above remain discoverable
+    for source in sources:
+        for record in source:
+            if record and record.get("id"):
+                by_id.setdefault(record["id"], []).append(record)
+    merged = [_merge_consultation_copies(c) for c in by_id.values()]
+    return sorted(
+        merged,
+        key=lambda item: str(item.get("created_at") or ""),
+        reverse=True,
+    )
+
+
+def _store_consultation_fallback(record: Dict[str, Any]) -> Dict[str, Any]:
     try:
         service = FirestoreService("consultations")
         record_with_mode = {**record, "mode": "firestore"}
@@ -386,45 +458,83 @@ def _store_consultation(record: Dict[str, Any]) -> Dict[str, Any]:
         return record
 
 
+def _store_consultation(record: Dict[str, Any]) -> Dict[str, Any]:
+    if lead_store.configured():
+        try:
+            return lead_store.upsert_consultation(record)
+        except Exception:  # DB failure must never block intake
+            pass
+    return _store_consultation_fallback(record)
+
+
+def _store_consultation_idempotent(
+    record: Dict[str, Any],
+) -> Tuple[Dict[str, Any], bool]:
+    """Accept an idempotent lead exactly once; return (record, created).
+
+    With Postgres configured, acceptance is its atomic
+    insert-if-absent, and an unreachable Postgres fails closed
+    (LeadStoreUnavailable): a healthy Firestore/memory miss is not
+    proof the key was never accepted into Postgres, and guessing
+    could overwrite the original or re-alert. Without Postgres, the
+    pre-existing check-then-write fallback applies.
+    """
+    if lead_store.configured():
+        try:
+            return lead_store.insert_consultation_if_absent(record)
+        except Exception as exc:
+            raise LeadStoreUnavailable(
+                "durable lead store unavailable for idempotent intake"
+            ) from exc
+    existing = _get_consultation_by_id(record["id"])
+    if existing is not None:
+        return existing, False
+    return _store_consultation_fallback(record), True
+
+
 def _get_consultation_by_id(consultation_id: str) -> Optional[Dict[str, Any]]:
+    copies: List[Dict[str, Any]] = []
+    try:
+        found = FirestoreService("consultations").get(consultation_id)
+        if found is not None:
+            copies.append(found)
+    except Exception:
+        pass
+    if consultation_id in CONSULTATIONS:
+        copies.append(CONSULTATIONS[consultation_id])
     if lead_store.configured():
         try:
             found = lead_store.get_consultation(consultation_id)
             if found is not None:
-                return found
+                copies.append(found)
         except Exception:
             pass
-    try:
-        return FirestoreService("consultations").get(consultation_id)
-    except Exception:  # any Firestore failure falls back to in-memory
-        return CONSULTATIONS.get(consultation_id)
+    if not copies:
+        return None
+    return _merge_consultation_copies(copies)
 
 
 def _list_consultations(skip: int = 0, limit: int = 10) -> List[Dict[str, Any]]:
-    if lead_store.configured():
-        try:
-            return lead_store.list_consultations(skip=skip, limit=limit)
-        except Exception:
-            pass
-    try:
-        return FirestoreService("consultations").list(skip=skip, limit=limit)
-    except Exception:  # any Firestore failure falls back to in-memory
-        ordered = sorted(
-            CONSULTATIONS.values(), key=lambda item: item["created_at"], reverse=True
-        )
-        return ordered[skip : skip + limit]
+    return _merged_consultations()[skip : skip + limit]
 
 
 def _count_consultations() -> int:
+    merged = _merged_consultations()
+    if len(merged) < _MERGED_READ_CAP:
+        return len(merged)
+    # At the merge cap the unique count is a floor; report the largest
+    # single-store count instead of understating the total.
+    counts = [len(merged)]
     if lead_store.configured():
         try:
-            return lead_store.count_consultations()
+            counts.append(lead_store.count_consultations())
         except Exception:
             pass
     try:
-        return FirestoreService("consultations").count()
-    except Exception:  # any Firestore failure falls back to in-memory
-        return len(CONSULTATIONS)
+        counts.append(FirestoreService("consultations").count())
+    except Exception:
+        pass
+    return max(counts)
 
 
 def _store_submission(record: Dict[str, Any]) -> Dict[str, Any]:
@@ -485,21 +595,24 @@ def _dispatch_enterprise_alert(record: Dict[str, Any]) -> None:
             "alerted_at": None,
             "alert_detail": f"Alert dispatch error: {type(exc).__name__}",
         }
-    updated = {**record, **outcome}
+    # Write the outcome to every configured store, not just the first
+    # that answers: whichever store accepted the lead, and whichever
+    # store a later admin read or rollback consults, must show the
+    # same terminal status. Each write merges outcome fields onto
+    # that store's existing copy, never a stale full-record snapshot.
     if record.get("id") in CONSULTATIONS:
         CONSULTATIONS[record["id"]].update(outcome)
     if lead_store.configured():
         try:
-            lead_store.upsert_consultation(updated)
-            return
+            lead_store.update_alert_outcome(record, outcome)
         except Exception:
             pass
     try:
-        FirestoreService("consultations").create(
-            record["id"], {**updated, "mode": "firestore"}
-        )
-    except Exception:  # any Firestore failure falls back to in-memory
-        pass  # in-memory mode: CONSULTATIONS update above is the record
+        service = FirestoreService("consultations")
+        existing = service.get(record["id"]) or record
+        service.create(record["id"], {**existing, **outcome, "mode": "firestore"})
+    except Exception:  # Firestore off: Postgres/memory copies updated
+        pass
 
 
 @v1_router.post(
@@ -530,7 +643,7 @@ async def create_consultation(
         consultation_id = (
             "c_" + hashlib.sha256(idempotency_key.encode()).hexdigest()[:16]
         )
-        existing = _get_consultation_by_id(consultation_id)
+        existing = await asyncio.to_thread(_get_consultation_by_id, consultation_id)
         if existing is not None:
             if existing.get("idempotency_fingerprint") != fingerprint:
                 raise HTTPException(
@@ -593,7 +706,28 @@ async def create_consultation(
         "alerted_at": None,
         "alert_detail": None,
     }
-    stored = _store_consultation(consultation)
+    if fingerprint:
+        try:
+            stored, created = await asyncio.to_thread(
+                _store_consultation_idempotent, consultation
+            )
+        except LeadStoreUnavailable:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=(
+                    "Lead store temporarily unavailable; "
+                    "retry with the same Idempotency-Key."
+                ),
+            )
+        if not created:
+            if stored.get("idempotency_fingerprint") != fingerprint:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Idempotency-Key already used with a different payload.",
+                )
+            return stored  # replay: original record, never re-alert
+    else:
+        stored = await asyncio.to_thread(_store_consultation, consultation)
     if scoring["route_band"] == "enterprise":
         # Daemon thread, not BackgroundTasks: with the http middleware in
         # backend/app.py, background tasks delayed the intake response by
@@ -641,7 +775,7 @@ async def list_lead_alerts(
     _require_leads_admin(x_api_key, authorization)
     enterprise = [
         record
-        for record in _list_consultations(skip=0, limit=100)
+        for record in await asyncio.to_thread(_list_consultations, skip=0, limit=100)
         if int(record.get("priority_score") or 0)
         >= int(record.get("enterprise_threshold") or 100)
     ][:limit]
@@ -683,13 +817,13 @@ async def list_consultations(
 ):
     """List consultations with pagination (admin-only, fail-closed)."""
     _require_leads_admin(x_api_key, authorization)
+    data, total = await asyncio.gather(
+        asyncio.to_thread(_list_consultations, skip=skip, limit=limit),
+        asyncio.to_thread(_count_consultations),
+    )
     return {
-        "data": _list_consultations(skip=skip, limit=limit),
-        "pagination": {
-            "skip": skip,
-            "limit": limit,
-            "total": _count_consultations(),
-        },
+        "data": data,
+        "pagination": {"skip": skip, "limit": limit, "total": total},
     }
 
 
@@ -713,7 +847,9 @@ async def get_consultation(
             detail="Invalid consultation ID format",
         )
 
-    consultation = _get_consultation_by_id(consultation_id)
+    consultation = await asyncio.to_thread(
+        _get_consultation_by_id, consultation_id
+    )
     if consultation is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

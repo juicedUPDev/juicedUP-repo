@@ -60,3 +60,66 @@ def test_get_list_count(monkeypatch):
 def test_not_configured_without_database_url(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
     assert lead_store.configured() is False
+
+
+class QueueConn(FakeConn):
+    """FakeConn whose fetchone returns queued rows in order."""
+
+    def __init__(self, fetch_rows):
+        super().__init__()
+        self.fetch_rows = list(fetch_rows)
+
+    def fetchone(self):
+        return self.fetch_rows.pop(0) if self.fetch_rows else None
+
+
+def test_insert_if_absent_conflict_returns_existing_untouched(monkeypatch):
+    existing = {"id": "c_1", "alert_status": "sent"}
+    conn = QueueConn([None, (existing,)])
+    _install_fake(monkeypatch, conn)
+    stored, created = lead_store.insert_consultation_if_absent(
+        {"id": "c_1", "created_at": "2026-12-26T00:00:00Z"}
+    )
+    assert created is False
+    assert stored == existing
+    insert = [c for c in conn.calls if "INSERT INTO consultations" in c[0]][0]
+    assert "ON CONFLICT (id) DO NOTHING" in insert[0]
+
+
+def test_insert_if_absent_created(monkeypatch):
+    conn = QueueConn([({"id": "c_1", "mode": "postgres"},)])
+    _install_fake(monkeypatch, conn)
+    stored, created = lead_store.insert_consultation_if_absent(
+        {"id": "c_1", "created_at": "2026-12-26T00:00:00Z"}
+    )
+    assert created is True
+    assert stored["mode"] == "postgres"
+
+
+def test_update_alert_outcome_merges_fields_only(monkeypatch):
+    conn = QueueConn([({"id": "c_1", "alert_status": "sent"},)])
+    _install_fake(monkeypatch, conn)
+    lead_store.update_alert_outcome(
+        {"id": "c_1", "created_at": "2026-12-26T00:00:00Z"},
+        {"alert_status": "sent", "alert_attempts": 1},
+    )
+    update = [c for c in conn.calls if "UPDATE consultations" in c[0]][0]
+    assert "record = record ||" in update[0]
+    assert json.loads(update[1][0]) == {"alert_status": "sent", "alert_attempts": 1}
+    # Existing row updated in place: no full-record insert followed.
+    assert not [c for c in conn.calls if "INSERT INTO" in c[0]]
+
+
+def test_connect_bounds_statement_execution(monkeypatch):
+    seen = {}
+
+    def fake_connect(*args, **kwargs):
+        seen.update(kwargs)
+        return FakeConn()
+
+    fake = types.SimpleNamespace(connect=fake_connect)
+    monkeypatch.setitem(sys.modules, "psycopg", fake)
+    monkeypatch.setenv("DATABASE_URL", "postgresql://example.invalid/db")
+    lead_store._connect()
+    assert "statement_timeout" in seen["options"]
+    assert seen["connect_timeout"] == 5
