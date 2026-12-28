@@ -52,7 +52,7 @@ def _build_csp_policy(nonce: str) -> str:
     return (
         "default-src 'self'; "
         f"script-src 'self' 'nonce-{nonce}' 'strict-dynamic' 'report-sample'; "
-        "style-src 'self' https://fonts.googleapis.com; "
+        f"style-src 'self' 'nonce-{nonce}' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com; "
         "img-src 'self' data:; "
         "connect-src 'self'; "
@@ -379,7 +379,9 @@ async def apply_security_headers(request: Request, call_next):
     path = request.url.path
     if _should_noindex_path(path, response.status_code):
         response.headers.setdefault("X-Robots-Tag", "noindex, nofollow")
-    elif path.startswith("/static/") and "v" in request.query_params:
+    elif path.startswith("/static/genai/") or (
+        path.startswith("/static/") and "v" in request.query_params
+    ):
         response.headers.setdefault(
             "Cache-Control", "public, max-age=31536000, immutable"
         )
