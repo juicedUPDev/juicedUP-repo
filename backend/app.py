@@ -566,7 +566,10 @@ async def consult_page(request: Request):
     response = templates.TemplateResponse(
         request,
         "consult.html",
-        {"google_site_verification": _get_google_site_verification()},
+        {
+            "csp_nonce": getattr(request.state, "csp_nonce", ""),
+            "google_site_verification": _get_google_site_verification(),
+        },
     )
     response.headers["Cache-Control"] = (
         "public, max-age=120, s-maxage=86400, stale-while-revalidate=604800"

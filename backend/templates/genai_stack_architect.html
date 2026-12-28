@@ -5,9 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Periodic Table of AI Elements and GenAI Stack Architect: stage 17 AI elements into compounds with HH050 f-Block governance, curated presets, and google-genai code synthesis by Jesse Campbell." />
   <link rel="canonical" href="https://ejesse.com/genai-stack-architect" />
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#faf9f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111418" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
+<meta property="og:site_name" content="ejesse.com">
+<meta property="og:url" content="https://ejesse.com/genai-stack-architect">
+<meta property="og:title" content="Periodic Table of AI Elements &amp; GenAI Stack Architect — ejesse.com">
+<meta property="og:description" content="Stage 17 AI elements into compounds with HH050 governance, curated presets, and google-genai code synthesis by Jesse Campbell.">
+<meta property="og:image" content="https://ejesse.com/static/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ejesse.com Master Prompt Library and AI Systems Consulting API">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Periodic Table of AI Elements &amp; GenAI Stack Architect — ejesse.com">
+<meta name="twitter:description" content="Stage 17 AI elements into compounds with HH050 governance, curated presets, and google-genai code synthesis by Jesse Campbell.">
+<meta name="twitter:image" content="https://ejesse.com/static/og-image.png">
+<meta name="twitter:image:alt" content="ejesse.com Master Prompt Library and AI Systems Consulting API">
+<link rel="icon" href="/favicon.ico" type="image/x-icon">
+<link rel="icon" href="/static/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png" sizes="180x180">
+<link rel="manifest" href="/site.webmanifest">
   <title>Periodic Table of AI Elements (03.GENAI / BIB-710.PT72)</title>
   <script nonce="{{ csp_nonce }}" src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
-  <style>
+  <style nonce="{{ csp_nonce }}">
     :root {
       --background: #faf9f6;
       --foreground: #171a1f;
@@ -20,6 +42,7 @@
       --warning: #d97706;
       color-scheme: light;
     }
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
     @media (prefers-color-scheme: dark) {
       :root {
         --background: #111418;
@@ -64,7 +87,7 @@
     </section>
 
     <!-- Alert -->
-    <div id="gate-alert" class="hidden rounded-lg border border-[var(--error)] bg-[var(--card)] px-4 py-2.5 text-xs text-[var(--error)] font-medium"></div>
+    <div id="gate-alert" role="alert" aria-live="assertive" class="hidden rounded-lg border border-[var(--error)] bg-[var(--card)] px-4 py-2.5 text-xs text-[var(--error)] font-medium"></div>
 
     <!-- 4x5 Matrix -->
     <section class="space-y-3">
@@ -89,7 +112,9 @@
           <span class="text-[var(--muted-foreground)]">Click any element tile to stage your AI compound.</span>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <label class="sr-only" for="use-case">Use case</label>
           <input id="use-case" type="text" value="Citation-locked enterprise RAG & agent workflow" class="sm:col-span-2 px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs" />
+          <label class="sr-only" for="model-select">Model</label>
           <select id="model-select" class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-mono">
             <option value="gemini-4-carbon">gemini-4-carbon</option>
             <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
@@ -104,8 +129,8 @@
             <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite</option>
           </select>
         </div>
-        <div id="warnings" class="space-y-1.5 text-xs"></div>
-        <pre id="code-preview" class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-mono overflow-x-auto whitespace-pre-wrap"></pre>
+        <div id="warnings" class="space-y-1.5 text-xs" aria-live="polite"></div>
+        <pre id="code-preview" aria-live="polite" aria-label="Synthesized code preview" class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-mono overflow-x-auto whitespace-pre-wrap"></pre>
       </div>
 
       <div class="p-4 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-3">
