@@ -1,9 +1,10 @@
 import os
 
 os.environ.pop("GEMINI_API_KEY", None)
-from backend.routes.chat import reset_rate_limiter, router
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+
+from backend.routes.chat import reset_rate_limiter, router
 
 app = FastAPI()
 app.include_router(router)
