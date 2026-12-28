@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How ejesse.com Works — Process DAG</title>
+<meta name="description" content="The ejesse.com process: JuicedUP creates demand, HustleHack qualifies, ejesse.com converts and governs. Live lead-scoring gates, 4.50x proposal gate, zero-trust approval, and Neon storage — with planned work labeled planned.">
+<link rel="canonical" href="https://ejesse.com/process">
+{% if google_site_verification %}<meta name="google-site-verification" content="{{ google_site_verification }}">{% endif %}
+<style>
+:root{--bg:#faf9f6;--ink:#14201b;--muted:#3c4a44;--card:#fff;--border:#e3e0d8;--brand:#0f6b56;--demand:#ffe156;--qualify:#bfe3ff;--convert:#ffd9c7;--store:#cff5dd;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#111418;--ink:#e8eaed;--muted:#b8c0c8;--card:#1a1f26;--border:#2c333d;--brand:#2dd4bf;color-scheme:dark}}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--ink);margin:0;line-height:1.6}
+main{max-width:980px;margin:0 auto;padding:2.5rem 1.25rem 4rem}
+nav a{color:var(--brand);margin-right:1rem}
+h1{font-size:2.2rem;line-height:1.15}.lede{font-size:1.15rem;color:var(--muted)}
+.badge{display:inline-block;border-radius:999px;padding:.15rem .7rem;font-weight:700;font-size:.85rem}
+.live{background:var(--store);color:#0b3d22}.planned{background:#f3e8ff;color:#4c1d95}
+.flow{display:flex;flex-wrap:wrap;gap:.6rem;align-items:stretch;margin:1.25rem 0}
+.node{flex:1 1 150px;border:2px solid #12131a;border-radius:12px;padding:.8rem;color:#12131a;background:var(--card)}
+.node b{display:block}.node small{color:#333}
+.demand{background:var(--demand)}.qualify{background:var(--qualify)}.convert{background:var(--convert)}.store{background:var(--store)}
+.arrow{align-self:center;font-weight:700;color:var(--brand)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1rem;margin:1.25rem 0}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1rem}
+.card h3{margin-top:0}.price{font-weight:700;color:var(--brand)}
+table{border-collapse:collapse;width:100%;margin:1rem 0}th,td{border:1px solid var(--border);padding:.55rem;text-align:left}
+section{margin-top:2.5rem}a{color:var(--brand)}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="/">ejesse.com</a><a href="/consult">Consult</a><a href="/hustlehack/resources">Resources</a><a href="/cards">HustleHack Cards</a><a href="/docs">API Docs</a></nav>
+<h1>How ejesse.com works</h1>
+<p class="lede">JuicedUP creates demand. HustleHack qualifies and educates. ejesse.com converts and governs. This page is split into <span class="badge live">Live</span> (verified in production) and <span class="badge planned">Planned</span> (not built yet), so planned work is never presented as fact — the same discipline as the 389-prompt SST.</p>
+
+<section aria-labelledby="live-h">
+<h2 id="live-h"><span class="badge live">Live</span> The process today</h2>
+<div class="flow" role="img" aria-label="Live process flow: JuicedUP demand and HustleHack qualification feed lead intake at /consult, scoring, routing by band, the 4.50x proposal gate, zero-trust approval, alerts, and Neon storage.">
+<div class="node demand"><b>JuicedUP</b><small>creates demand</small></div><span class="arrow">→</span>
+<div class="node qualify"><b>HustleHack</b><small>qualifies + educates · 138 cards</small></div><span class="arrow">→</span>
+<div class="node convert"><b>Lead intake</b><small>/consult · 389 prompts</small></div><span class="arrow">→</span>
+<div class="node convert"><b>Score lead</b><small>Fit + Intent + Velocity − Risk</small></div><span class="arrow">→</span>
+<div class="node convert"><b>Route by band</b><small>see table below</small></div>
+</div>
+<div class="flow">
+<div class="node convert"><b>Enterprise B2B track</b><small>≥100 pts · /consult · b2b-escalation</small></div><span class="arrow">→</span>
+<div class="node convert"><b>Value ≥ 4.50x?</b><small>proposal draft gate</small></div><span class="arrow">→</span>
+<div class="node convert"><b>Zero-trust approval</b><small>Juice approves every outbound send</small></div><span class="arrow">→</span>
+<div class="node convert"><b>Engagement</b><small>Consult / Audit / Build / Retainer</small></div>
+</div>
+<div class="flow">
+<div class="node convert"><b>Alerts ≥100 only</b><small>Resend email (alerts@ejesse.com) + IFTTT push</small></div><span class="arrow">→</span>
+<div class="node store"><b>Neon Postgres</b><small>durable lead store · system of record</small></div>
+</div>
+
+<h3>Routing bands (canon)</h3>
+<table>
+<tr><th>Score</th><th>Track</th><th>Destination</th></tr>
+<tr><td>≥100 pts</td><td>Enterprise B2B</td><td><a href="/consult">/consult</a> · b2b-escalation queue · alerts fire</td></tr>
+<tr><td>60–99 pts</td><td>Warm</td><td>Developer track · morning-priority queue</td></tr>
+<tr><td>&lt;60 pts</td><td>Self-serve</td><td><a href="/hustlehack/resources">/hustlehack/resources</a></td></tr>
+</table>
+<p>An automated enterprise proposal <em>draft</em> is allowed only when the value multiplier clears <strong>4.50x</strong>; below that, a human reviews and no draft is auto-generated. Drafting may be automated — sending never is: <strong>zero-trust approval</strong> is required for every outbound message. Leads, scores, routes, and alert outcomes are stored durably in <strong>Neon Postgres</strong>.</p>
+
+<h3>Pricing</h3>
+<div class="grid">
+<div class="card"><h3>Consult</h3><p class="price">$250/hr</p><p>Architecture review and next-step plan.</p></div>
+<div class="card"><h3>Audit / Architecture Sprint</h3><p class="price">$2,500 fixed</p><p>Two-week audit with a governed build blueprint.</p></div>
+<div class="card"><h3>Build Sprint</h3><p class="price">From $5,000</p><p>Implementation of the agreed system.</p></div>
+<div class="card"><h3>Retainer</h3><p class="price">$12,500/mo</p><p>Ongoing architecture and delivery.</p></div>
+</div>
+</section>
+
+<section aria-labelledby="planned-h">
+<h2 id="planned-h"><span class="badge planned">Planned</span> Not live yet</h2>
+<p>These are design intent, clearly labeled — they are <strong>not</strong> in production today:</p>
+<div class="grid">
+<div class="card"><h3>Nurture + re-score loop</h3><p>Developer-track leads re-scored on card progress and return visits instead of dead-ending.</p></div>
+<div class="card"><h3>Learn feedback</h3><p>Won/lost outcomes tuning scoring weights over time.</p></div>
+<div class="card"><h3>Quarantine</h3><p>A spam/junk quarantine state. Today only a disposable-email risk rule exists.</p></div>
+<div class="card"><h3>Outcome tracking</h3><p>Won/lost recorded per lead in Neon, feeding the Learn loop.</p></div>
+<div class="card"><h3>Human-review branches</h3><p>Manual proposal / nurture / reject paths, plus approval revise/reject loops.</p></div>
+</div>
+</section>
+
+<section>
+<h2>Canon sources</h2>
+<ul>
+<li><a href="https://github.com/juicedUPDev/juicedUP-repo/blob/main/docs/PROCESS_DAG.md">docs/PROCESS_DAG.md</a> — Live/Planned DAG in the repo</li>
+<li><a href="/api/v1/lead-scoring/rules">GET /api/v1/lead-scoring/rules</a> — live gates: enterprise 100, warm 60, multiplier 4.5, outbound approval required</li>
+<li>Prompt SST: <code>backend/data/prompt_library_master_manifest.json</code> (SHA-256, 389 prompts)</li>
+</ul>
+<p>Business? <a href="/consult">Request a consultation</a>. Builder? Start with <a href="/hustlehack/resources">HustleHack resources</a>.</p>
+</section>
+</main>
+</body>
+</html>

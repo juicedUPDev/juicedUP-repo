@@ -721,6 +721,26 @@ async def genai_stack_architect_page(request: Request):
     return response
 
 
+@app.get("/process", response_class=HTMLResponse)
+@app.head("/process", response_class=HTMLResponse, include_in_schema=False)
+async def process_page(request: Request):
+    """Public process DAG: Live vs Planned, SST-aligned."""
+    response = templates.TemplateResponse(
+        request=request,
+        name="process.html",
+        context={
+            "csp_nonce": getattr(request.state, "csp_nonce", ""),
+            "google_site_verification": _get_google_site_verification(),
+        },
+    )
+    response.headers["Cache-Control"] = (
+        "public, max-age=120, s-maxage=86400, stale-while-revalidate=604800"
+    )
+    response.headers["Link"] = f'<{CANONICAL_ORIGIN}/process>; rel="canonical"'
+    response.headers["Content-Language"] = "en"
+    return response
+
+
 @app.get("/studio", response_class=HTMLResponse)
 @app.head("/studio", response_class=HTMLResponse, include_in_schema=False)
 async def prompt_studio_page(request: Request):
@@ -877,6 +897,12 @@ async def sitemap_xml():
         f"    <lastmod>{home_lastmod}</lastmod>\n"
         "    <changefreq>weekly</changefreq>\n"
         "    <priority>0.9</priority>\n"
+        "  </url>\n"
+        "  <url>\n"
+        f"    <loc>{CANONICAL_ORIGIN}/process</loc>\n"
+        f"    <lastmod>{home_lastmod}</lastmod>\n"
+        "    <changefreq>weekly</changefreq>\n"
+        "    <priority>0.8</priority>\n"
         "  </url>\n"
         "  <url>\n"
         f"    <loc>{CANONICAL_ORIGIN}/hustlehack/resources</loc>\n"
