@@ -85,6 +85,7 @@ section{margin-top:2.5rem}a{color:var(--brand)}
 <tr><td>&lt;60 pts</td><td>Self-serve</td><td><a href="/hustlehack/resources">/hustlehack/resources</a></td></tr>
 </table>
 <p>Developer-track leads do not dead-end: returning with the same work email re-scores the lead with repeat-brief velocity and appends to its score history in Neon; the enterprise alert fires once, on the first crossing to ≥100. HustleHack card-progress signals are still planned.</p>
+<p>Outcomes close the loop manually: Juice records <strong>won / lost / override</strong> per lead through an admin-only endpoint, stored append-only in Neon with the latest outcome on the lead record. Recording is manual — scoring weights are not auto-tuned from outcomes yet.</p>
 <p>An automated enterprise proposal <em>draft</em> is allowed only when the value multiplier clears <strong>4.50x</strong>; below that, a human reviews and no draft is auto-generated. Drafting may be automated — sending never is: <strong>zero-trust approval</strong> is required for every outbound message. Leads, scores, routes, and alert outcomes are stored durably in <strong>Neon Postgres</strong>.</p>
 
 <h3>Pricing</h3>
@@ -101,9 +102,8 @@ section{margin-top:2.5rem}a{color:var(--brand)}
 <p>These are design intent, clearly labeled — they are <strong>not</strong> in production today:</p>
 <div class="grid">
 <div class="card"><h3>Card-progress signals</h3><p>Email-matched return briefs already re-score live (above). Feeding HustleHack card progress into scoring is not wired yet.</p></div>
-<div class="card"><h3>Learn feedback</h3><p>Won/lost outcomes tuning scoring weights over time.</p></div>
+<div class="card"><h3>Learn feedback</h3><p>Recorded won/lost outcomes (live, manual) tuning scoring weights over time. The tuning itself is not wired yet.</p></div>
 <div class="card"><h3>Quarantine</h3><p>A spam/junk quarantine state. Today only a disposable-email risk rule exists.</p></div>
-<div class="card"><h3>Outcome tracking</h3><p>Won/lost recorded per lead in Neon, feeding the Learn loop.</p></div>
 <div class="card"><h3>Human-review branches</h3><p>Manual proposal / nurture / reject paths, plus approval revise/reject loops.</p></div>
 </div>
 </section>

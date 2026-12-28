@@ -259,3 +259,78 @@ def count_consultations() -> int:
         _ensure_table(conn)
         row = conn.execute("SELECT COUNT(*) FROM consultations").fetchone()
     return int(row[0]) if row else 0
+
+
+_CREATE_OUTCOMES_TABLE = """
+CREATE TABLE IF NOT EXISTS lead_outcomes (
+    id BIGSERIAL PRIMARY KEY,
+    lead_id TEXT NOT NULL,
+    recorded_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    status TEXT NOT NULL,
+    event JSONB NOT NULL
+)
+"""
+
+_OUTCOMES_READY = False
+
+
+def _ensure_outcomes_table(conn) -> None:
+    global _OUTCOMES_READY
+    _ensure_table(conn)
+    if not _OUTCOMES_READY:
+        conn.execute(_CREATE_OUTCOMES_TABLE)
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS lead_outcomes_lead_id_idx "
+            "ON lead_outcomes (lead_id, recorded_at DESC)"
+        )
+        _OUTCOMES_READY = True
+
+
+def record_outcome(lead_id: str, event: Dict[str, Any], fields: Dict[str, Any]) -> bool:
+    """Append one outcome event and merge latest fields onto the lead.
+
+    Append-only ``lead_outcomes`` rows are the audit trail (won/lost/
+    override, manual admin recording); the latest outcome fields also
+    merge into the consultation record JSONB so admin read-back shows
+    them without a join. Returns True when a consultation row existed
+    to update; the event row is written either way.
+    """
+    with _session() as conn:
+        _ensure_outcomes_table(conn)
+        conn.execute(
+            """
+            INSERT INTO lead_outcomes (lead_id, recorded_at, status, event)
+            VALUES (%s, %s, %s, %s::jsonb)
+            """,
+            (
+                lead_id,
+                event.get("recorded_at"),
+                event.get("status"),
+                json.dumps(event, default=str),
+            ),
+        )
+        row = conn.execute(
+            """
+            UPDATE consultations
+            SET record = record || %s::jsonb
+            WHERE id = %s
+            RETURNING id
+            """,
+            (json.dumps(fields, default=str), lead_id),
+        ).fetchone()
+    return row is not None
+
+
+def list_outcomes(lead_id: str, limit: int = 50) -> List[Dict[str, Any]]:
+    """Outcome events for one lead, newest first."""
+    with _session() as conn:
+        _ensure_outcomes_table(conn)
+        rows = conn.execute(
+            """
+            SELECT event FROM lead_outcomes
+            WHERE lead_id = %s
+            ORDER BY recorded_at DESC, id DESC LIMIT %s
+            """,
+            (lead_id, limit),
+        ).fetchall()
+    return [row[0] for row in rows]

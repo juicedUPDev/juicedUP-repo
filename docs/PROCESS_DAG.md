@@ -34,7 +34,12 @@ Audit/Architecture Sprint $2,500 fixed, Build Sprint from $5,000, Retainer
 $12,500/mo. HustleHack: 138 cards. Nurture re-score is live for
 email-matched return briefs: same `contact_email` within 30 days adds
 repeat-brief velocity, appends score history, and alerts once on first
-crossing to >=100. Card-progress signals remain Planned.
+crossing to >=100. Card-progress signals remain Planned. Outcome
+recording is live in code (effective on deploy): Juice manually records
+`won` / `lost` / `override` per lead via admin
+`POST /api/v1/leads/{id}/outcome` (`LEADS_API_KEY`), append-only in Neon
+`lead_outcomes` with latest fields on the lead record. No automatic
+Learn tuning from outcomes yet.
 
 ```mermaid
 flowchart LR
@@ -82,13 +87,15 @@ flowchart LR
   L --> O
   E --> N
   M --> N
+  L --> OC[Outcome won / lost / override<br/>manual admin recording]
+  OC --> N
   classDef demand fill:#FFE156,stroke:#12131A,color:#12131A
   classDef qualify fill:#BFE3FF,stroke:#12131A,color:#12131A
   classDef convert fill:#FFD9C7,stroke:#FF5C1A,color:#12131A
   classDef store fill:#CFF5DD,stroke:#1FC16B,color:#12131A
   class A demand
   class B,H,W,S,R qualify
-  class D,E,F,G,I,J,K,L,M,O convert
+  class D,E,F,G,I,J,K,L,M,O,OC convert
   class N store
 ```
 
@@ -100,7 +107,8 @@ HustleHack card-progress signals feeding re-score (email-matched return
 briefs are Live, above), Learn / scoring-weight tuning from outcomes,
 quarantine state for spam/junk (today only a disposable-email risk rule),
 human-review manual/nurture/reject branches, approval revise/reject loops,
-won/lost outcome tracking, and any report reading leads from Neon.
+and any report reading leads from Neon. (Manual won/lost/override
+recording moved to Live above; Learn tuning from it has not.)
 
 ```mermaid
 flowchart LR
@@ -111,7 +119,6 @@ flowchart LR
   Review --> Quarantine[Quarantine<br/>spam / junk]
   Approval{Approval} -- revise --> Draft[Proposal draft]
   Approval -- reject --> Quarantine
-  Outcome[Outcome won / lost] --> Learn[Learn<br/>tune scoring weights]
+  Outcome[Recorded outcomes<br/>won / lost / override - Live] --> Learn[Learn<br/>tune scoring weights]
   Learn -.-> E
-  Outcome --> Store[(Neon Postgres)]
 ```
