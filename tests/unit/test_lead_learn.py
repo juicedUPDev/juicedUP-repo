@@ -79,9 +79,7 @@ def test_report_aggregates_by_tier_band_route():
     assert report["by_score_band"]["60-99"]["won"] == 1
     assert report["by_tier"]["self-serve-starter"]["leads"] == 2
     # Too few decided leads: only the collect-more suggestion.
-    assert [s["id"] for s in report["suggestions"]] == [
-        "collect_more_outcomes"
-    ]
+    assert [s["id"] for s in report["suggestions"]] == ["collect_more_outcomes"]
     assert report["suggestions"][0]["auto_applied"] is False
 
 
@@ -92,8 +90,7 @@ def test_latest_outcome_only_and_override_events():
         {"status": "override"},
     ]
     report = build_learn_report(
-        [_record(120, "enterprise-priority", "enterprise",
-                 "override", history=history)]
+        [_record(120, "enterprise-priority", "enterprise", "override", history=history)]
     )
     assert report["totals"]["won"] == 0
     assert report["totals"]["override"] == 1
@@ -103,21 +100,16 @@ def test_latest_outcome_only_and_override_events():
 def test_suggestions_fire_with_enough_samples():
     records = []
     # Enterprise: 1 won / 5 lost -> low win rate suggestion.
-    records.append(
-        _record(120, "enterprise-priority", "enterprise", "won", 2500))
+    records.append(_record(120, "enterprise-priority", "enterprise", "won", 2500))
     records += [
-        _record(115, "enterprise-priority", "enterprise", "lost")
-        for _ in range(5)
+        _record(115, "enterprise-priority", "enterprise", "lost") for _ in range(5)
     ]
     # Warm band closes well -> lower-band suggestion.
-    records += [
-        _record(80, "team-growth", "warm", "won", 500) for _ in range(4)
-    ]
+    records += [_record(80, "team-growth", "warm", "won", 500) for _ in range(4)]
     records.append(_record(70, "team-growth", "warm", "lost"))
     # Overrides push the override rate over 30%.
     records += [
-        _record(40, "self-serve-starter", "self-serve", "override")
-        for _ in range(6)
+        _record(40, "self-serve-starter", "self-serve", "override") for _ in range(6)
     ]
     report = build_learn_report(records)
     ids = {s["id"] for s in report["suggestions"]}
@@ -166,7 +158,6 @@ def test_learn_report_reflects_recorded_outcome():
         headers=ADMIN,
     )
     assert recorded.status_code == 200
-    body = client.get(
-        "/api/v1/lead-scoring/learn-report", headers=ADMIN).json()
+    body = client.get("/api/v1/lead-scoring/learn-report", headers=ADMIN).json()
     assert body["totals"]["won"] >= 1
     assert body["totals"]["won_value_usd"] >= 2500

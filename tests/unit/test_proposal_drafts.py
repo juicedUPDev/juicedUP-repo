@@ -90,9 +90,7 @@ def test_draft_state_machine_pure():
     assert draft["version"] == 1
     assert draft["outbound_sent"] is False
     with pytest.raises(ValueError):
-        apply_draft_decision(
-            record, draft, "revise", None, "2026-12-28T01:00:00Z"
-        )
+        apply_draft_decision(record, draft, "revise", None, "2026-12-28T01:00:00Z")
     revised = apply_draft_decision(
         record, draft, "revise", "Shorter.", "2026-12-28T01:00:00Z"
     )
@@ -106,9 +104,7 @@ def test_draft_state_machine_pure():
     assert approved["status"] == "approved_to_send"
     assert approved["outbound_sent"] is False
     with pytest.raises(ValueError):
-        apply_draft_decision(
-            record, approved, "reject", None, "2026-12-28T03:00:00Z"
-        )
+        apply_draft_decision(record, approved, "reject", None, "2026-12-28T03:00:00Z")
 
 
 def test_enterprise_lead_gets_draft_and_approve_never_sends():
@@ -120,9 +116,7 @@ def test_enterprise_lead_gets_draft_and_approve_never_sends():
 
     denied = client.get(f"/api/v1/leads/{lead['id']}/proposal-draft")
     assert denied.status_code == 401
-    read = client.get(
-        f"/api/v1/leads/{lead['id']}/proposal-draft", headers=ADMIN
-    )
+    read = client.get(f"/api/v1/leads/{lead['id']}/proposal-draft", headers=ADMIN)
     assert read.status_code == 200
     draft = read.json()["proposal_draft"]
     assert draft["status"] == "pending_approval"
@@ -192,9 +186,7 @@ def test_below_gate_lead_has_no_draft():
     )
     assert lead["multiplier_gate"] == "failed"
     assert lead["proposal_draft_status"] is None
-    read = client.get(
-        f"/api/v1/leads/{lead['id']}/proposal-draft", headers=ADMIN
-    )
+    read = client.get(f"/api/v1/leads/{lead['id']}/proposal-draft", headers=ADMIN)
     assert read.status_code == 404
     missing = client.get("/api/v1/leads/c_missing0/proposal-draft", headers=ADMIN)
     assert missing.status_code == 404
@@ -220,9 +212,7 @@ def test_quarantine_approve_creates_draft(monkeypatch):
         headers=ADMIN,
     )
     assert approved.status_code == 200
-    read = client.get(
-        f"/api/v1/leads/{lead['id']}/proposal-draft", headers=ADMIN
-    )
+    read = client.get(f"/api/v1/leads/{lead['id']}/proposal-draft", headers=ADMIN)
     assert read.status_code == 200
     assert read.json()["proposal_draft_status"] == "pending_approval"
 

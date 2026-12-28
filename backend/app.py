@@ -424,9 +424,11 @@ async def apply_security_headers(request: Request, call_next):
         "/static/agentic/"
     )
     response.headers.setdefault(
-        "Content-Security-Policy-Report-Only"
-        if csp_report_only
-        else "Content-Security-Policy",
+        (
+            "Content-Security-Policy-Report-Only"
+            if csp_report_only
+            else "Content-Security-Policy"
+        ),
         _build_csp_policy(nonce),
     )
 

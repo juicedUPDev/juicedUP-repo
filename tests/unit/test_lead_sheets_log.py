@@ -53,7 +53,9 @@ def test_append_payload_and_user_agent():
         return 200
 
     outcome = append_lead_to_sheet(
-        RECORD, env=ENV, http_post=fake_post,
+        RECORD,
+        env=ENV,
+        http_post=fake_post,
         token_provider=lambda info: "tok-123",
     )
     assert outcome == {"sheets_log_status": "sent"}
@@ -72,7 +74,9 @@ def test_failure_logged_not_raised(caplog):
 
     with caplog.at_level(logging.WARNING, logger="backend.lead_sheets_log"):
         outcome = append_lead_to_sheet(
-            RECORD, env=ENV, http_post=boom,
+            RECORD,
+            env=ENV,
+            http_post=boom,
             token_provider=lambda info: "tok",
         )
     assert outcome == {"sheets_log_status": "failed"}
@@ -82,7 +86,9 @@ def test_failure_logged_not_raised(caplog):
 
 def test_http_error_status_is_failure():
     outcome = append_lead_to_sheet(
-        RECORD, env=ENV, http_post=lambda *a: 403,
+        RECORD,
+        env=ENV,
+        http_post=lambda *a: 403,
         token_provider=lambda info: "tok",
     )
     assert outcome == {"sheets_log_status": "failed"}
@@ -99,16 +105,20 @@ def test_webhook_configured_without_service_account():
     assert initial_status(WEBHOOK_ENV) == "queued"
     # token alone / url alone is not enough
     assert configured({"GOOGLE_SHEETS_WEBHOOK_TOKEN": "x"}) is False
-    assert configured(
-        {"GOOGLE_SHEETS_WEBHOOK_URL": "https://script.google.com/x"}
-    ) is False
+    assert (
+        configured({"GOOGLE_SHEETS_WEBHOOK_URL": "https://script.google.com/x"})
+        is False
+    )
     # non-https rejected
-    assert configured(
-        {
-            "GOOGLE_SHEETS_WEBHOOK_URL": "http://x.test",
-            "GOOGLE_SHEETS_WEBHOOK_TOKEN": "t",
-        }
-    ) is False
+    assert (
+        configured(
+            {
+                "GOOGLE_SHEETS_WEBHOOK_URL": "http://x.test",
+                "GOOGLE_SHEETS_WEBHOOK_TOKEN": "t",
+            }
+        )
+        is False
+    )
 
 
 def test_webhook_payload_token_and_row():
@@ -130,7 +140,9 @@ def test_webhook_preferred_over_service_account():
     env = dict(ENV, **WEBHOOK_ENV)
     urls = []
     outcome = append_lead_to_sheet(
-        RECORD, env=env, http_post=lambda u, b, h: urls.append(u) or 200,
+        RECORD,
+        env=env,
+        http_post=lambda u, b, h: urls.append(u) or 200,
         token_provider=lambda info: "tok",
     )
     assert outcome == {"sheets_log_status": "sent"}
