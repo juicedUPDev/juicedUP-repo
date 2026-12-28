@@ -56,7 +56,12 @@ on deploy): >=100-pt enterprise leads clearing the 4.50x gate get a
 draft-only `proposal_draft` record (`pending_approval`, versioned);
 admin approve/revise/reject drives it, revise regenerates a new
 version, and approve only marks `approved_to_send` -- nothing is
-sent outbound, Juice sends manually.
+sent outbound, Juice sends manually. The admin summary endpoint is
+live in code (effective on deploy): `GET /api/v1/lead-scoring/summary`
+(`LEADS_API_KEY`) returns counts-only last-24h / last-7d volume by
+tier / route / quarantine, pending review and draft queues, outcomes,
+and alert / Sheets-log delivery counts over the Neon-backed records
+-- no PII, built for the daily State of the Union.
 
 ```mermaid
 flowchart LR
@@ -112,13 +117,14 @@ flowchart LR
   L --> OC[Outcome won / lost / override<br/>manual admin recording]
   OC --> N
   OC --> LR[Learn report<br/>report-only suggestions<br/>no auto-tuning]
+  N --> SUM[Admin summary<br/>counts only, no PII<br/>State of the Union]
   classDef demand fill:#FFE156,stroke:#12131A,color:#12131A
   classDef qualify fill:#BFE3FF,stroke:#12131A,color:#12131A
   classDef convert fill:#FFD9C7,stroke:#FF5C1A,color:#12131A
   classDef store fill:#CFF5DD,stroke:#1FC16B,color:#12131A
   class A demand
   class B,H,W,S,R qualify
-  class D,E,F,G,I,J,K,L,M,O,OC,Q,QR,LR convert
+  class D,E,F,G,I,J,K,L,M,O,OC,Q,QR,LR,SUM convert
   class N store
 ```
 
@@ -130,8 +136,9 @@ verified HustleHack card progress (Masterlist/XP sync; the
 self-reported capped signal and email-matched return briefs are Live,
 above), automatic Learn / scoring-weight tuning
 from outcomes (the report-only Learn report is Live, above),
-human-review manual/nurture branches beyond quarantine approve/reject,
-and any report reading leads from Neon. (The proposal draft
+human-review manual/nurture branches beyond quarantine approve/reject.
+(The counts-only admin summary reading Neon-backed leads moved to
+Live above.) (The proposal draft
 approve/revise/reject loop moved to Live above; outbound sending
 stays manual by design, not Planned automation.) (Manual won/lost/override
 recording and the report-only Learn report moved to Live above;

@@ -223,3 +223,13 @@ verifies the canon constants in `backend/lead_scoring.py`.
    submitter still gets the HustleHack resources door. Remaining
    abuse work: rate-limit public intake per IP/email domain; extend
    the disposable-domain list from observed abuse only.
+7. **Admin summary / State of the Union (live in code, effective on
+   deploy):** `GET /api/v1/lead-scoring/summary` (admin,
+   `LEADS_API_KEY`, fail-closed) returns counts only over merged
+   lead records (Neon durable store plus fallback copies, cap
+   1000): last-24h / last-7d volume by tier, route, and quarantine
+   status, pending quarantine-review and proposal-draft queues,
+   recorded outcomes (counts, win rate, won value), and alert /
+   Sheets-log delivery status counts. No PII (email, organization,
+   query, notes, draft bodies) is included, so the daily State of
+   the Union can quote it directly.
