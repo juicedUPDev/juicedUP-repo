@@ -22,11 +22,15 @@ try:
     from backend.config import FirestoreService
     from backend.lead_alerts import configured_channels, dispatch_alert
     from backend.lead_scoring import LeadSignals, score_lead, scoring_rules
+    from backend.lead_sheets_log import append_lead_to_sheet
+    from backend.lead_sheets_log import initial_status as sheets_initial_status
 except ImportError:  # pragma: no cover - flat backend/ import layout
     import lead_store
     from config import FirestoreService
     from lead_alerts import configured_channels, dispatch_alert
     from lead_scoring import LeadSignals, score_lead, scoring_rules
+    from lead_sheets_log import append_lead_to_sheet
+    from lead_sheets_log import initial_status as sheets_initial_status
 
 v1_router = APIRouter(prefix="/api/v1", tags=["v1"])
 logger = logging.getLogger(__name__)
@@ -179,6 +183,7 @@ class ConsultationResponse(BaseModel):
     proposal_draft_allowed: bool = False
     approval_required_for_outbound: bool = True
     alert_status: str = "not_required"
+    sheets_log_status: str = "not_configured"
     submission_count: int = 1
     is_returning_lead: bool = False
     previous_priority_score: Optional[int] = None
@@ -759,6 +764,25 @@ def _dispatch_enterprise_alert(record: Dict[str, Any]) -> None:
         pass
 
 
+def _dispatch_sheets_log(record: Dict[str, Any]) -> None:
+    """Background: append lead to Google Sheets log; never raises.
+
+    Optional leg replacing the IFTTT Sheets applet. Unconfigured env
+    is a no-op (status stays not_configured on the record).
+    """
+    outcome = append_lead_to_sheet(record)
+    if outcome.get("sheets_log_status") == "not_configured":
+        return
+    if record.get("id") in CONSULTATIONS:
+        CONSULTATIONS[record["id"]].update(outcome)
+    if lead_store.configured():
+        try:
+            lead_store.update_record_fields(record, outcome)
+        except Exception as exc:
+            _log_store_fallback("sheets_log_outcome", exc)
+
+
+
 async def _idempotent_replay(
     consultation_id: str, fingerprint: str
 ) -> Optional[Dict[str, Any]]:
@@ -917,6 +941,7 @@ async def create_consultation(
         "alert_attempts": 0,
         "alerted_at": None,
         "alert_detail": None,
+        "sheets_log_status": sheets_initial_status(),
     }
     stored, created = await _accept_consultation(consultation, fingerprint)
     if not created:
@@ -935,6 +960,10 @@ async def create_consultation(
                 "score_history": history,
             },
         )
+    # Sheets log leg: daemon thread, off the request path, every lead.
+    threading.Thread(
+        target=_dispatch_sheets_log, args=(dict(stored),), daemon=True
+    ).start()
     if alert_required:
         # Daemon thread, not BackgroundTasks: with the http middleware in
         # backend/app.py, background tasks delayed the intake response by
