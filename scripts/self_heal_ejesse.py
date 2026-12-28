@@ -350,7 +350,7 @@ def _check_runtime_smoke(root: Path) -> CheckResult:
                 "source_prompt_id": "meta.gem-arch-001",
             },
         )
-        csp_header = home.headers.get("content-security-policy-report-only", "")
+        csp_header = home.headers.get("content-security-policy", "")
         ok = (
             home.status_code == 200
             and "'strict-dynamic'" in csp_header

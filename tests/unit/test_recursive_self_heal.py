@@ -38,8 +38,8 @@ def test_per_request_csp_nonce_and_isolation_headers():
     assert first.status_code == 200
     assert second.status_code == 200
 
-    csp1 = first.headers["content-security-policy-report-only"]
-    csp2 = second.headers["content-security-policy-report-only"]
+    csp1 = first.headers["content-security-policy"]
+    csp2 = second.headers["content-security-policy"]
     assert "'strict-dynamic'" in csp1
     assert "object-src 'none'" in csp1
     assert "base-uri 'none'" in csp1
