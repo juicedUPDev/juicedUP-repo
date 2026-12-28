@@ -1,0 +1,139 @@
+/* GenAI Stack Architect — static utility CSS.
+   Replaces the Tailwind browser runtime (106 KB gstatic JS that compiled
+   utilities in-browser). Only the utilities this template + its inline
+   script actually use, with Tailwind-equivalent values, plus the subset
+   of preflight the page relied on. No external requests. */
+
+/* Preflight subset */
+*,*::before,*::after{box-sizing:border-box;border:0 solid}
+html{line-height:1.5;-webkit-text-size-adjust:100%;font-family:ui-sans-serif,system-ui,sans-serif,"Apple Color Emoji","Segoe UI Emoji"}
+body{margin:0;line-height:inherit}
+h1,h2,p,pre,figure{margin:0}
+button,input,select{font:inherit;color:inherit;margin:0}
+button{background:transparent;cursor:pointer;text-transform:none}
+img,video{max-width:100%;height:auto;display:block}
+a{color:inherit;text-decoration:inherit}
+pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+
+/* Layout */
+.max-w-6xl{max-width:72rem}
+.mx-auto{margin-left:auto;margin-right:auto}
+.flex{display:flex}
+.inline-flex{display:inline-flex}
+.grid{display:grid}
+.hidden{display:none}
+.flex-wrap{flex-wrap:wrap}
+.flex-col{flex-direction:column}
+.items-center{align-items:center}
+.justify-between{justify-content:space-between}
+.grid-cols-1{grid-template-columns:repeat(1,minmax(0,1fr))}
+.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.grid-cols-5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.w-full{width:100%}
+.min-h-\[34px\]{min-height:34px}
+.min-h-\[104px\]{min-height:104px}
+.overflow-x-auto{overflow-x:auto}
+@media (min-width:640px){
+  .sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sm\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .sm\:col-span-2{grid-column:span 2/span 2}
+  .sm\:text-2xl{font-size:1.5rem;line-height:2rem}
+}
+@media (min-width:768px){
+  .md\:grid{display:grid}
+  .md\:block{display:block}
+  .md\:grid-cols-5{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@media (min-width:1024px){
+  .lg\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lg\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+
+/* Spacing */
+.m-0{margin:0}
+.my-1{margin-top:.25rem;margin-bottom:.25rem}
+.mt-0\.5{margin-top:.125rem}
+.mt-1{margin-top:.25rem}
+.mt-1\.5{margin-top:.375rem}
+.mt-2{margin-top:.5rem}
+.p-0{padding:0}
+.p-2{padding:.5rem}
+.p-2\.5{padding:.625rem}
+.p-3{padding:.75rem}
+.p-4{padding:1rem}
+.px-2{padding-left:.5rem;padding-right:.5rem}
+.px-2\.5{padding-left:.625rem;padding-right:.625rem}
+.px-3{padding-left:.75rem;padding-right:.75rem}
+.px-4{padding-left:1rem;padding-right:1rem}
+.py-0\.5{padding-top:.125rem;padding-bottom:.125rem}
+.py-1\.5{padding-top:.375rem;padding-bottom:.375rem}
+.py-2\.5{padding-top:.625rem;padding-bottom:.625rem}
+.py-5{padding-top:1.25rem;padding-bottom:1.25rem}
+.pb-4{padding-bottom:1rem}
+.gap-1\.5{gap:.375rem}
+.gap-2{gap:.5rem}
+.gap-2\.5{gap:.625rem}
+.gap-3{gap:.75rem}
+.gap-4{gap:1rem}
+.space-y-1\.5>:not([hidden])~:not([hidden]){margin-top:.375rem}
+.space-y-2>:not([hidden])~:not([hidden]){margin-top:.5rem}
+.space-y-3>:not([hidden])~:not([hidden]){margin-top:.75rem}
+.space-y-5>:not([hidden])~:not([hidden]){margin-top:1.25rem}
+
+/* Typography */
+.text-xs{font-size:.75rem;line-height:1rem}
+.text-sm{font-size:.875rem;line-height:1.25rem}
+.text-xl{font-size:1.25rem;line-height:1.75rem}
+.font-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
+.font-medium{font-weight:500}
+.font-semibold{font-weight:600}
+.font-bold{font-weight:700}
+.font-extrabold{font-weight:800}
+.uppercase{text-transform:uppercase}
+.tracking-wider{letter-spacing:.05em}
+.leading-tight{line-height:1.25}
+.text-left{text-align:left}
+.whitespace-pre-wrap{white-space:pre-wrap}
+.antialiased{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+
+/* Colors (CSS-variable arbitrary values used by the template) */
+.bg-\[var\(--background\)\]{background-color:var(--background)}
+.bg-\[var\(--card\)\]{background-color:var(--card)}
+.text-\[var\(--foreground\)\]{color:var(--foreground)}
+.text-\[var\(--primary\)\]{color:var(--primary)}
+.text-\[var\(--muted-foreground\)\]{color:var(--muted-foreground)}
+.text-\[var\(--error\)\]{color:var(--error)}
+.text-fuchsia-500{color:#d946ef}
+.accent-\[var\(--primary\)\]{accent-color:var(--primary)}
+
+/* Borders */
+.border{border-width:1px}
+.border-b{border-bottom-width:1px}
+.border-l-2{border-left-width:2px}
+.border-t-4{border-top-width:4px}
+.border-dashed{border-style:dashed}
+.border-\[var\(--border\)\]{border-color:var(--border)}
+.border-\[var\(--primary\)\]{border-color:var(--primary)}
+.border-\[var\(--error\)\]{border-color:var(--error)}
+.border-\[var\(--warning\)\]{border-color:var(--warning)}
+.border-\[var\(--accent\)\]{border-color:var(--accent)}
+.border-t-emerald-500{border-top-color:#10b981}
+.border-t-cyan-500{border-top-color:#06b6d4}
+.border-t-amber-500{border-top-color:#f59e0b}
+.border-t-fuchsia-500{border-top-color:#d946ef}
+.border-t-indigo-500{border-top-color:#6366f1}
+.rounded{border-radius:.25rem}
+.rounded-md{border-radius:.375rem}
+.rounded-lg{border-radius:.5rem}
+.rounded-xl{border-radius:.75rem}
+.rounded-full{border-radius:9999px}
+.ring-2{box-shadow:0 0 0 2px var(--ring-color,currentColor)}
+.ring-\[var\(--primary\)\]\/30{--ring-color:color-mix(in srgb,var(--primary) 30%,transparent)}
+
+/* Effects / interaction */
+.opacity-35{opacity:.35}
+.cursor-pointer{cursor:pointer}
+.transition{transition-property:color,background-color,border-color,box-shadow,transform;transition-duration:.15s;transition-timing-function:cubic-bezier(.4,0,.2,1)}
+.hover\:border-\[var\(--primary\)\]:hover{border-color:var(--primary)}
+.hover\:-translate-y-0\.5:hover{transform:translateY(-.125rem)}
