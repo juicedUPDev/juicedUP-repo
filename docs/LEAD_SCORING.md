@@ -109,25 +109,57 @@ verifies the canon constants in `backend/lead_scoring.py`.
    Resend is the email leg.
 7. **Sheets log (direct, replaces IFTTT applet):** every accepted lead
    appends one row (timestamp, id, email, org, score, tier, route,
-   mode, alert_status) to Google Sheets via the Sheets API
-   (`backend/lead_sheets_log.py`), dispatched in a daemon thread off
-   the intake path. Optional/off unless `GOOGLE_SHEETS_LEAD_LOG_ID` +
-   `GOOGLE_SERVICE_ACCOUNT_JSON` (or `GOOGLE_SERVICE_ACCOUNT_PATH` /
-   `FIREBASE_CREDENTIALS_PATH`) are set in the deploy environment;
-   unconfigured records carry `sheets_log_status: "not_configured"`,
-   failures log the lead id only and never fail intake. This replaces
-   the IFTTT "Log new ejesse things to Google Sheets" applet, whose
-   custom ejesse trigger endpoint fails IFTTT's hourly polling; retire
-   that applet after a test lead row is verified in the sheet.
-   Setup (Juice, secrets never in chat): create a Google Sheet with a
-   `Leads` tab and header row `created_at,id,contact_email,
+   mode, alert_status) to Google Sheets (`backend/lead_sheets_log.py`),
+   dispatched in a daemon thread off the intake path. Optional/off
+   unless configured; unconfigured records carry
+   `sheets_log_status: "not_configured"`, failures log the lead id
+   only and never fail intake. This replaces the IFTTT "Log new
+   ejesse things to Google Sheets" applet, whose custom ejesse
+   trigger endpoint fails IFTTT's hourly polling; retire that applet
+   after a test lead row is verified in the sheet.
+
+   **Preferred setup — Apps Script webhook (no key file):** in the
+   "ejesse Leads Log" sheet, Extensions → Apps Script, replace the
+   editor contents with the script below, changing `CHANGE_ME` to a
+   long random token Juice invents (never paste it in chat). Deploy
+   → New deployment → Web app → Execute as: Me → Who has access:
+   Anyone → Deploy, authorize, copy the web-app URL. In Render set
+   `GOOGLE_SHEETS_WEBHOOK_URL` to that URL and
+   `GOOGLE_SHEETS_WEBHOOK_TOKEN` to the same token, then Save,
+   rebuild, and deploy. Fire a test lead and confirm the row lands.
+   (Access "Anyone" is required for the server to POST; the token
+   check in the script is what protects the endpoint.)
+
+   ```javascript
+   const TOKEN = 'CHANGE_ME_LONG_RANDOM_TOKEN';
+   function doPost(e) {
+     const data = JSON.parse(e.postData.contents);
+     if (data.token !== TOKEN) {
+       return ContentService.createTextOutput(
+         JSON.stringify({ok: false, error: 'bad token'}))
+         .setMimeType(ContentService.MimeType.JSON);
+     }
+     const sheet = SpreadsheetApp.getActiveSpreadsheet()
+       .getSheetByName('Leads');
+     sheet.appendRow(data.row);
+     return ContentService.createTextOutput(
+       JSON.stringify({ok: true}))
+       .setMimeType(ContentService.MimeType.JSON);
+   }
+   ```
+
+   **Alternative setup — service account:** create a Google Sheet
+   with a `Leads` tab and header row `created_at,id,contact_email,
    organization,priority_score,lead_tier,route,mode,alert_status`;
    in Google Cloud create a service account, enable the Sheets API,
    download its JSON key; share the sheet with the service account's
    `client_email` as Editor; in Render set `GOOGLE_SHEETS_LEAD_LOG_ID`
    to the spreadsheet ID and `GOOGLE_SERVICE_ACCOUNT_JSON` to the key
-   JSON, then Save, rebuild, and deploy; fire a test lead and confirm
-   the row lands.
+   JSON, then Save, rebuild, and deploy. Webhook mode takes
+   precedence when both are configured. Note: an API key alone
+   cannot write to a private sheet, and OAuth refresh tokens need
+   the same file handling as a service-account key, so neither is
+   supported.
 3. **Override loop:** log Juice's accept/override per lead; tune rule
    weights when override rate climbs. Re-score is free (pure function).
 4. **Proposal drafting:** only behind `proposal_draft_allowed`, draft-only,

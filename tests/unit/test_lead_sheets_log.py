@@ -86,3 +86,63 @@ def test_http_error_status_is_failure():
         token_provider=lambda info: "tok",
     )
     assert outcome == {"sheets_log_status": "failed"}
+
+
+WEBHOOK_ENV = {
+    "GOOGLE_SHEETS_WEBHOOK_URL": "https://script.google.com/macros/s/abc/exec",
+    "GOOGLE_SHEETS_WEBHOOK_TOKEN": "test-token-123",
+}
+
+
+def test_webhook_configured_without_service_account():
+    assert configured(WEBHOOK_ENV) is True
+    assert initial_status(WEBHOOK_ENV) == "queued"
+    # token alone / url alone is not enough
+    assert configured({"GOOGLE_SHEETS_WEBHOOK_TOKEN": "x"}) is False
+    assert configured(
+        {"GOOGLE_SHEETS_WEBHOOK_URL": "https://script.google.com/x"}
+    ) is False
+    # non-https rejected
+    assert configured(
+        {
+            "GOOGLE_SHEETS_WEBHOOK_URL": "http://x.test",
+            "GOOGLE_SHEETS_WEBHOOK_TOKEN": "t",
+        }
+    ) is False
+
+
+def test_webhook_payload_token_and_row():
+    seen = {}
+
+    def fake_post(url, body, headers):
+        seen.update(url=url, body=json.loads(body), headers=headers)
+        return 200
+
+    outcome = append_lead_to_sheet(RECORD, env=WEBHOOK_ENV, http_post=fake_post)
+    assert outcome == {"sheets_log_status": "sent"}
+    assert seen["url"] == WEBHOOK_ENV["GOOGLE_SHEETS_WEBHOOK_URL"]
+    assert seen["body"]["token"] == "test-token-123"
+    assert seen["body"]["row"] == build_row(RECORD)
+    assert seen["headers"]["User-Agent"] == "ejesse-lead-sheets-log/1.0"
+
+
+def test_webhook_preferred_over_service_account():
+    env = dict(ENV, **WEBHOOK_ENV)
+    urls = []
+    outcome = append_lead_to_sheet(
+        RECORD, env=env, http_post=lambda u, b, h: urls.append(u) or 200,
+        token_provider=lambda info: "tok",
+    )
+    assert outcome == {"sheets_log_status": "sent"}
+    assert urls == [WEBHOOK_ENV["GOOGLE_SHEETS_WEBHOOK_URL"]]
+
+
+def test_webhook_failure_logged_not_raised(caplog):
+    with caplog.at_level(logging.WARNING, logger="backend.lead_sheets_log"):
+        outcome = append_lead_to_sheet(
+            RECORD, env=WEBHOOK_ENV, http_post=lambda *a: 403
+        )
+    assert outcome == {"sheets_log_status": "failed"}
+    assert "c_test123" in caplog.text
+    assert "test-token-123" not in caplog.text  # secret never logged
+    assert "lead@example.com" not in caplog.text
