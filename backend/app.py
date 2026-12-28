@@ -740,6 +740,7 @@ async def process_page(request: Request):
     response.headers["Content-Language"] = "en"
     return response
 
+
 @app.get("/studio", response_class=HTMLResponse)
 @app.head("/studio", response_class=HTMLResponse, include_in_schema=False)
 async def prompt_studio_page(request: Request):
