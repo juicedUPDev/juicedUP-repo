@@ -1,6 +1,6 @@
 # Headless Short-Form Canvas Engine — Spec
 
-Status: **design spec, 2026-12-28; build step 1 (scene-spec validator) built in code.** The renderer, gate, and publish path described here are **Planned**.
+Status: **design spec, 2026-12-28; build steps 1-2 (scene-spec validator, caption-track generator) built in code.** The renderer, gate, and publish path described here are **Planned**.
 The proof pieces it builds on are **Live** on ejesse.com and are labeled as
 such below. Nothing in this document claims a render farm, client metrics,
 or automated posting.
@@ -37,11 +37,11 @@ They are not, by themselves, a canvas engine.
 | Durable append-only record | Live (for leads) | Neon Postgres lead store, `mode: "postgres"` verified in production since 2026-12-26 |
 | Enforcing CSP + nonces | Live | Sitewide enforcing Content-Security-Policy (report-only only `/docs`, `/redoc`, `/static/agentic/*`), PR #127 |
 | Scene-spec validator | Live in code (not wired to any surface) | Pure module `backend/canvas_scene.py` + tests: known-board, timing, safe-zone, claims-coverage, and rights-shape checks; verdict always `publishable: False` in v1. No renderer, gate, or publish adapter exists yet |
+| Caption-track generator | Live in code (not wired to any surface) | Pure module `backend/canvas_captions.py` + tests: WebVTT/SRT strings derived from validated copy timing, markup escaped, invalid scenes rejected via the validator, `publishable: False`. No renderer or publish adapter exists yet |
 
 ## Planned (not built, not live)
 
 - Headless frame renderer (no editor, no human in the render loop).
-- Caption-track generation from scene copy.
 - Render safety gate: claims, rights, and brand checks before publish.
 - Publish adapters to any platform. **No automated posting exists.**
 - Render/publish decision log (append-only, modeled on the lead store).
@@ -106,12 +106,13 @@ internal routing changes, the outside world sees nothing.
 ## Build order (when picked up)
 
 1. ~~Scene-spec schema + validator + tests (pure, no rendering).~~ Done in code: `backend/canvas_scene.py`, verdict `publishable: False`.
-2. Renderer behind a flag, local-only output, render records to a table
+2. ~~Caption-track generator (WebVTT/SRT from validated copy).~~ Done in code: `backend/canvas_captions.py`, `publishable: False`.
+3. Renderer behind a flag, local-only output, render records to a table
    modeled on `lead_outcomes` (append-only).
-3. Gate checks 1–3 as pure functions with the same report-only honesty as
+4. Gate checks 1–3 as pure functions with the same report-only honesty as
    the Learn report: suggestions and holds, no silent auto-fixes.
-4. Admin review surface reusing the `LEADS_API_KEY` fail-closed pattern.
-5. Only then: publish adapter, behind human approval, one platform first.
+5. Admin review surface reusing the `LEADS_API_KEY` fail-closed pattern.
+6. Only then: publish adapter, behind human approval, one platform first.
 
 Each step ships with its Live/Planned label updated in this doc and on
 [/process](https://ejesse.com/process) in the same PR, so the repository
