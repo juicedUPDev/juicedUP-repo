@@ -44,6 +44,7 @@ form{background:#fff;border:1px solid #e3e0d8;border-radius:14px;padding:1.25rem
 label{display:block;font-weight:600;margin:.8rem 0 .3rem}
 input,select,textarea{width:100%;padding:.65rem;border:1px solid #c9c4b8;border-radius:8px;box-sizing:border-box}
 button{background:#0f6b56;color:#fff;border:0;border-radius:8px;padding:.8rem 1.4rem;font-weight:700;cursor:pointer;margin-top:1rem}
+.hint{font-size:.9rem;color:#3c4a44;margin:.2rem 0 .4rem}
 #result{white-space:pre-wrap;background:#eef6f2;border-radius:8px;padding:1rem;margin-top:1rem;display:none}
 </style>
 </head>
@@ -67,7 +68,8 @@ button{background:#0f6b56;color:#fff;border:0;border-radius:8px;padding:.8rem 1.
 <option>Agent Workflows</option><option>B2B Lead Scoring</option>
 <option>Security &amp; Governance</option><option>Performance &amp; Cost</option>
 </select>
-<label for="organization">Organization</label>
+<label for="organization">Organization (recommended)</label>
+<p class="hint">Add your organization or your role below — briefs with neither are held for human review before routing, which slows your recommendation.</p>
 <input id="organization" name="organization" maxlength="160" autocomplete="organization">
 <label for="contact_email">Work email</label>
 <input id="contact_email" name="contact_email" type="email" maxlength="254" autocomplete="email">
@@ -81,6 +83,9 @@ button{background:#0f6b56;color:#fff;border:0;border-radius:8px;padding:.8rem 1.
 <select id="timeline" name="timeline">
 <option value="">Exploring</option><option value="immediate">Immediate / this month</option><option value="this quarter">This quarter</option><option value="planning">Planning ahead</option>
 </select>
+<label for="cards_implemented">HustleHack cards implemented (optional, 0–138)</label>
+<input id="cards_implemented" name="cards_implemented" type="number" min="0" max="138" step="1" inputmode="numeric" placeholder="e.g. 15">
+<p class="hint">Working the 138-card system? Card progress adds capped intent points (5 at 1+, 10 at 5+, 15 at 15+).</p>
 <label for="query">What are you building?</label>
 <textarea id="query" name="query" rows="6" minlength="3" maxlength="2000" required></textarea>
 <button type="submit">Get my recommendation</button>
@@ -101,6 +106,7 @@ document.getElementById('consult-form').addEventListener('submit', async (e) => 
     role: document.getElementById('role').value || null,
     company_size: document.getElementById('company_size').value || null,
     timeline: document.getElementById('timeline').value || null,
+    cards_implemented: document.getElementById('cards_implemented').value === '' ? null : Number(document.getElementById('cards_implemented').value),
     source_channel: 'consult-form'
   };
   try {
@@ -108,7 +114,7 @@ document.getElementById('consult-form').addEventListener('submit', async (e) => 
     const d = await r.json();
     if (!r.ok) throw new Error(d.detail || r.status);
     const why = (d.score_breakdown || []).map(e => (e.points >= 0 ? '+' : '') + e.points + ' ' + e.explanation).join('\n');
-    out.textContent = 'Lead tier: ' + d.lead_tier + ' · Score: ' + d.priority_score + ' pts (enterprise gate: ' + d.enterprise_threshold + ') · Route: ' + d.route_url + '\n\nWhy:\n' + why + '\n\n' + d.recommendation + '\n\nNext step: ' + d.next_step_cta;
+    out.textContent = (d.card_progress_points ? 'Card progress: +' + d.card_progress_points + ' pts\n' : '') + 'Lead tier: ' + d.lead_tier + ' · Score: ' + d.priority_score + ' pts (enterprise gate: ' + d.enterprise_threshold + ') · Route: ' + d.route_url + '\n\nWhy:\n' + why + '\n\n' + d.recommendation + '\n\nNext step: ' + d.next_step_cta;
   } catch (err) { out.textContent = 'Something went wrong: ' + err.message + '. Email jesse@ejesse.com instead.'; }
 });
 </script>
