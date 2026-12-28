@@ -1,6 +1,6 @@
 # Headless Short-Form Canvas Engine — Spec
 
-Status: **design spec, 2026-12-28; build steps 1-3 (scene-spec validator, caption-track generator, render safety gate) built in code.** The renderer and publish path described here are **Planned**.
+Status: **design spec, 2026-12-28; build steps 1-4 (scene-spec validator, caption-track generator, render safety gate, render bundle manifest) built in code.** The renderer and publish path described here are **Planned**.
 The proof pieces it builds on are **Live** on ejesse.com and are labeled as
 such below. Nothing in this document claims a render farm, client metrics,
 or automated posting.
@@ -39,6 +39,7 @@ They are not, by themselves, a canvas engine.
 | Scene-spec validator | Live in code (not wired to any surface) | Pure module `backend/canvas_scene.py` + tests: known-board, timing, safe-zone, claims-coverage, and rights-shape checks; verdict always `publishable: False` in v1. No renderer, gate, or publish adapter exists yet |
 | Caption-track generator | Live in code (not wired to any surface) | Pure module `backend/canvas_captions.py` + tests: WebVTT/SRT strings derived from validated copy timing, markup escaped, invalid scenes rejected via the validator, `publishable: False`. No renderer or publish adapter exists yet |
 | Render safety gate | Live in code (not wired to any surface) | Pure module `backend/canvas_gate.py` + tests: claims need a verifiable source (banned phrases held), unchecked rights quarantine, brand holds for small safe zones / unapproved links / shouting copy; verdict `held` or `ready_for_human_review`, always `publishable: False`, human approval required, approval marks `approved_to_publish` only with `outbound_sent: False`. Built ahead of the renderer; no publish adapter exists yet |
+| Render bundle manifest | Live in code (not wired to any surface) | Pure module `backend/canvas_bundle.py` + tests: one deterministic manifest dict from validated scene + caption track (WebVTT/SRT with SHA-256) + gate verdict + board asset paths, `bundle_hash` over the content (timestamp excluded, tamper-evident via `verify_bundle_hash`); held/invalid scenes still produce a manifest recording the hold. `render.status` is always `not_rendered` with no frames/video, `publishable: False`, human approval required, `outbound_sent: False`. Built ahead of the renderer; no publish adapter exists yet |
 
 ## Planned (not built, not live)
 
@@ -83,6 +84,10 @@ Rules:
 - Caption track derived from `copy` timing, not transcribed after the fact.
 - A render record: spec hash, asset ids, gate verdict, timestamps. The
   record is append-only; re-renders create new records, never edits.
+  The manifest half of this record exists in code
+  (`backend/canvas_bundle.py`): scene, captions, asset paths, and gate
+  verdict under one `bundle_hash`, with `render.status: not_rendered`
+  until a renderer actually produces frames.
 
 ### Gate: before anything external
 
@@ -113,6 +118,10 @@ internal routing changes, the outside world sees nothing.
    the Learn report: suggestions and holds, no silent auto-fixes.~~ Done in
    code ahead of the renderer (build step 3): `backend/canvas_gate.py`,
    `publishable: False`, human approval required.
+4b. ~~Render bundle manifest (scene + captions + gate verdict -> one
+   hashable record, no rendering).~~ Done in code ahead of the renderer
+   (build step 4): `backend/canvas_bundle.py`, `publishable: False`,
+   `render.status: not_rendered`.
 5. Admin review surface reusing the `LEADS_API_KEY` fail-closed pattern.
 6. Only then: publish adapter, behind human approval, one platform first.
 
