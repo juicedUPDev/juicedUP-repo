@@ -197,11 +197,7 @@ def card_progress(signals: LeadSignals) -> Dict[str, Any]:
     points = (
         CARD_PROGRESS_POINTS_CAP
         if effective >= 15
-        else 10
-        if effective >= 5
-        else 5
-        if effective >= 1
-        else 0
+        else 10 if effective >= 5 else 5 if effective >= 1 else 0
     )
     return {
         "cards_implemented": effective,
@@ -421,13 +417,9 @@ def quarantine_reasons(signals: LeadSignals) -> List[str]:
     email = (signals.contact_email or "").strip().lower()
     if email and email.rsplit("@", 1)[-1] in _DISPOSABLE_DOMAINS:
         reasons.append("disposable_email")
-    if not (signals.organization or "").strip() and not (
-        signals.role or ""
-    ).strip():
+    if not (signals.organization or "").strip() and not (signals.role or "").strip():
         reasons.append("missing_org_and_role")
-    if max(0, int(signals.prior_submissions_24h or 0)) >= (
-        QUARANTINE_SPAM_PRIORS_24H
-    ):
+    if max(0, int(signals.prior_submissions_24h or 0)) >= (QUARANTINE_SPAM_PRIORS_24H):
         reasons.append("repeat_spam_velocity")
     return reasons
 
@@ -630,8 +622,7 @@ def scoring_rules() -> Dict[str, Any]:
             "points_cap": CARD_PROGRESS_POINTS_CAP,
             "trust": "self-reported; capped points only, verified "
             "Masterlist/XP sync remains Planned",
-            "nurture": "best prior progress carries into email-matched "
-            "re-scores",
+            "nurture": "best prior progress carries into email-matched " "re-scores",
         },
         "quarantine": {
             "tier": "quarantine",

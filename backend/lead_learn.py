@@ -70,9 +70,7 @@ def _add_record(segment: Dict[str, Any], record: Dict[str, Any]) -> None:
         segment["decided"] += 1
     if outcome == "won":
         try:
-            segment["won_value_usd"] += float(
-                record.get("outcome_value_usd") or 0
-            )
+            segment["won_value_usd"] += float(record.get("outcome_value_usd") or 0)
         except (TypeError, ValueError):
             pass
 
@@ -80,9 +78,7 @@ def _add_record(segment: Dict[str, Any], record: Dict[str, Any]) -> None:
 def _finalize(segment: Dict[str, Any]) -> Dict[str, Any]:
     decided = segment["decided"]
     with_outcome = segment["with_outcome"]
-    segment["win_rate"] = (
-        round(segment["won"] / decided, 4) if decided else None
-    )
+    segment["win_rate"] = round(segment["won"] / decided, 4) if decided else None
     segment["override_rate"] = (
         round(segment["override"] / with_outcome, 4) if with_outcome else None
     )
@@ -95,9 +91,7 @@ def _finalize(segment: Dict[str, Any]) -> Dict[str, Any]:
     return segment
 
 
-def _group(
-    records: List[Dict[str, Any]], key_fn
-) -> Dict[str, Dict[str, Any]]:
+def _group(records: List[Dict[str, Any]], key_fn) -> Dict[str, Dict[str, Any]]:
     groups: Dict[str, Dict[str, Any]] = {}
     for record in records:
         key = key_fn(record) or "unknown"
@@ -248,8 +242,7 @@ def build_learn_report(
             override_events += sum(
                 1
                 for event in history
-                if isinstance(event, dict)
-                and event.get("status") == "override"
+                if isinstance(event, dict) and event.get("status") == "override"
             )
     totals = _finalize(totals)
     by_tier = _group(rows, lambda r: r.get("lead_tier"))

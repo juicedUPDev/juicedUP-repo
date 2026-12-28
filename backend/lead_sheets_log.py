@@ -55,14 +55,10 @@ def _credentials_info(env: Mapping[str, str]) -> Optional[Dict[str, Any]]:
         try:
             info = json.loads(raw)
         except ValueError:
-            logger.warning(
-                "sheets lead log: GOOGLE_SERVICE_ACCOUNT_JSON invalid JSON"
-            )
+            logger.warning("sheets lead log: GOOGLE_SERVICE_ACCOUNT_JSON invalid JSON")
             return None
         if not isinstance(info, dict):
-            logger.warning(
-                "sheets lead log: GOOGLE_SERVICE_ACCOUNT_JSON not an object"
-            )
+            logger.warning("sheets lead log: GOOGLE_SERVICE_ACCOUNT_JSON not an object")
             return None
         return info
     for key in ("GOOGLE_SERVICE_ACCOUNT_PATH", "FIREBASE_CREDENTIALS_PATH"):
@@ -90,8 +86,7 @@ def configured(env: Optional[Mapping[str, str]] = None) -> bool:
     if _webhook_config(env):
         return True
     return bool(
-        (env.get("GOOGLE_SHEETS_LEAD_LOG_ID") or "").strip()
-        and _credentials_info(env)
+        (env.get("GOOGLE_SHEETS_LEAD_LOG_ID") or "").strip() and _credentials_info(env)
     )
 
 
@@ -122,9 +117,7 @@ def _access_token(info: Dict[str, Any]) -> str:
     from google.auth.transport.requests import Request
     from google.oauth2 import service_account
 
-    creds = service_account.Credentials.from_service_account_info(
-        info, scopes=[_SCOPE]
-    )
+    creds = service_account.Credentials.from_service_account_info(info, scopes=[_SCOPE])
     creds.refresh(Request())
     return str(creds.token)
 
@@ -196,9 +189,7 @@ def append_lead_to_sheet(
         return {"sheets_log_status": "not_configured"}
     try:
         token = (token_provider or _access_token)(info)
-        range_name = (
-            env.get("GOOGLE_SHEETS_LEAD_LOG_RANGE") or _DEFAULT_RANGE
-        ).strip()
+        range_name = (env.get("GOOGLE_SHEETS_LEAD_LOG_RANGE") or _DEFAULT_RANGE).strip()
         url = (
             "https://sheets.googleapis.com/v4/spreadsheets/"
             f"{urllib.parse.quote(sheet_id, safe='')}/values/"
@@ -206,8 +197,11 @@ def append_lead_to_sheet(
             "?valueInputOption=RAW&insertDataOption=INSERT_ROWS"
         )
         body = json.dumps(
-            {"range": range_name, "majorDimension": "ROWS",
-             "values": [build_row(record)]}
+            {
+                "range": range_name,
+                "majorDimension": "ROWS",
+                "values": [build_row(record)],
+            }
         ).encode("utf-8")
         headers = {
             "Authorization": f"Bearer {token}",
