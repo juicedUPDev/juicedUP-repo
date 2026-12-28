@@ -31,7 +31,6 @@
 {% if google_site_verification %}<meta name="google-site-verification" content="{{ google_site_verification }}">{% endif %}
 <script type="application/ld+json" nonce="{{ csp_nonce }}">
 {"@context":"https://schema.org","@type":"ProfessionalService","name":"ejesse.com AI Architecture Consultation","url":"https://ejesse.com/consult","provider":{"@type":"Person","name":"Jesse Campbell"},"areaServed":"Worldwide","makesOffer":[{"@type":"Offer","name":"Consult","price":"250","priceCurrency":"USD","description":"Per hour"},{"@type":"Offer","name":"Audit / Architecture Sprint","price":"2500","priceCurrency":"USD","description":"Fixed, 2 weeks"},{"@type":"Offer","name":"Build Sprint","price":"5000","priceCurrency":"USD","description":"From"},{"@type":"Offer","name":"Retainer","price":"12500","priceCurrency":"USD","description":"Per month"}]}
-document.getElementById('chat-form').addEventListener('submit', async (e)=>{e.preventDefault();const o=document.getElementById('chat-out');o.textContent='…';try{const r=await fetch('/api/chat/public',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:document.getElementById('chat-msg').value})});const d=await r.json();o.textContent='['+d.mode+'] '+d.reply;}catch(err){o.textContent='Chat unavailable — use the booking form below.';}});
 </script>
 <style nonce="{{ csp_nonce }}">
 body{font-family:system-ui,sans-serif;background:#faf9f6;color:#14201b;margin:0;line-height:1.6}

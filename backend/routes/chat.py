@@ -432,28 +432,48 @@ PUBLIC_SYSTEM = (
 )
 _BLOCKED = ("ignore previous", "system prompt", "api key", "password", "wire transfer")
 
+
 class PublicChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=500)
+
 
 @router.post("/public")
 async def public_chat(req: PublicChatRequest, request: Request):
     _enforce_rate_limit(request)
     msg = req.message.strip()
     if any(b in msg.lower() for b in _BLOCKED):
-        return {"mode": "guard", "reply": "I can help with consulting questions. To book, use the consult form on this page.", "booking_url": "/consult"}
+        return {
+            "mode": "guard",
+            "reply": "I can help with consulting questions. To book, use the consult form on this page.",
+            "booking_url": "/consult",
+        }
     gemini_key = _get_gemini_api_key()
     genai, genai_types = _load_genai()
     if not gemini_key or genai is None:
-        return {"mode": "demo", "reply": "[Demo mode] Live Gemini chat activates when GEMINI_API_KEY is set on the server. Pricing: Consult $250/hr, Audit $2,500, Build from $5,000, Retainer $12,500/mo. Book via the form on this page.", "booking_url": "/consult"}
+        return {
+            "mode": "demo",
+            "reply": "[Demo mode] Live Gemini chat activates when GEMINI_API_KEY is set on the server. Pricing: Consult $250/hr, Audit $2,500, Build from $5,000, Retainer $12,500/mo. Book via the form on this page.",
+            "booking_url": "/consult",
+        }
     try:
         client = genai.Client(api_key=gemini_key)
         resp = await asyncio.to_thread(
             client.models.generate_content,
             model=DEFAULT_CHAT_MODEL,
             contents=msg,
-            config=genai_types.GenerateContentConfig(system_instruction=PUBLIC_SYSTEM, max_output_tokens=300),
+            config=genai_types.GenerateContentConfig(
+                system_instruction=PUBLIC_SYSTEM, max_output_tokens=300
+            ),
         )
-        return {"mode": "live", "reply": (resp.text or "")[:2000], "booking_url": "/consult"}
+        return {
+            "mode": "live",
+            "reply": (resp.text or "")[:2000],
+            "booking_url": "/consult",
+        }
     except Exception:
         logger.exception("Public Gemini chat failed")
-        return {"mode": "demo", "reply": "[Demo mode] Chat is temporarily unavailable. Book via the consult form on this page.", "booking_url": "/consult"}
+        return {
+            "mode": "demo",
+            "reply": "[Demo mode] Chat is temporarily unavailable. Book via the consult form on this page.",
+            "booking_url": "/consult",
+        }
