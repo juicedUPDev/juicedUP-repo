@@ -206,11 +206,23 @@
             built for <strong>ejesse.com</strong>, <strong>juicedUP</strong>, and <strong>HustleHack</strong> —
             backed by SHA-256 bundle verification, a public FastAPI REST API, and hands-on AI architecture consulting by Jesse Campbell.
           </p>
+          <nav class="pricing-grid" aria-label="Choose your path">
+            <div class="pricing-card">
+              <h3>For business</h3>
+              <p>AI architecture consultation — governed agent workflows and lead-scoring automation. Consult $250/hr · Audit $2,500 fixed.</p>
+              <a href="/consult">Book a consultation &rarr;</a>
+            </div>
+            <div class="pricing-card">
+              <h3>For builders</h3>
+              <p>HustleHack resources and the 138-card system — free prompts, cards, and playbooks to build with.</p>
+              <a href="/hustlehack/resources">Explore builder resources &rarr;</a>
+            </div>
+          </nav>
           <div class="hero-cta-row">
             <a href="#library" class="btn btn-primary">Explore {{ overview.prompt_count }} Prompts</a>
             <a href="/periodic-table-ai" class="btn">AI Periodic Table</a>
             <a href="#quickstart" class="btn">API Quickstart</a>
-            <a href="#consult" class="btn">Request Consultation</a>
+            <a href="/process" class="btn">How it works</a>
           </div>
         </div>
 
@@ -502,8 +514,8 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
               Submit a brief below to test the live <code>POST /api/v1/consultations</code> intake router and receive an immediate lead-scored recommendation.
             </p>
             <p class="consult-note">
-              <strong>Transparency note:</strong> Consultation records persist to Firestore when Firebase credentials are attached,
-              and run in bounded reference mode in stateless deployments. For direct inquiries, email <a href="mailto:jesse@ejesse.com">jesse@ejesse.com</a>, start free with
+              <strong>Transparency note:</strong> Consultation records persist to a durable Neon Postgres lead store,
+              so submissions survive restarts and redeploys. For direct inquiries, email <a href="mailto:jesse@ejesse.com">jesse@ejesse.com</a>, start free with
               <a href="https://github.com/hockhocking/mpl-starter" target="_blank" rel="noopener">mpl-starter (MIT)</a>,
               or reach out via <a href="https://github.com/hockhocking" target="_blank" rel="noopener">GitHub (@hockhocking)</a>.
             </p>
@@ -662,7 +674,7 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
               <span class="method method-post">POST</span>
               <span class="endpoint-path">/api/v1/consultations</span>
             </div>
-            <p class="endpoint-desc">Create structured AI consulting intake records with B2B lead scoring, bounded validation, and Firestore fallback.</p>
+            <p class="endpoint-desc">Create structured AI consulting intake records with B2B lead scoring, bounded validation, and durable Neon Postgres storage.</p>
           </article>
 
           <article class="endpoint-card">
