@@ -39,13 +39,14 @@ def _window(records: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
     return {
         "total": len(rows),
         "by_tier": dict(Counter(_bucket(r, "lead_tier") for r in rows)),
-        "by_route": dict(
-            Counter(_bucket(r, "route_band", "route") for r in rows)
-        ),
+        "by_route": dict(Counter(_bucket(r, "route_band", "route") for r in rows)),
         "by_quarantine_status": dict(
             Counter(
-                _bucket(r, "quarantine_status") if r.get("quarantine_status")
-                else "none"
+                (
+                    _bucket(r, "quarantine_status")
+                    if r.get("quarantine_status")
+                    else "none"
+                )
                 for r in rows
             )
         ),
@@ -98,9 +99,7 @@ def build_lead_summary(
                 1 for r in rows if r.get("quarantine_status") == "quarantined"
             ),
             "proposal_drafts": sum(
-                1
-                for r in rows
-                if r.get("proposal_draft_status") == "pending_approval"
+                1 for r in rows if r.get("proposal_draft_status") == "pending_approval"
             ),
         },
         "outcomes": {
@@ -114,9 +113,7 @@ def build_lead_summary(
             "won_value_usd": won_value,
         },
         "delivery": {
-            "alert_status": dict(
-                Counter(_bucket(r, "alert_status") for r in rows)
-            ),
+            "alert_status": dict(Counter(_bucket(r, "alert_status") for r in rows)),
             "sheets_log_status": dict(
                 Counter(_bucket(r, "sheets_log_status") for r in rows)
             ),

@@ -21,7 +21,7 @@ decision in ``history`` (capped), so the loop is auditable.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 ENTERPRISE_THRESHOLD = 100
 MULTIPLIER_GATE = 4.5
@@ -107,8 +107,7 @@ def _draft_body(record: Dict[str, Any], revision_note: Optional[str]) -> str:
         "",
         "-- Jesse (Juice), ejesse.com",
         "",
-        "[DRAFT -- not sent. Human approval required before any "
-        "outbound send.]",
+        "[DRAFT -- not sent. Human approval required before any " "outbound send.]",
     ]
     return "\n".join(lines)
 
@@ -119,9 +118,7 @@ def _draft_subject(record: Dict[str, Any]) -> str:
     return f"Proposal draft: {topic}" + (f" for {org}" if org else "")
 
 
-def build_proposal_draft(
-    record: Dict[str, Any], created_at: str
-) -> Dict[str, Any]:
+def build_proposal_draft(record: Dict[str, Any], created_at: str) -> Dict[str, Any]:
     """Version-1 draft record for an eligible enterprise lead."""
     body = _draft_body(record, revision_note=None)
     return {
@@ -222,9 +219,7 @@ def apply_draft_decision(
         if decision == "approve":
             # Marks approved_to_send only. Juice sends manually;
             # this code has no outbound path.
-            updated.update(
-                {"status": "approved_to_send", "approved_at": decided_at}
-            )
+            updated.update({"status": "approved_to_send", "approved_at": decided_at})
         else:
             updated.update({"status": "rejected", "approved_at": None})
     updated["history"] = (

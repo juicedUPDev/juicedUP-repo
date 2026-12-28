@@ -35,8 +35,8 @@ try:
         scoring_rules,
     )
     from backend.lead_sheets_log import append_lead_to_sheet
-    from backend.lead_summary import build_lead_summary
     from backend.lead_sheets_log import initial_status as sheets_initial_status
+    from backend.lead_summary import build_lead_summary
 except ImportError:  # pragma: no cover - flat backend/ import layout
     import lead_store
     from config import FirestoreService
@@ -55,8 +55,8 @@ except ImportError:  # pragma: no cover - flat backend/ import layout
         scoring_rules,
     )
     from lead_sheets_log import append_lead_to_sheet
-    from lead_summary import build_lead_summary
     from lead_sheets_log import initial_status as sheets_initial_status
+    from lead_summary import build_lead_summary
 
 v1_router = APIRouter(prefix="/api/v1", tags=["v1"])
 logger = logging.getLogger(__name__)
@@ -821,9 +821,7 @@ def _merge_consultation_copies(copies: List[Dict[str, Any]]) -> Dict[str, Any]:
         if str(copy.get("proposal_draft_updated_at") or "") > str(
             latest_proposal.get("proposal_draft_updated_at") or ""
         ):
-            latest_proposal = {
-                key: copy[key] for key in _PROPOSAL_KEYS if key in copy
-            }
+            latest_proposal = {key: copy[key] for key in _PROPOSAL_KEYS if key in copy}
     merged.update(terminal)
     merged.update(latest_outcome)
     merged.update(latest_review)
@@ -940,9 +938,7 @@ def _record_proposal_event(
     return persisted
 
 
-def _persist_lead_fields(
-    record: Dict[str, Any], fields: Dict[str, Any]
-) -> List[str]:
+def _persist_lead_fields(record: Dict[str, Any], fields: Dict[str, Any]) -> List[str]:
     """Write latest fields onto every store copy; return stores written."""
     persisted: List[str] = []
     if record["id"] in CONSULTATIONS:
@@ -1726,9 +1722,7 @@ async def review_quarantined_lead(
         else:
             fields["alert_status"] = "not_required"
     else:
-        fields.update(
-            {"quarantine_status": "rejected", "alert_status": "quarantined"}
-        )
+        fields.update({"quarantine_status": "rejected", "alert_status": "quarantined"})
     if (
         request.decision == "approve"
         and not record.get("proposal_draft")
@@ -1738,9 +1732,7 @@ async def review_quarantined_lead(
         # gate: create its draft-only proposal record now.
         fields["proposal_draft_allowed"] = True
         fields.update(
-            draft_fields(
-                build_proposal_draft({**record, **fields}, reviewed_at)
-            )
+            draft_fields(build_proposal_draft({**record, **fields}, reviewed_at))
         )
     persisted = await asyncio.to_thread(_persist_lead_fields, record, fields)
     if alert_after:
@@ -1880,9 +1872,7 @@ async def decide_proposal_draft(
         "status": updated["status"],
         "outbound_sent": False,
     }
-    persisted = await asyncio.to_thread(
-        _record_proposal_event, record, event, fields
-    )
+    persisted = await asyncio.to_thread(_record_proposal_event, record, event, fields)
     return {
         "lead_id": lead_id,
         "proposal_draft": updated,
