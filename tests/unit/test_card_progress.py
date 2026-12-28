@@ -162,3 +162,23 @@ def test_nurture_rescore_carries_prior_card_progress():
         json=_payload(contact_email=email, cards_implemented=3),
     )
     assert third.json()["cards_implemented"] == 15
+
+
+def test_intake_accepts_null_card_fields_as_no_progress():
+    # Regression (PR #146): blank optional cards field sent null and
+    # the whole brief 422'd. Null means no progress, not an error.
+    response = client.post(
+        "/api/v1/consultations",
+        json=_payload(cards_implemented=None, card_ids=None),
+    )
+    assert response.status_code == 201
+    body = response.json()
+    assert body["cards_implemented"] == 0
+    assert body["card_ids"] == []
+    assert body["card_progress_points"] == 0
+
+
+def test_intake_accepts_blank_string_cards_implemented():
+    response = client.post("/api/v1/consultations", json=_payload(cards_implemented=""))
+    assert response.status_code == 201
+    assert response.json()["cards_implemented"] == 0

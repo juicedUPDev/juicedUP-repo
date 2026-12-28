@@ -26,8 +26,9 @@ def test_cards_implemented_sent_in_payload():
     html = _html()
     assert "cards_implemented:" in html
     assert "Number(document.getElementById('cards_implemented').value)" in html
-    # Empty stays null so existing no-card submissions are unchanged.
-    assert "=== '' ? null" in html
+    # Blank sends 0, never null (null rejected the whole brief).
+    assert "=== '' ? 0" in html
+    assert "=== '' ? null" not in html
 
 
 def test_org_role_hint_warns_about_human_review_hold():
