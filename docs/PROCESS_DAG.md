@@ -34,7 +34,11 @@ Audit/Architecture Sprint $2,500 fixed, Build Sprint from $5,000, Retainer
 $12,500/mo. HustleHack: 138 cards. Nurture re-score is live for
 email-matched return briefs: same `contact_email` within 30 days adds
 repeat-brief velocity, appends score history, and alerts once on first
-crossing to >=100. Card-progress signals remain Planned. Outcome
+crossing to >=100. Card-progress signal is live in code (effective
+on deploy): optional self-reported `cards_implemented` / `card_ids`
+(HH001-HH138 validated) adds capped intent points (5/10/15, cap 15)
+and best prior progress carries into nurture re-scores; verified
+Masterlist/XP sync remains Planned. Outcome
 recording is live in code (effective on deploy): Juice manually records
 `won` / `lost` / `override` per lead via admin
 `POST /api/v1/leads/{id}/outcome` (`LEADS_API_KEY`), append-only in Neon
@@ -117,8 +121,9 @@ flowchart LR
 
 These nodes are design intent from the ecosystem blueprint / Phase 2 list in
 [docs/LEAD_SCORING.md](LEAD_SCORING.md). They are **not** in production:
-HustleHack card-progress signals feeding re-score (email-matched return
-briefs are Live, above), automatic Learn / scoring-weight tuning
+verified HustleHack card progress (Masterlist/XP sync; the
+self-reported capped signal and email-matched return briefs are Live,
+above), automatic Learn / scoring-weight tuning
 from outcomes (the report-only Learn report is Live, above),
 human-review manual/nurture branches beyond quarantine approve/reject,
 approval revise/reject loops for proposal drafts,
@@ -128,7 +133,7 @@ automatic Learn tuning from it has not.)
 
 ```mermaid
 flowchart LR
-  H[Developer track] --> Nurture[Card-progress signal<br/>return visit is Live]
+  H[Developer track] --> Nurture[Verified card progress<br/>Masterlist/XP sync]
   Nurture -- planned signal --> E[Score lead]
   Review[Human review] --> Manual[Manual proposal]
   Review --> Nurture

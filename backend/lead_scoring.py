@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 SCORING_VERSION = "lead-scoring-v1"
 ENTERPRISE_THRESHOLD = 100
@@ -27,6 +27,14 @@ MULTIPLIER_GATE = 4.50
 # Repeat briefs from one email: nurture velocity rewards the first
 # returns; at this many priors inside 24h it reads as spam velocity.
 QUARANTINE_SPAM_PRIORS_24H = 3
+# HustleHack card progress: 138-card canon (HH001-HH138). Progress is
+# self-reported at intake, so its contribution is hard-capped -- it can
+# nudge a warm lead, never buy the enterprise track on its own. Verified
+# progress (Masterlist/XP sync) remains Planned; nothing here trusts the
+# claim beyond the capped points.
+CARD_COUNT = 138
+CARD_PROGRESS_POINTS_CAP = 15
+_CARD_ID_RE = re.compile(r"^HH(\d{3})$")
 
 _FREEMAIL_DOMAINS = frozenset(
     {
@@ -104,6 +112,7 @@ RULE_CATALOG: List[Dict[str, Any]] = [
     {"rule_id": "intent.estimated_value", "category": "intent", "points": "5-15"},
     {"rule_id": "velocity.signals_24h", "category": "velocity", "points": "5-15"},
     {"rule_id": "velocity.repeat_brief", "category": "velocity", "points": "5-15"},
+    {"rule_id": "intent.card_progress", "category": "intent", "points": "0-15"},
     {"rule_id": "risk.no_contact_email", "category": "risk", "points": -10},
     {"rule_id": "risk.disposable_email", "category": "risk", "points": -25},
     {"rule_id": "risk.short_brief", "category": "risk", "points": -5},
@@ -129,6 +138,11 @@ class LeadSignals:
     # briefs), filled by intake -- never self-reported by the client.
     prior_submissions_24h: int = 0
     prior_submissions_30d: int = 0
+    # Self-reported HustleHack card progress (capped points only).
+    # Intake merges in the best prior progress for returning leads, so
+    # progress reported once carries into nurture re-scores.
+    cards_implemented: int = 0
+    card_ids: Tuple[str, ...] = ()
     estimated_value_usd: Optional[float] = None
     estimated_delivery_cost_usd: Optional[float] = None
 
@@ -151,6 +165,51 @@ class _Breakdown:
     @property
     def total(self) -> int:
         return sum(event["points"] for event in self.events)
+
+
+def normalize_card_ids(raw: Optional[Iterable[Any]]) -> List[str]:
+    """Valid, deduped, sorted HustleHack card ids (HH001-HH138).
+
+    Anything else -- wrong prefix, out of range, non-string -- is
+    dropped here; intake validation rejects it with 422 before this.
+    """
+    valid = set()
+    for item in raw or ():
+        if not isinstance(item, str):
+            continue
+        match = _CARD_ID_RE.match(item.strip().upper())
+        if match and 1 <= int(match.group(1)) <= CARD_COUNT:
+            valid.add(f"HH{int(match.group(1)):03d}")
+    return sorted(valid)
+
+
+def card_progress(signals: LeadSignals) -> Dict[str, Any]:
+    """Effective card progress and its capped scoring contribution.
+
+    Effective count is the larger of the claimed count and the number
+    of distinct valid card ids, clamped to the 138-card canon. Points
+    tier at 1/5/15 cards and cap at CARD_PROGRESS_POINTS_CAP, so a
+    self-reported claim is worth at most 15 pts however it is stated.
+    """
+    card_ids = normalize_card_ids(signals.card_ids)
+    claimed = max(0, min(int(signals.cards_implemented or 0), CARD_COUNT))
+    effective = max(claimed, len(card_ids))
+    points = (
+        CARD_PROGRESS_POINTS_CAP
+        if effective >= 15
+        else 10
+        if effective >= 5
+        else 5
+        if effective >= 1
+        else 0
+    )
+    return {
+        "cards_implemented": effective,
+        "card_ids": card_ids,
+        "card_progress_points": points,
+        "card_progress_points_cap": CARD_PROGRESS_POINTS_CAP,
+        "self_reported": True,
+    }
 
 
 def _company_size_points(raw: Optional[str]) -> int:
@@ -434,6 +493,16 @@ def score_lead(signals: LeadSignals) -> Dict[str, Any]:
             f"{velocity} signal(s) in 24h (self-reported in v1, capped)",
         )
 
+    progress = card_progress(signals)
+    breakdown.add(
+        "intent.card_progress",
+        "intent",
+        progress["card_progress_points"],
+        f"HustleHack card progress: {progress['cards_implemented']} "
+        f"card(s) implemented (self-reported, capped at "
+        f"{CARD_PROGRESS_POINTS_CAP} pts)",
+    )
+
     raw_total = breakdown.total
     score = max(0, raw_total)
     if score != raw_total:
@@ -499,6 +568,10 @@ def score_lead(signals: LeadSignals) -> Dict[str, Any]:
         "quarantine_reasons": reasons,
         "quarantine_reason": ", ".join(reasons) or None,
         "pre_quarantine_route": pre_quarantine if quarantined else None,
+        "cards_implemented": progress["cards_implemented"],
+        "card_ids": progress["card_ids"],
+        "card_progress_points": progress["card_progress_points"],
+        "card_progress_points_cap": progress["card_progress_points_cap"],
     }
 
 
@@ -540,6 +613,16 @@ def scoring_rules() -> Dict[str, Any]:
             "enterprise_alert": "once per first crossing to >=100",
         },
         "approval_required_for_outbound": True,
+        "card_progress": {
+            "intake_fields": ["cards_implemented", "card_ids"],
+            "card_ids": "HH001-HH138, validated and deduped",
+            "points": "5 at 1+ cards, 10 at 5+, 15 at 15+",
+            "points_cap": CARD_PROGRESS_POINTS_CAP,
+            "trust": "self-reported; capped points only, verified "
+            "Masterlist/XP sync remains Planned",
+            "nurture": "best prior progress carries into email-matched "
+            "re-scores",
+        },
         "quarantine": {
             "tier": "quarantine",
             "escalation_queue": "human-review",
