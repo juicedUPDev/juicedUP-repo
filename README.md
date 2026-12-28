@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-blue.svg)](.python-version)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.128-009688.svg)](backend/app.py)
-[![Release v2.2.0](https://img.shields.io/badge/Version-2.2.0-informational.svg)](.release/current.json)
+[![Release v2.3.0](https://img.shields.io/badge/Version-2.3.0-informational.svg)](.release/current.json)
 
 Production FastAPI web portal and REST API for **[ejesse.com](https://ejesse.com)**, engineered and maintained by **Jesse Campbell** (renamed *LEROY* (originally scaffolded as *Maypo*) under `juicedUPDev/juicedUP-repo`).
 
