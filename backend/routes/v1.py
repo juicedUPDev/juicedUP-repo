@@ -49,6 +49,7 @@ def _log_store_fallback(operation: str, exc: Exception) -> None:
         str(exc)[:300],
     )
 
+
 MAX_SUBMISSION_KEYS = 50
 MAX_SUBMISSION_BYTES = 32_768
 MAX_IN_MEMORY_RECORDS = 256
@@ -187,6 +188,11 @@ class ConsultationResponse(BaseModel):
     submission_count: int = 1
     is_returning_lead: bool = False
     previous_priority_score: Optional[int] = None
+    outcome_status: Optional[str] = None
+    outcome_at: Optional[str] = None
+    outcome_note: Optional[str] = None
+    outcome_value_usd: Optional[float] = None
+    outcome_history: List[Dict[str, Any]] = Field(default_factory=list)
     next_step_cta: str = (
         "Install `pip install mpl-starter` (MIT) or request a dedicated architecture sprint."
     )
@@ -198,6 +204,49 @@ class ConsultationListResponse(BaseModel):
 
     data: List[ConsultationResponse]
     pagination: PaginationResponse
+
+
+OUTCOME_STATUSES = frozenset({"won", "lost", "override"})
+
+
+class LeadOutcomeRequest(BaseModel):
+    """Manual outcome recorded by Juice for one lead (admin-only).
+
+    ``won``/``lost`` close the revenue loop; ``override`` logs that
+    Juice overrode the router's accept/route decision. Recording is
+    manual by design -- nothing auto-tunes scoring from outcomes yet
+    (the Learn loop stays Planned).
+    """
+
+    status: str
+    note: Optional[str] = Field(default=None, max_length=500)
+    value_usd: Optional[float] = Field(default=None, ge=0, le=10_000_000)
+
+    @field_validator("status")
+    @classmethod
+    def validate_status(cls, value: str) -> str:
+        cleaned = (value or "").strip().lower()
+        if cleaned not in OUTCOME_STATUSES:
+            raise ValueError("status must be one of: lost, override, won")
+        return cleaned
+
+    @field_validator("note")
+    @classmethod
+    def validate_note(cls, value: Optional[str]) -> Optional[str]:
+        cleaned = (value or "").strip()
+        return cleaned or None
+
+
+class LeadOutcomeResponse(BaseModel):
+    """Outcome recording result; persisted_to names the stores written."""
+
+    lead_id: str
+    outcome_status: str
+    outcome_at: str
+    outcome_note: Optional[str] = None
+    outcome_value_usd: Optional[float] = None
+    outcome_history: List[Dict[str, Any]] = Field(default_factory=list)
+    persisted_to: List[str] = Field(default_factory=list)
 
 
 class SubmissionResponse(BaseModel):
@@ -403,6 +452,7 @@ def _build_recommendation(topic: str, query: str) -> str:
 
 ENTERPRISE_ALERT_THRESHOLD = 100
 
+
 def _normalize_email(value: Optional[str]) -> Optional[str]:
     cleaned = (value or "").strip().lower()
     return cleaned or None
@@ -497,9 +547,7 @@ def _enterprise_alert_required(
     return True
 
 
-def _update_prior_leads(
-    priors: List[Dict[str, Any]], fields: Dict[str, Any]
-) -> None:
+def _update_prior_leads(priors: List[Dict[str, Any]], fields: Dict[str, Any]) -> None:
     """Write latest score/route/history onto prior leads, all stores."""
     for prior in priors:
         if prior.get("id") in CONSULTATIONS:
@@ -513,9 +561,7 @@ def _update_prior_leads(
             service = FirestoreService("consultations")
             existing = service.get(prior["id"])
             if existing is not None:
-                service.create(
-                    prior["id"], {**existing, **fields, "mode": "firestore"}
-                )
+                service.create(prior["id"], {**existing, **fields, "mode": "firestore"})
         except Exception:  # Firestore off: Postgres/memory copies updated
             pass
 
@@ -532,6 +578,13 @@ _ALERT_OUTCOME_KEYS = (
 )
 # Admin reads merge every store; cap each source so a merged list/count
 # stays bounded. Well above the admin page/alert limits (100).
+_OUTCOME_KEYS = (
+    "outcome_status",
+    "outcome_at",
+    "outcome_note",
+    "outcome_value_usd",
+    "outcome_history",
+)
 _MERGED_READ_CAP = 1000
 
 
@@ -549,13 +602,21 @@ def _merge_consultation_copies(copies: List[Dict[str, Any]]) -> Dict[str, Any]:
     """
     merged: Dict[str, Any] = {}
     terminal: Dict[str, Any] = {}
+    latest_outcome: Dict[str, Any] = {}
     for copy in copies:
         if not copy:
             continue
         merged.update(copy)
         if copy.get("alert_status") in _TERMINAL_ALERT_STATUSES:
             terminal = {key: copy[key] for key in _ALERT_OUTCOME_KEYS if key in copy}
+        # Newest recorded outcome wins, whichever store holds it, so a
+        # stale copy cannot resurrect an older won/lost/override.
+        if str(copy.get("outcome_at") or "") > str(
+            latest_outcome.get("outcome_at") or ""
+        ):
+            latest_outcome = {key: copy[key] for key in _OUTCOME_KEYS if key in copy}
     merged.update(terminal)
+    merged.update(latest_outcome)
     return merged
 
 
@@ -594,6 +655,43 @@ def _merged_consultations(cap: int = _MERGED_READ_CAP) -> List[Dict[str, Any]]:
         key=lambda item: str(item.get("created_at") or ""),
         reverse=True,
     )
+
+
+def _record_lead_outcome(
+    record: Dict[str, Any], event: Dict[str, Any], fields: Dict[str, Any]
+) -> List[str]:
+    """Write one outcome event to every configured store.
+
+    Postgres gets the append-only ``lead_outcomes`` row plus latest
+    fields on the consultation record; Firestore/memory copies get the
+    latest fields. Returns the stores actually written so the admin
+    response never claims durability it did not get.
+    """
+    persisted: List[str] = []
+    if record["id"] in CONSULTATIONS:
+        CONSULTATIONS[record["id"]].update(fields)
+        persisted.append("memory")
+    if lead_store.configured():
+        try:
+            lead_store.record_outcome(record["id"], event, fields)
+            persisted.append("postgres")
+        except Exception as exc:
+            _log_store_fallback("record_outcome", exc)
+    try:
+        service = FirestoreService("consultations")
+        existing = service.get(record["id"])
+        if existing is not None:
+            service.create(record["id"], {**existing, **fields, "mode": "firestore"})
+            persisted.append("firestore")
+    except Exception:  # Firestore off: other stores already written
+        pass
+    if not persisted:
+        # Lead was read from a store that now refuses the write; keep
+        # the outcome discoverable in memory rather than dropping it.
+        _evict_bounded(CONSULTATIONS, SEED_CONSULTATION_IDS)
+        CONSULTATIONS[record["id"]] = {**record, **fields}
+        persisted.append("memory")
+    return persisted
 
 
 def _store_consultation_fallback(record: Dict[str, Any]) -> Dict[str, Any]:
@@ -782,7 +880,6 @@ def _dispatch_sheets_log(record: Dict[str, Any]) -> None:
             _log_store_fallback("sheets_log_outcome", exc)
 
 
-
 async def _idempotent_replay(
     consultation_id: str, fingerprint: str
 ) -> Optional[Dict[str, Any]]:
@@ -876,9 +973,7 @@ async def create_consultation(
     contact_email = _normalize_email(request.contact_email)
     priors: List[Dict[str, Any]] = []
     if contact_email:
-        priors = await asyncio.to_thread(
-            _prior_leads, contact_email, consultation_id
-        )
+        priors = await asyncio.to_thread(_prior_leads, contact_email, consultation_id)
     prior_24h, prior_30d = _prior_windows(priors)
     scoring = _score_consultation_lead(request, prior_24h, prior_30d)
     created_at = _utc_now_iso()
@@ -933,9 +1028,11 @@ async def create_consultation(
         "alert_status": (
             "queued"
             if alert_required
-            else "already_alerted"
-            if scoring["route_band"] == "enterprise"
-            else "not_required"
+            else (
+                "already_alerted"
+                if scoring["route_band"] == "enterprise"
+                else "not_required"
+            )
         ),
         "alert_channels": [],
         "alert_attempts": 0,
@@ -1091,6 +1188,103 @@ async def get_consultation(
         )
 
     return consultation
+
+
+@v1_router.post(
+    "/leads/{lead_id}/outcome",
+    status_code=status.HTTP_200_OK,
+    response_model=LeadOutcomeResponse,
+    summary="Record lead outcome won/lost/override (admin)",
+    description=(
+        "Admin-only (LEADS_API_KEY): append a manual won/lost/override "
+        "outcome for one lead. Stored append-only in Neon "
+        "lead_outcomes plus latest fields on the lead record; "
+        "recording is manual, scoring is not auto-tuned from it."
+    ),
+)
+async def record_lead_outcome(
+    lead_id: str,
+    request: LeadOutcomeRequest,
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    authorization: Optional[str] = Header(default=None),
+):
+    """Record Juice's won/lost/override call on one lead."""
+    _require_leads_admin(x_api_key, authorization)
+    if not lead_id.startswith("c_"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid lead ID format",
+        )
+    record = await asyncio.to_thread(_get_consultation_by_id, lead_id)
+    if record is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Lead '{lead_id}' not found",
+        )
+    event = {
+        "status": request.status,
+        "note": request.note,
+        "value_usd": request.value_usd,
+        "recorded_at": _utc_now_iso(),
+        "priority_score": record.get("priority_score"),
+        "lead_tier": record.get("lead_tier"),
+        "route_band": record.get("route_band"),
+    }
+    history = list(record.get("outcome_history") or []) + [event]
+    fields = {
+        "outcome_status": request.status,
+        "outcome_at": event["recorded_at"],
+        "outcome_note": request.note,
+        "outcome_value_usd": request.value_usd,
+        "outcome_history": history[-20:],
+    }
+    persisted = await asyncio.to_thread(_record_lead_outcome, record, event, fields)
+    return {
+        "lead_id": lead_id,
+        "outcome_status": request.status,
+        "outcome_at": event["recorded_at"],
+        "outcome_note": request.note,
+        "outcome_value_usd": request.value_usd,
+        "outcome_history": fields["outcome_history"],
+        "persisted_to": persisted,
+    }
+
+
+@v1_router.get(
+    "/lead-scoring/outcomes",
+    status_code=status.HTTP_200_OK,
+    summary="Lead outcome summary (admin)",
+    description=(
+        "Admin-only (LEADS_API_KEY): won/lost/override counts and won "
+        "value across leads with a recorded outcome. Manual recording "
+        "only; no automatic scoring-weight tuning (Learn is Planned)."
+    ),
+)
+async def lead_outcome_summary(
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    authorization: Optional[str] = Header(default=None),
+):
+    """Aggregate recorded outcomes so the revenue loop is readable."""
+    _require_leads_admin(x_api_key, authorization)
+    records = await asyncio.to_thread(_list_consultations, skip=0, limit=1000)
+    counts = {"won": 0, "lost": 0, "override": 0}
+    won_value = 0.0
+    decided = 0
+    for record in records:
+        outcome = record.get("outcome_status")
+        if outcome in counts:
+            counts[outcome] += 1
+            if outcome in ("won", "lost"):
+                decided += 1
+            if outcome == "won" and record.get("outcome_value_usd"):
+                won_value += float(record["outcome_value_usd"])
+    return {
+        "counts": counts,
+        "decided": decided,
+        "win_rate": (counts["won"] / decided) if decided else None,
+        "won_value_usd": won_value,
+        "leads_scanned": len(records),
+    }
 
 
 @v1_router.post(

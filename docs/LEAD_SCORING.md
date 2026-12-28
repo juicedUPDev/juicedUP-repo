@@ -160,8 +160,16 @@ verifies the canon constants in `backend/lead_scoring.py`.
    cannot write to a private sheet, and OAuth refresh tokens need
    the same file handling as a service-account key, so neither is
    supported.
-3. **Override loop:** log Juice's accept/override per lead; tune rule
-   weights when override rate climbs. Re-score is free (pure function).
+3. **Override / outcome loop (recording live in code, manual use):**
+   `POST /api/v1/leads/{id}/outcome` (admin, `LEADS_API_KEY`) records
+   Juice's `won` / `lost` / `override` call per lead, with optional
+   note and `value_usd`. Events are append-only in Neon
+   `lead_outcomes`; latest fields (`outcome_status`, `outcome_at`,
+   `outcome_history`, last 20) merge onto the lead record and show in
+   admin read-back. `GET /api/v1/lead-scoring/outcomes` (admin)
+   summarizes counts, win rate, and won value. Recording is manual
+   and effective once deployed; tuning rule weights from outcomes
+   (Learn) is still Planned. Re-score is free (pure function).
 4. **Proposal drafting:** only behind `proposal_draft_allowed`, draft-only,
    human approval recorded before any send.
 5. **Data store (done for leads):** Neon Postgres lead store is live
