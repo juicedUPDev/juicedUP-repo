@@ -430,6 +430,8 @@ PUBLIC_SYSTEM = (
     "booking to the /consult form on this page (lead-scored intake). "
     "Never ask for payment, passwords, or codes. Keep answers under 120 words."
 )
+PUBLIC_CHAT_MODEL = "gemini-3.5-flash-lite"  # fastest current tier
+PUBLIC_CHAT_TIMEOUT_S = 15.0
 _BLOCKED = ("ignore previous", "system prompt", "api key", "password", "wire transfer")
 
 
@@ -457,13 +459,16 @@ async def public_chat(req: PublicChatRequest, request: Request):
         }
     try:
         client = genai.Client(api_key=gemini_key)
-        resp = await asyncio.to_thread(
-            client.models.generate_content,
-            model=DEFAULT_CHAT_MODEL,
-            contents=msg,
-            config=genai_types.GenerateContentConfig(
-                system_instruction=PUBLIC_SYSTEM, max_output_tokens=300
+        resp = await asyncio.wait_for(
+            asyncio.to_thread(
+                client.models.generate_content,
+                model=PUBLIC_CHAT_MODEL,
+                contents=msg,
+                config=genai_types.GenerateContentConfig(
+                    system_instruction=PUBLIC_SYSTEM, max_output_tokens=300
+                ),
             ),
+            timeout=PUBLIC_CHAT_TIMEOUT_S,
         )
         return {
             "mode": "live",
