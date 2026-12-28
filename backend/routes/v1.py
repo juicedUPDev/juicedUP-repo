@@ -22,7 +22,12 @@ try:
     from backend.config import FirestoreService
     from backend.lead_alerts import configured_channels, dispatch_alert
     from backend.lead_learn import build_learn_report
-    from backend.lead_scoring import LeadSignals, score_lead, scoring_rules
+    from backend.lead_scoring import (
+        LeadSignals,
+        normalize_card_ids,
+        score_lead,
+        scoring_rules,
+    )
     from backend.lead_sheets_log import append_lead_to_sheet
     from backend.lead_sheets_log import initial_status as sheets_initial_status
 except ImportError:  # pragma: no cover - flat backend/ import layout
@@ -30,7 +35,12 @@ except ImportError:  # pragma: no cover - flat backend/ import layout
     from config import FirestoreService
     from lead_alerts import configured_channels, dispatch_alert
     from lead_learn import build_learn_report
-    from lead_scoring import LeadSignals, score_lead, scoring_rules
+    from lead_scoring import (
+        LeadSignals,
+        normalize_card_ids,
+        score_lead,
+        scoring_rules,
+    )
     from lead_sheets_log import append_lead_to_sheet
     from lead_sheets_log import initial_status as sheets_initial_status
 
@@ -114,6 +124,27 @@ class ConsultationRequest(BaseModel):
     estimated_delivery_cost_usd: Optional[float] = Field(
         default=None, ge=0, le=10_000_000, description="Estimated delivery cost"
     )
+    # Self-reported HustleHack card progress. Scored with a hard cap
+    # (see backend/lead_scoring.py); ids must be HH001-HH138.
+    cards_implemented: int = Field(
+        default=0,
+        ge=0,
+        le=138,
+        description="HustleHack cards implemented (self-reported, capped)",
+    )
+    card_ids: List[str] = Field(
+        default_factory=list,
+        max_length=138,
+        description="Implemented HustleHack card ids, e.g. ['HH001', 'HH050']",
+    )
+
+    @field_validator("card_ids")
+    @classmethod
+    def validate_card_ids(cls, value: List[str]) -> List[str]:
+        normalized = normalize_card_ids(value)
+        if len(normalized) != len({str(v).strip().upper() for v in value}):
+            raise ValueError("card_ids must be valid HH001-HH138 ids")
+        return normalized
 
     @field_validator("contact_email")
     @classmethod
@@ -199,6 +230,10 @@ class ConsultationResponse(BaseModel):
     quarantine_reasons: List[str] = Field(default_factory=list)
     quarantine_reason: Optional[str] = None
     pre_quarantine_route: Optional[Dict[str, Any]] = None
+    cards_implemented: int = 0
+    card_ids: List[str] = Field(default_factory=list)
+    card_progress_points: int = 0
+    card_progress_points_cap: int = 15
     review_decision: Optional[str] = None
     review_note: Optional[str] = None
     reviewed_at: Optional[str] = None
@@ -433,12 +468,30 @@ def _evict_bounded(store: Dict[str, Dict[str, Any]], protected: FrozenSet[str]) 
         store.pop(victim, None)
 
 
+def _prior_card_progress(priors: List[Dict[str, Any]]) -> Tuple[int, List[str]]:
+    """Best card progress reported on prior leads from this email.
+
+    Progress only moves forward: the nurture re-score takes the max
+    claimed count and the union of valid card ids across priors, so a
+    return brief that omits card fields keeps its progress points.
+    Still self-reported and still capped in the scorer.
+    """
+    best = 0
+    ids: List[str] = []
+    for record in priors:
+        best = max(best, int(record.get("cards_implemented") or 0))
+        ids.extend(record.get("card_ids") or [])
+    return best, normalize_card_ids(ids)
+
+
 def _score_consultation_lead(
     req: ConsultationRequest,
     prior_submissions_24h: int = 0,
     prior_submissions_30d: int = 0,
+    priors: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Run the explainable lead-scoring router (see backend/lead_scoring.py)."""
+    prior_cards, prior_ids = _prior_card_progress(priors or [])
     return score_lead(
         LeadSignals(
             query=req.query,
@@ -456,6 +509,8 @@ def _score_consultation_lead(
             prior_submissions_30d=prior_submissions_30d,
             estimated_value_usd=req.estimated_value_usd,
             estimated_delivery_cost_usd=req.estimated_delivery_cost_usd,
+            cards_implemented=max(req.cards_implemented, prior_cards),
+            card_ids=tuple(normalize_card_ids([*req.card_ids, *prior_ids])),
         )
     )
 
@@ -1083,7 +1138,7 @@ async def create_consultation(
     if contact_email:
         priors = await asyncio.to_thread(_prior_leads, contact_email, consultation_id)
     prior_24h, prior_30d = _prior_windows(priors)
-    scoring = _score_consultation_lead(request, prior_24h, prior_30d)
+    scoring = _score_consultation_lead(request, prior_24h, prior_30d, priors)
     created_at = _utc_now_iso()
     history = _score_history(
         priors,
@@ -1093,6 +1148,8 @@ async def create_consultation(
             "priority_score": scoring["priority_score"],
             "lead_tier": scoring["lead_tier"],
             "route_band": scoring["route_band"],
+            "cards_implemented": scoring["cards_implemented"],
+            "card_progress_points": scoring["card_progress_points"],
         },
     )
     alert_required = _enterprise_alert_required(scoring, priors)
@@ -1167,6 +1224,7 @@ async def create_consultation(
                 "last_seen_at": created_at,
                 "submission_count": len(priors) + 1,
                 "score_history": history,
+                "latest_cards_implemented": scoring["cards_implemented"],
             },
         )
     # Sheets log leg: daemon thread, off the request path, every lead.

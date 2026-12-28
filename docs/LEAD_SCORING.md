@@ -64,7 +64,16 @@ Canon preserved exactly:
   repeats of an already queued/sent enterprise lead return
   `alert_status: "already_alerted"` instead of re-alerting (a prior
   failed/not-configured alert does not suppress). No-email leads are
-  unchanged. Card-progress signals are still Planned, not wired.
+  unchanged.
+- **Card-progress signal (live in code, effective on deploy):** intake
+  accepts optional `cards_implemented` (0-138) and `card_ids`
+  (validated/deduped `HH001`-`HH138`, invalid ids 422). Effective
+  progress is the larger of the claimed count and distinct valid ids,
+  worth `intent.card_progress` 5 pts at 1+ cards, 10 at 5+, 15 at 15+,
+  hard-capped at 15. It is self-reported: no trust beyond the capped
+  points, and verified Masterlist/XP sync remains Planned. Best prior
+  progress (max count, union of ids) carries into email-matched
+  nurture re-scores, so progress reported once is not lost.
 
 ## Calibration (measured against the shipped rules)
 
@@ -92,9 +101,11 @@ verifies the canon constants in `backend/lead_scoring.py`.
 
 1. **Server-side velocity (partially built):** email-matched repeat
    briefs now count as server-observed velocity (nurture re-score,
-   above). Remaining: real Signal events (prompt render, API, video
-   click-through, HustleHack card progress) keyed by email/domain
-   identity resolution; decay intent after 14/30 days.
+   above) and self-reported HustleHack card progress adds capped
+   intent points. Remaining: real Signal events (prompt render, API,
+   video click-through) and verified card progress (Masterlist/XP
+   sync) keyed by email/domain identity resolution; decay intent
+   after 14/30 days.
 2. **Alerts (built, Phase 2):** ≥100-pt leads dispatch in a background
    task via webhook (`LEAD_ALERT_WEBHOOK_URL` + optional HMAC secret)
    and/or email (`LEAD_ALERT_EMAIL_TO` + `RESEND_API_KEY` HTTPS API, preferred where SMTP ports are blocked, or `SMTP_*`), 3 bounded
