@@ -106,7 +106,7 @@ document.getElementById('consult-form').addEventListener('submit', async (e) => 
     role: document.getElementById('role').value || null,
     company_size: document.getElementById('company_size').value || null,
     timeline: document.getElementById('timeline').value || null,
-    cards_implemented: document.getElementById('cards_implemented').value === '' ? null : Number(document.getElementById('cards_implemented').value),
+    cards_implemented: document.getElementById('cards_implemented').value === '' ? 0 : Number(document.getElementById('cards_implemented').value),
     source_channel: 'consult-form'
   };
   try {

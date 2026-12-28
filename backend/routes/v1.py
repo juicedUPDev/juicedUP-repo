@@ -152,6 +152,22 @@ class ConsultationRequest(BaseModel):
         description="Implemented HustleHack card ids, e.g. ['HH001', 'HH050']",
     )
 
+    @field_validator("cards_implemented", mode="before")
+    @classmethod
+    def normalize_blank_cards_implemented(cls, value: Any) -> Any:
+        # Blank optional form fields may arrive as null/""; treat as
+        # no card progress instead of rejecting the whole brief.
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return 0
+        return value
+
+    @field_validator("card_ids", mode="before")
+    @classmethod
+    def normalize_blank_card_ids(cls, value: Any) -> Any:
+        if value is None:
+            return []
+        return value
+
     @field_validator("card_ids")
     @classmethod
     def validate_card_ids(cls, value: List[str]) -> List[str]:
