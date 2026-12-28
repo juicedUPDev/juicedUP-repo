@@ -40,6 +40,7 @@ They are not, by themselves, a canvas engine.
 | Caption-track generator | Live in code (not wired to any surface) | Pure module `backend/canvas_captions.py` + tests: WebVTT/SRT strings derived from validated copy timing, markup escaped, invalid scenes rejected via the validator, `publishable: False`. No renderer or publish adapter exists yet |
 | Render safety gate | Live in code (not wired to any surface) | Pure module `backend/canvas_gate.py` + tests: claims need a verifiable source (banned phrases held), unchecked rights quarantine, brand holds for small safe zones / unapproved links / shouting copy; verdict `held` or `ready_for_human_review`, always `publishable: False`, human approval required, approval marks `approved_to_publish` only with `outbound_sent: False`. Built ahead of the renderer; no publish adapter exists yet |
 | Render bundle manifest | Live in code (not wired to any surface) | Pure module `backend/canvas_bundle.py` + tests: one deterministic manifest dict from validated scene + caption track (WebVTT/SRT with SHA-256) + gate verdict + board asset paths, `bundle_hash` over the content (timestamp excluded, tamper-evident via `verify_bundle_hash`); held/invalid scenes still produce a manifest recording the hold. `render.status` is always `not_rendered` with no frames/video, `publishable: False`, human approval required, `outbound_sent: False`. Built ahead of the renderer; no publish adapter exists yet |
+| Canvas admin API | Live in code (admin-only, not deployed yet) | `POST /api/v1/canvas/validate`, fail-closed `LEADS_API_KEY` (503 unconfigured / 401 bad key): scene spec + optional `claim_sources` in, render bundle manifest out (held scenes included). Nothing rendered, stored, or published; `publishable: False`, human approval required. No renderer or publish adapter exists yet |
 
 ## Planned (not built, not live)
 
@@ -122,7 +123,9 @@ internal routing changes, the outside world sees nothing.
    hashable record, no rendering).~~ Done in code ahead of the renderer
    (build step 4): `backend/canvas_bundle.py`, `publishable: False`,
    `render.status: not_rendered`.
-5. Admin review surface reusing the `LEADS_API_KEY` fail-closed pattern.
+5. ~~Admin review surface reusing the `LEADS_API_KEY` fail-closed pattern.~~
+   API half done in code: `POST /api/v1/canvas/validate` returns the bundle
+   manifest admin-only; a visual review page remains Planned.
 6. Only then: publish adapter, behind human approval, one platform first.
 
 Each step ships with its Live/Planned label updated in this doc and on

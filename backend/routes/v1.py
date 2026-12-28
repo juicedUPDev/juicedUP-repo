@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field, field_validator
 
 try:
     from backend import lead_store
+    from backend.canvas_bundle import build_render_bundle
     from backend.config import FirestoreService
     from backend.lead_alerts import configured_channels, dispatch_alert
     from backend.lead_learn import build_learn_report
@@ -39,6 +40,7 @@ try:
     from backend.lead_summary import build_lead_summary
 except ImportError:  # pragma: no cover - flat backend/ import layout
     import lead_store
+    from canvas_bundle import build_render_bundle
     from config import FirestoreService
     from lead_alerts import configured_channels, dispatch_alert
     from lead_learn import build_learn_report
@@ -414,6 +416,33 @@ class ProposalDraftResponse(BaseModel):
     proposal_draft_version: int
     outbound_sent: bool = False
     persisted_to: List[str] = Field(default_factory=list)
+
+
+class CanvasValidateRequest(BaseModel):
+    """Admin canvas validation: scene spec plus optional claim sources.
+
+    Returns the render bundle manifest only -- nothing is rendered,
+    stored, or published, and ``publishable`` is always False.
+    """
+
+    scene: Dict[str, Any]
+    claim_sources: Optional[Dict[str, str]] = None
+
+    @field_validator("scene")
+    @classmethod
+    def validate_scene_bounds(cls, value: Dict[str, Any]) -> Dict[str, Any]:
+        if len(json.dumps(value)) > 20000:
+            raise ValueError("scene spec too large")
+        return value
+
+    @field_validator("claim_sources")
+    @classmethod
+    def validate_claim_sources(
+        cls, value: Optional[Dict[str, str]]
+    ) -> Optional[Dict[str, str]]:
+        if value is not None and len(value) > 50:
+            raise ValueError("too many claim sources")
+        return value
 
 
 class SubmissionResponse(BaseModel):
@@ -1906,6 +1935,32 @@ async def decide_proposal_draft(
         "outbound_sent": False,
         "persisted_to": persisted,
     }
+
+
+@v1_router.post(
+    "/canvas/validate",
+    status_code=status.HTTP_200_OK,
+    summary="Canvas scene validation bundle (admin)",
+    description=(
+        "Admin-only (LEADS_API_KEY): validate a canvas scene spec and "
+        "return its render bundle manifest (scene, captions, gate "
+        "verdict, bundle_hash). Nothing is rendered, stored, or "
+        "published; publishable is always False and human approval "
+        "is required."
+    ),
+)
+async def validate_canvas_scene(
+    request: CanvasValidateRequest,
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    authorization: Optional[str] = Header(default=None),
+):
+    """Return the bundle manifest for one scene; held scenes included."""
+    _require_leads_admin(x_api_key, authorization)
+    return build_render_bundle(
+        request.scene,
+        claim_sources=request.claim_sources,
+        created_at=_utc_now_iso(),
+    )
 
 
 @v1_router.post(
