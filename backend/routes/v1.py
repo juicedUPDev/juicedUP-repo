@@ -21,6 +21,7 @@ try:
     from backend import lead_store
     from backend.config import FirestoreService
     from backend.lead_alerts import configured_channels, dispatch_alert
+    from backend.lead_learn import build_learn_report
     from backend.lead_scoring import LeadSignals, score_lead, scoring_rules
     from backend.lead_sheets_log import append_lead_to_sheet
     from backend.lead_sheets_log import initial_status as sheets_initial_status
@@ -28,6 +29,7 @@ except ImportError:  # pragma: no cover - flat backend/ import layout
     import lead_store
     from config import FirestoreService
     from lead_alerts import configured_channels, dispatch_alert
+    from lead_learn import build_learn_report
     from lead_scoring import LeadSignals, score_lead, scoring_rules
     from lead_sheets_log import append_lead_to_sheet
     from lead_sheets_log import initial_status as sheets_initial_status
@@ -1367,7 +1369,8 @@ async def record_lead_outcome(
     description=(
         "Admin-only (LEADS_API_KEY): won/lost/override counts and won "
         "value across leads with a recorded outcome. Manual recording "
-        "only; no automatic scoring-weight tuning (Learn is Planned)."
+        "only; Learn is a report-only suggestion list, never "
+        "automatic scoring-weight tuning."
     ),
 )
 async def lead_outcome_summary(
@@ -1395,6 +1398,27 @@ async def lead_outcome_summary(
         "won_value_usd": won_value,
         "leads_scanned": len(records),
     }
+
+
+@v1_router.get(
+    "/lead-scoring/learn-report",
+    status_code=status.HTTP_200_OK,
+    summary="Learn feedback report (admin, report-only)",
+    description=(
+        "Admin-only (LEADS_API_KEY): recorded outcomes aggregated "
+        "by tier, score band, and route, with override rate and "
+        "suggested scoring-weight adjustments. Report only -- "
+        "suggestions are never auto-applied."
+    ),
+)
+async def lead_learn_report(
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    authorization: Optional[str] = Header(default=None),
+):
+    """Learn v1: suggest weight changes, apply none of them."""
+    _require_leads_admin(x_api_key, authorization)
+    records = await asyncio.to_thread(_list_consultations, skip=0, limit=1000)
+    return build_learn_report(records, generated_at=_utc_now_iso())
 
 
 @v1_router.get(
