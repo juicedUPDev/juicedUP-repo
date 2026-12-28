@@ -18,6 +18,7 @@ from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Query, st
 from pydantic import BaseModel, Field, field_validator
 
 try:
+    from backend import lead_store
     from backend.config import FirestoreService
     from backend.lead_alerts import configured_channels, dispatch_alert
     from backend.lead_learn import build_learn_report
@@ -36,8 +37,6 @@ try:
     from backend.lead_sheets_log import append_lead_to_sheet
     from backend.lead_sheets_log import initial_status as sheets_initial_status
     from backend.lead_summary import build_lead_summary
-
-    from backend import lead_store
 except ImportError:  # pragma: no cover - flat backend/ import layout
     import lead_store
     from config import FirestoreService
