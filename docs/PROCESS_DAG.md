@@ -29,7 +29,7 @@ Canon gates, preserved exactly:
 Production `d6009d5`, healthy, 389 prompts. Durable lead store is Neon
 Postgres via `DATABASE_URL` (test consultation returned `mode: "postgres"`,
 2026-12-26); in-memory is fallback only. Enterprise (>=100) alerts are live
-via Resend (`alerts@ejesse.com`) + IFTTT push. Pricing: Consult $250/hr,
+via Resend (`alerts@ejesse.com`) + IFTTT push (verified 2026-12-27 after IFTTT app sign-in). Sheets lead log is direct-to-Sheets-API code (optional, env-configured; replaces the broken IFTTT Sheets applet) — live only once Juice sets the Render env vars and a test row is verified, see LEAD_SCORING.md. Pricing: Consult $250/hr,
 Audit/Architecture Sprint $2,500 fixed, Build Sprint from $5,000, Retainer
 $12,500/mo. HustleHack: 138 cards. Nurture re-score is live for
 email-matched return briefs: same `contact_email` within 30 days adds
