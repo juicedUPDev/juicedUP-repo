@@ -24,6 +24,9 @@ SCORING_VERSION = "lead-scoring-v1"
 ENTERPRISE_THRESHOLD = 100
 WARM_THRESHOLD = 60
 MULTIPLIER_GATE = 4.50
+# Repeat briefs from one email: nurture velocity rewards the first
+# returns; at this many priors inside 24h it reads as spam velocity.
+QUARANTINE_SPAM_PRIORS_24H = 3
 
 _FREEMAIL_DOMAINS = frozenset(
     {
@@ -345,6 +348,31 @@ def _multiplier_gate(signals: LeadSignals, route_band: str):
     return multiplier, gate, route_band == "enterprise" and gate == "passed"
 
 
+def quarantine_reasons(signals: LeadSignals) -> List[str]:
+    """Risk signals that hold a lead for human review, no alerts.
+
+    Any one signal quarantines: a disposable email domain (small,
+    conservative list above), missing organization *and* role (no
+    accountable identity to route on), or repeat spam velocity
+    (QUARANTINE_SPAM_PRIORS_24H+ prior briefs from the same email
+    inside 24h, server-observed). Score is unchanged; the pre-
+    quarantine route is preserved so an admin approve restores it.
+    """
+    reasons: List[str] = []
+    email = (signals.contact_email or "").strip().lower()
+    if email and email.rsplit("@", 1)[-1] in _DISPOSABLE_DOMAINS:
+        reasons.append("disposable_email")
+    if not (signals.organization or "").strip() and not (
+        signals.role or ""
+    ).strip():
+        reasons.append("missing_org_and_role")
+    if max(0, int(signals.prior_submissions_24h or 0)) >= (
+        QUARANTINE_SPAM_PRIORS_24H
+    ):
+        reasons.append("repeat_spam_velocity")
+    return reasons
+
+
 def score_lead(signals: LeadSignals) -> Dict[str, Any]:
     """Score one lead and return the full routing decision.
 
@@ -423,6 +451,33 @@ def score_lead(signals: LeadSignals) -> Dict[str, Any]:
     ) = _route_for_score(score)
     multiplier, gate, proposal_draft_allowed = _multiplier_gate(signals, route_band)
 
+    reasons = quarantine_reasons(signals)
+    quarantined = bool(reasons)
+    pre_quarantine = {
+        "lead_tier": lead_tier,
+        "route_track": route_track,
+        "route_band": route_band,
+        "route_url": route_url,
+        "escalation_queue": escalation_queue,
+        "next_step_cta": next_step_cta,
+    }
+    if quarantined:
+        # Held for human review: no alerts, no proposal draft. The
+        # submitter still gets the developer resources door; only
+        # internal routing/escalation changes.
+        lead_tier = "quarantine"
+        route_track = "human-review"
+        route_band = "quarantine"
+        route_url = "/hustlehack/resources"
+        escalation_queue = "human-review"
+        proposal_draft_allowed = False
+        next_step_cta = (
+            "Thanks -- your brief is queued for human review. "
+            "Meanwhile, work the HustleHack resources and matched "
+            "cards; adding your organization and role on a return "
+            "brief helps us route you faster."
+        )
+
     return {
         "lead_tier": lead_tier,
         "priority_score": score,
@@ -440,6 +495,10 @@ def score_lead(signals: LeadSignals) -> Dict[str, Any]:
         "proposal_draft_allowed": proposal_draft_allowed,
         # Zero-trust canon: drafting may be automated, sending never is.
         "approval_required_for_outbound": True,
+        "quarantine_status": "quarantined" if quarantined else "none",
+        "quarantine_reasons": reasons,
+        "quarantine_reason": ", ".join(reasons) or None,
+        "pre_quarantine_route": pre_quarantine if quarantined else None,
     }
 
 
@@ -481,4 +540,17 @@ def scoring_rules() -> Dict[str, Any]:
             "enterprise_alert": "once per first crossing to >=100",
         },
         "approval_required_for_outbound": True,
+        "quarantine": {
+            "tier": "quarantine",
+            "escalation_queue": "human-review",
+            "alerts": "suppressed until admin approve",
+            "reasons": [
+                "disposable_email",
+                "missing_org_and_role",
+                "repeat_spam_velocity",
+            ],
+            "spam_priors_24h_threshold": QUARANTINE_SPAM_PRIORS_24H,
+            "review": "admin approve restores pre-quarantine route "
+            "(and enterprise alert); reject keeps quarantine",
+        },
     }

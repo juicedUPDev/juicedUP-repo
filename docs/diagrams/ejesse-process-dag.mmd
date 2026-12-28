@@ -27,7 +27,11 @@ flowchart LR
   A --> D
   B --> D
   D --> E
-  E --> F
+  E --> Q{Risk signal?<br/>disposable / no org+role<br/>spam velocity}
+  Q -- yes --> QR[Quarantine<br/>human-review queue<br/>no alerts]
+  QR -- admin approve --> F
+  QR -- admin reject --> QR
+  Q -- no --> F
   F -- ">=100" --> G
   F -- "60-99" --> W
   F -- "<60" --> S
@@ -51,5 +55,5 @@ flowchart LR
   classDef store fill:#CFF5DD,stroke:#1FC16B,color:#12131A
   class A demand
   class B,H,W,S,R qualify
-  class D,E,F,G,I,J,K,L,M,O,OC convert
+  class D,E,F,G,I,J,K,L,M,O,OC,Q,QR convert
   class N store
