@@ -113,6 +113,7 @@ bandit -r backend/ src/ scripts/ -ll
 
 - [Architecture Overview](ARCHITECTURE.md)
 - [Process DAG — Live vs Planned](docs/PROCESS_DAG.md)
+- [Canvas Engine Spec — Planned, proof pieces Live](docs/CANVAS_ENGINE.md)
 - [Lead Scoring Canon](docs/LEAD_SCORING.md)
 - [Configuration](docs/CONFIGURATION.md)
 - [CI Tests — why they were skipped](docs/CI_TESTS.md)
