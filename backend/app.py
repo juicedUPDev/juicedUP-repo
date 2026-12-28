@@ -56,6 +56,8 @@ def _build_csp_policy(nonce: str) -> str:
         "font-src 'self' https://fonts.gstatic.com; "
         "img-src 'self' data:; "
         "connect-src 'self' https://vitals.vercel-insights.com; "
+        "worker-src 'self'; "
+        "manifest-src 'self'; "
         "object-src 'none'; "
         "base-uri 'none'; "
         "form-action 'self'; "
@@ -855,7 +857,9 @@ async def site_webmanifest():
             "Versioned AI Prompt Library, HustleHack 138-Card Database, "
             "and FastAPI Systems Consulting API by Jesse Campbell."
         ),
+        "id": "/",
         "start_url": "/",
+        "scope": "/",
         "display": "standalone",
         "background_color": "#faf9f6",
         "theme_color": "#0f6b56",
@@ -878,6 +882,30 @@ async def site_webmanifest():
         content=manifest,
         media_type="application/manifest+json",
         headers={"Cache-Control": "public, max-age=86400, s-maxage=604800"},
+    )
+
+
+@app.api_route("/sw.js", methods=["GET", "HEAD"], include_in_schema=False)
+async def service_worker():
+    """Serve the PWA service worker at root scope; never HTTP-cache it."""
+    body = (static_path / "sw.js").read_text(encoding="utf-8")
+    return Response(
+        content=body,
+        media_type="application/javascript",
+        headers={
+            "Cache-Control": "no-cache",
+            "Service-Worker-Allowed": "/",
+        },
+    )
+
+
+@app.api_route("/offline", methods=["GET", "HEAD"], include_in_schema=False)
+async def offline_page(request: Request):
+    """Offline fallback precached by the service worker."""
+    return templates.TemplateResponse(
+        request,
+        "offline.html",
+        {"csp_nonce": getattr(request.state, "csp_nonce", "")},
     )
 
 
