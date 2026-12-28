@@ -25,7 +25,7 @@ a{color:#0f6b56} h1{line-height:1.2} h2{margin-top:2rem} nav,footer{font-size:.9
 <p>ejesse.com, the JuiceBot2 agentic page at <a href="/agentic">/agentic</a>, the HustleHack card database at <a href="/cards">/cards</a>, and related prompt/API pages operated by Jesse Campbell.</p>
 <h2>What we collect</h2>
 <ul>
-<li><strong>Consultation form:</strong> focus area and project description you submit, plus optional work email and organization. Records persist to Cloud Firestore when Firebase credentials are attached; otherwise they run in bounded in-memory reference mode and may not be retained after restart.</li>
+<li><strong>Consultation form:</strong> focus area and project description you submit, plus optional work email and organization. Records persist to a durable Neon Postgres lead store.</li>
 <li><strong>Email you send:</strong> if you email jesse@ejesse.com, we receive your address and message contents and use them to reply.</li>
 <li><strong>Chat/API inputs:</strong> text you submit to prompt, router, consultation, or chat features is processed to return a response. Chat may be sent to Google Gemini when that feature is configured. Do not submit secrets, passwords, payment details, or sensitive personal data.</li>
 <li><strong>Technical logs:</strong> our hosting and network providers (such as Render and Cloudflare) may process IP address, browser/device information, requested URLs, timestamps, and security/rate-limit signals to operate and protect the site.</li>
@@ -35,7 +35,7 @@ a{color:#0f6b56} h1{line-height:1.2} h2{margin-top:2rem} nav,footer{font-size:.9
 <h2>How information is used</h2>
 <p>To operate the site, answer inquiries, prepare consultation recommendations, prevent abuse, debug errors, and improve prompts, cards, and agent behavior. We do not sell personal information. We do not use consultation submissions for advertising.</p>
 <h2>Service providers</h2>
-<p>Depending on the feature, processing may involve Render (hosting), Cloudflare (network/security), Google services such as Fonts, Workspace email, Firestore, and Gemini, and — for BYOK — the model provider you choose. Their own privacy terms apply to their processing.</p>
+<p>Depending on the feature, processing may involve Render (hosting), Cloudflare (network/security), Neon (Postgres lead storage), Google services such as Fonts, Workspace email, and Gemini, and — for BYOK — the model provider you choose. Their own privacy terms apply to their processing.</p>
 <h2>Retention and your choices</h2>
 <p>Consultation and email records are kept only as long as reasonably needed to respond, maintain business records, and meet legal obligations; a fixed retention schedule is [Pending Update]. To ask what we hold about you, or to request correction or deletion, email <a href="mailto:jesse@ejesse.com">jesse@ejesse.com</a>. We may need to verify your identity and may retain records we are legally required to keep.</p>
 <h2>Children</h2>
