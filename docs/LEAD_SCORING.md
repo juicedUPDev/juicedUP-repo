@@ -65,7 +65,7 @@ Canon preserved exactly:
   `alert_status: "already_alerted"` instead of re-alerting (a prior
   failed/not-configured alert does not suppress). No-email leads are
   unchanged.
-- **Card-progress signal (live in code, effective on deploy):** intake
+- **Card-progress signal (live in production):** intake
   accepts optional `cards_implemented` (0-138) and `card_ids`
   (validated/deduped `HH001`-`HH138`, invalid ids 422). Effective
   progress is the larger of the claimed count and distinct valid ids,
@@ -171,7 +171,7 @@ verifies the canon constants in `backend/lead_scoring.py`.
    cannot write to a private sheet, and OAuth refresh tokens need
    the same file handling as a service-account key, so neither is
    supported.
-3. **Override / outcome loop (recording live in code, manual use):**
+3. **Override / outcome loop (recording live in production, manual use):**
    `POST /api/v1/leads/{id}/outcome` (admin, `LEADS_API_KEY`) records
    Juice's `won` / `lost` / `override` call per lead, with optional
    note and `value_usd`. Events are append-only in Neon
@@ -179,8 +179,7 @@ verifies the canon constants in `backend/lead_scoring.py`.
    `outcome_history`, last 20) merge onto the lead record and show in
    admin read-back. `GET /api/v1/lead-scoring/outcomes` (admin)
    summarizes counts, win rate, and won value. Recording is manual
-   and effective once deployed. Learn feedback v1 is live in code
-   (effective on deploy): `GET /api/v1/lead-scoring/learn-report`
+   in production. Learn feedback v1 is live in production: `GET /api/v1/lead-scoring/learn-report`
    (admin) aggregates latest outcomes by tier, score band
    (0-59 / 60-99 / 100-149 / 150+), and route, with override rate
    and suggested scoring-weight adjustments gated on minimum
@@ -188,8 +187,7 @@ verifies the canon constants in `backend/lead_scoring.py`.
    `auto_tuning` is always false and no suggestion is ever
    auto-applied; Juice decides and edits weights by hand. Automatic
    tuning remains Planned. Re-score is free (pure function).
-4. **Proposal draft approval loop (live in code, effective on
-   deploy):** >=100-pt enterprise leads clearing the 4.50x multiplier
+4. **Proposal draft approval loop (live in production):** >=100-pt enterprise leads clearing the 4.50x multiplier
    gate (outside quarantine; a quarantine-approved enterprise lead
    gets its draft at review time) receive a deterministic,
    draft-only `proposal_draft` record on the lead
@@ -207,7 +205,7 @@ verifies the canon constants in `backend/lead_scoring.py`.
 5. **Data store (done for leads):** Neon Postgres lead store is live
    (above). Remaining Phase-2 work: Signal/ScoreEvent tables and
    pgvector when signal volume justifies it; never a second truth.
-6. **Quarantine / human review (live in code, effective on deploy):**
+6. **Quarantine / human review (live in production):**
    any one risk signal holds the lead in the `quarantine` tier /
    `human-review` queue with alerts suppressed and no proposal draft:
    disposable email domain (small conservative list in
@@ -223,8 +221,7 @@ verifies the canon constants in `backend/lead_scoring.py`.
    submitter still gets the HustleHack resources door. Remaining
    abuse work: rate-limit public intake per IP/email domain; extend
    the disposable-domain list from observed abuse only.
-7. **Admin summary / State of the Union (live in code, effective on
-   deploy):** `GET /api/v1/lead-scoring/summary` (admin,
+7. **Admin summary / State of the Union (live in production):** `GET /api/v1/lead-scoring/summary` (admin,
    `LEADS_API_KEY`, fail-closed) returns counts only over merged
    lead records (Neon durable store plus fallback copies, cap
    1000): last-24h / last-7d volume by tier, route, and quarantine

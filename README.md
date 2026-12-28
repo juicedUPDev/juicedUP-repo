@@ -20,6 +20,14 @@ It serves the SHA-256-verified **Master Prompt Library** (389 canonical prompts,
 - **Durable lead persistence (`/api/v1/*`):**
   - When `DATABASE_URL` is configured, consultations/leads persist to Neon Postgres (`mode: "postgres"`, live in production since 2026-12-26).
   - Without a database, `/api/v1/*` falls back to deterministic in-memory reference mode (`mode: "reference-memory"`).
+- **Lead scoring & governance (`/api/v1/*`, live in production):**
+  - Intake scoring (Fit + Intent + Velocity - Risk): >=100 enterprise -> `/consult`, 60-99 warm `morning-priority`, <60 self-serve `/hustlehack/resources`; >=4.50x multiplier gate before an automated proposal *draft*; zero-trust human approval — outbound sending is always manual.
+  - Nurture re-score for email-matched return briefs (30-day window, score history, enterprise alert once on first crossing to >=100) and a self-reported card-progress signal (`cards_implemented` / validated `card_ids` HH001-HH138, capped 5/10/15 pts).
+  - Quarantine / human review: disposable email, missing organization and role, or repeat spam velocity holds a lead with alerts suppressed; admin approve restores its route, reject keeps it held.
+  - Proposal draft approval loop: eligible enterprise leads get a draft-only, versioned `proposal_draft`; admin approve/revise/reject, and approve only marks `approved_to_send` — nothing is sent outbound.
+  - Outcome recording (manual `won` / `lost` / `override`, append-only in Neon), a report-only Learn feedback report (no auto-tuning), and a counts-only admin summary (no PII) for the daily State of the Union. Admin endpoints are `LEADS_API_KEY`-gated and fail closed.
+  - Enterprise (>=100) alerts via Resend (`alerts@ejesse.com`) + IFTTT push. Direct Google Sheets lead logging is built (Apps Script webhook preferred, service-account fallback) but **not yet verified live** — it stays `not_configured` until the webhook token env var is set in Render and a test row lands. Canon: [docs/LEAD_SCORING.md](docs/LEAD_SCORING.md); flow: [docs/PROCESS_DAG.md](docs/PROCESS_DAG.md).
+- **Pages & PWA (live):** `/consult`, `/hustlehack/resources`, `/process` (Live vs Planned), `/cards`, `/periodic-table-ai`, `/genai-stack-architect`; enforcing Content-Security-Policy sitewide (report-only only for `/docs`, `/redoc`, `/static/agentic/*`); service worker (`/sw.js`) with `/offline` fallback, network-first pages, and API/admin routes never cached.
 - **Auth-gated Gemini streaming (`/api/chat/*`):**
   - Uses the official `google-genai` SDK with strict model allowlisting, Pydantic payload bounds, and per-IP rate limiting (`CHAT_RATE_LIMIT_PER_MINUTE`).
   - **Fail-closed:** if `GEMINI_API_KEY` is set without `CHAT_API_KEY`, `/api/chat/*` returns `HTTP 503` to prevent unauthorized billing spend. When `GEMINI_API_KEY` is unset, endpoints return an explicit deterministic `mode: "demo"` response.
@@ -29,7 +37,7 @@ It serves the SHA-256-verified **Master Prompt Library** (389 canonical prompts,
 ## Quick Start (Python 3.12)
 
 ```bash
-git clone https://github.com/hockhocking/juicedUP-repo.git
+git clone https://github.com/juicedUPDev/juicedUP-repo.git
 cd juicedUP-repo
 
 python3.12 -m venv .venv
@@ -106,6 +114,10 @@ bandit -r backend/ src/ scripts/ -ll
 - [Architecture Overview](ARCHITECTURE.md)
 - [Process DAG — Live vs Planned](docs/PROCESS_DAG.md)
 - [Lead Scoring Canon](docs/LEAD_SCORING.md)
+- [Configuration](docs/CONFIGURATION.md)
+- [CI Tests — why they were skipped](docs/CI_TESTS.md)
+- [HustleHack Mindmap](docs/HUSTLEHACK_MINDMAP.md)
+- [Inference Router Scaling](docs/inference-router-scaling.md)
 - [Release & Rollback Runbook](docs/ROLLBACK.md)
 - [Security Policy](SECURITY.md)
 - [Vercel Deployment Notes](VERCEL_DEPLOYMENT.md)

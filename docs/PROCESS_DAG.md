@@ -24,9 +24,9 @@ Canon gates, preserved exactly:
 - **Zero-trust:** drafting may be automated, sending never is —
   `approval_required_for_outbound` is always `true`
 
-## Live (verified 2026-12-26; nurture re-score added 2026-12-27)
+## Live (verified in production through 2026-12-28)
 
-Production `d6009d5`, healthy, 389 prompts. Durable lead store is Neon
+Production healthy on the 2026-12-28 deploy train (outcomes, quarantine, Learn report, card-progress, proposal drafts, admin summary, PWA service worker, enforcing CSP), 389 prompts. Durable lead store is Neon
 Postgres via `DATABASE_URL` (test consultation returned `mode: "postgres"`,
 2026-12-26); in-memory is fallback only. Enterprise (>=100) alerts are live
 via Resend (`alerts@ejesse.com`) + IFTTT push (verified 2026-12-27 after IFTTT app sign-in). Sheets lead log is direct-to-Sheets-API code (optional, env-configured; replaces the broken IFTTT Sheets applet) — live only once Juice sets the Render env vars and a test row is verified, see LEAD_SCORING.md. Pricing: Consult $250/hr,
@@ -34,30 +34,27 @@ Audit/Architecture Sprint $2,500 fixed, Build Sprint from $5,000, Retainer
 $12,500/mo. HustleHack: 138 cards. Nurture re-score is live for
 email-matched return briefs: same `contact_email` within 30 days adds
 repeat-brief velocity, appends score history, and alerts once on first
-crossing to >=100. Card-progress signal is live in code (effective
-on deploy): optional self-reported `cards_implemented` / `card_ids`
+crossing to >=100. Card-progress signal is live in production: optional self-reported `cards_implemented` / `card_ids`
 (HH001-HH138 validated) adds capped intent points (5/10/15, cap 15)
 and best prior progress carries into nurture re-scores; verified
 Masterlist/XP sync remains Planned. Outcome
-recording is live in code (effective on deploy): Juice manually records
+recording is live in production: Juice manually records
 `won` / `lost` / `override` per lead via admin
 `POST /api/v1/leads/{id}/outcome` (`LEADS_API_KEY`), append-only in Neon
-`lead_outcomes` with latest fields on the lead record. Learn feedback v1 is live in code (effective on deploy): admin
+`lead_outcomes` with latest fields on the lead record. Learn feedback v1 is live in production: admin
 `GET /api/v1/lead-scoring/learn-report` aggregates outcomes by
 tier / score band / route with override rate and report-only
 weight suggestions; automatic tuning from outcomes is still
-Planned. Quarantine / human review is live in
-code (effective on deploy): disposable email, missing organization
+Planned. Quarantine / human review is live in production: disposable email, missing organization
 and role, or repeat spam velocity (3+ priors/24h) holds a lead in
 the `quarantine` tier with alerts suppressed; admin approve restores
 the pre-quarantine route (and enterprise alert), reject keeps it
-held. The proposal draft approval loop is live in code (effective
-on deploy): >=100-pt enterprise leads clearing the 4.50x gate get a
+held. The proposal draft approval loop is live in production: >=100-pt enterprise leads clearing the 4.50x gate get a
 draft-only `proposal_draft` record (`pending_approval`, versioned);
 admin approve/revise/reject drives it, revise regenerates a new
 version, and approve only marks `approved_to_send` -- nothing is
 sent outbound, Juice sends manually. The admin summary endpoint is
-live in code (effective on deploy): `GET /api/v1/lead-scoring/summary`
+live in production: `GET /api/v1/lead-scoring/summary`
 (`LEADS_API_KEY`) returns counts-only last-24h / last-7d volume by
 tier / route / quarantine, pending review and draft queues, outcomes,
 and alert / Sheets-log delivery counts over the Neon-backed records
