@@ -4,7 +4,7 @@
 
 `.github/workflows/cicd.yml` already defines a `test` job
 (`pytest tests/unit/` + `tests/integration/`), but it declared
-`needs: lint-and-format`. The repo-wide Lint & Format baseline is red
+`needs: lint-and-format`. The repo-wide Lint & Format baseline was red
 (black/isort/flake8 over `backend/ src/ scripts/ tests/`), so the test
 job — and the `security-scan` job, which had the same gate — was
 skipped on every PR. Tests only ever ran locally.
@@ -23,10 +23,20 @@ Two fixes:
    `[lint-and-format, test, security-scan]`, so nothing deploys on a
    red lint — tests and security just stop being held hostage by it.
 
-## Expected result after both
+## Update 2026-12-28
 
-- PRs show three independent checks: Lint & Format (red until the
-  repo-wide cleanup lands), Run Tests & Config Validation, and
-  Security Scan.
+The repo-wide lint cleanup landed in scoped passes (lead modules,
+tests + `backend/app.py`, intake complexity refactor, final sweep),
+but the first PR after the cleanup (the docs refresh, 2026-12-28)
+still showed Lint & Format Check **failure** with Run Tests and
+Security Scan **skipped** — so a lint red remains somewhere the
+scoped local sweeps did not reproduce (check the Actions job log
+for the failing step/file), and the manual workflow decoupling
+above is still the reliable way to un-gate tests/security.
+
+## Expected result
+
+- PRs show three checks: Lint & Format, Run Tests & Config
+  Validation, and Security Scan.
 - A green test check then means the unit suite actually collected and
   passed in CI, not merely that it was skipped.
