@@ -70,6 +70,6 @@
          <a href="/cards">HustleHack cards</a> · <a href="/docs">API docs</a></p>
     </footer>
   </main>
-  <script src="/static/studio.js?v={{ release.git_sha_short }}" defer></script>
+  <script src="/static/studio.js?v={{ release.git_sha_short }}" defer nonce="{{ csp_nonce }}"></script>
 </body>
 </html>
