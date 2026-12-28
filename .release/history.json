@@ -65,15 +65,15 @@
     },
     {
       "version": "2.3.0",
-      "git_sha": null,
+      "git_sha": "3832199151cbffd5dd797973f0ee8e0f63a43123",
       "git_tag": "v2.3.0-lead-governance",
-      "timestamp": "2026-12-28T09:31:00Z",
+      "timestamp": "2026-12-28T09:37:07Z",
       "platform": "render",
       "vercel_deployment_url": null,
-      "render_deploy_id": null,
-      "smoke_verified": false,
-      "status": "pending-deploy",
-      "notes": "Prepared 2026-12-28 for the next production deploy (main 50bfa52, prod 27ea6c1 at preparation). Lead governance: nurture re-score, card-progress, quarantine/review, outcomes, Learn report, draft approval, admin summary, enforcing CSP, PWA offline, green CI. Sheets logging built, not verified live. On deploy: tag deployed commit v2.3.0-lead-governance, fill git_sha + render_deploy_id, smoke-verify /health version 2.3.0, then set smoke_verified/status."
+      "render_deploy_id": "dep-dcp2rgoae00c73fcrsv0",
+      "smoke_verified": true,
+      "status": "verified-known-good",
+      "notes": "Deployed 2026-12-28 to Render production (dep-dcp2rgoae00c73fcrsv0, commit 3832199); /health smoke-verified healthy, version 2.3.0, release_tag v2.3.0-lead-governance, 389 prompts. Lead governance: nurture re-score, card-progress, quarantine/review, outcomes, Learn report, draft approval, admin summary, enforcing CSP, PWA offline, green CI. Sheets logging built, not verified live pending webhook token. Git tag v2.3.0-lead-governance still to be created on deployed commit."
     }
   ]
 }
