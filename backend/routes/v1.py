@@ -18,7 +18,6 @@ from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Query, st
 from pydantic import BaseModel, Field, field_validator
 
 try:
-    from backend import lead_store
     from backend.config import FirestoreService
     from backend.lead_alerts import configured_channels, dispatch_alert
     from backend.lead_learn import build_learn_report
@@ -37,6 +36,8 @@ try:
     from backend.lead_sheets_log import append_lead_to_sheet
     from backend.lead_sheets_log import initial_status as sheets_initial_status
     from backend.lead_summary import build_lead_summary
+
+    from backend import lead_store
 except ImportError:  # pragma: no cover - flat backend/ import layout
     import lead_store
     from config import FirestoreService
@@ -1193,6 +1194,48 @@ async def _accept_consultation(
     return stored, created
 
 
+async def _consultation_identity(
+    request: ConsultationRequest, idempotency_key: Optional[str]
+) -> Tuple[str, Optional[str], Optional[Dict[str, Any]]]:
+    """(consultation_id, fingerprint, replay) for an intake request."""
+    if not idempotency_key:
+        return _new_consultation_id(), None, None
+    fingerprint = hashlib.sha256(
+        json.dumps(request.model_dump(), sort_keys=True, default=str).encode()
+    ).hexdigest()
+    consultation_id = "c_" + hashlib.sha256(idempotency_key.encode()).hexdigest()[:16]
+    replay = await _idempotent_replay(consultation_id, fingerprint)
+    return consultation_id, fingerprint, replay
+
+
+def _recommended_cards(
+    request: ConsultationRequest,
+) -> Tuple[List[Dict[str, Any]], Optional[Dict[str, Any]]]:
+    """Best-effort HustleHack card match; empty on any failure."""
+    try:
+        try:
+            from backend.routes.cards import recommend_cards_for_consultation
+        except ImportError:
+            from routes.cards import recommend_cards_for_consultation
+        card_match = recommend_cards_for_consultation(
+            request.topic, request.query, limit=3
+        )
+        return card_match.get("cards", []), card_match.get("loadout")
+    except Exception:
+        return [], None
+
+
+def _initial_alert_status(alert_required: bool, scoring: Dict[str, Any]) -> str:
+    """Alert status stamped on a new lead record at intake."""
+    if alert_required:
+        return "queued"
+    if scoring.get("quarantine_status") == "quarantined":
+        return "quarantined"
+    if scoring["route_band"] == "enterprise":
+        return "already_alerted"
+    return "not_required"
+
+
 @v1_router.post(
     "/consultations",
     status_code=status.HTTP_201_CREATED,
@@ -1213,33 +1256,12 @@ async def create_consultation(
     An Idempotency-Key makes retries safe: the same key + payload returns
     the original record; the same key with a different payload is a 409.
     """
-    fingerprint = None
-    if idempotency_key:
-        fingerprint = hashlib.sha256(
-            json.dumps(request.model_dump(), sort_keys=True, default=str).encode()
-        ).hexdigest()
-        consultation_id = (
-            "c_" + hashlib.sha256(idempotency_key.encode()).hexdigest()[:16]
-        )
-        replay = await _idempotent_replay(consultation_id, fingerprint)
-        if replay is not None:
-            return replay
-    else:
-        consultation_id = _new_consultation_id()
-    recommended_cards: List[Dict[str, Any]] = []
-    recommended_loadout: Optional[Dict[str, Any]] = None
-    try:
-        try:
-            from backend.routes.cards import recommend_cards_for_consultation
-        except ImportError:
-            from routes.cards import recommend_cards_for_consultation
-        card_match = recommend_cards_for_consultation(
-            request.topic, request.query, limit=3
-        )
-        recommended_cards = card_match.get("cards", [])
-        recommended_loadout = card_match.get("loadout")
-    except Exception:
-        pass
+    consultation_id, fingerprint, replay = await _consultation_identity(
+        request, idempotency_key
+    )
+    if replay is not None:
+        return replay
+    recommended_cards, recommended_loadout = _recommended_cards(request)
 
     contact_email = _normalize_email(request.contact_email)
     priors: List[Dict[str, Any]] = []
@@ -1298,19 +1320,7 @@ async def create_consultation(
         # Enterprise leads alert in the background on first crossing to
         # >=100 only; repeats of an already-alerted lead do not re-alert.
         # Idempotent replays return above and never re-alert.
-        "alert_status": (
-            "queued"
-            if alert_required
-            else (
-                "quarantined"
-                if scoring.get("quarantine_status") == "quarantined"
-                else (
-                    "already_alerted"
-                    if scoring["route_band"] == "enterprise"
-                    else "not_required"
-                )
-            )
-        ),
+        "alert_status": _initial_alert_status(alert_required, scoring),
         "alert_channels": [],
         "alert_attempts": 0,
         "alerted_at": None,
