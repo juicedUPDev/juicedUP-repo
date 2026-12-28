@@ -1,6 +1,11 @@
 """Direct Google Sheets lead log: replaces the broken IFTTT applet.
 
-Optional and off unless configured in the deploy environment:
+Optional and off unless configured in the deploy environment.
+Preferred mode (no key file to download/paste): Apps Script webhook
+  * GOOGLE_SHEETS_WEBHOOK_URL      deployed Apps Script web-app URL
+  * GOOGLE_SHEETS_WEBHOOK_TOKEN    shared secret Juice invents; also
+                                   pasted into the script (docs/LEAD_SCORING.md)
+Alternative mode: Sheets API with a service account
   * GOOGLE_SHEETS_LEAD_LOG_ID      spreadsheet ID to append to
   * GOOGLE_SERVICE_ACCOUNT_JSON    service-account key JSON (inline), or
   * GOOGLE_SERVICE_ACCOUNT_PATH / FIREBASE_CREDENTIALS_PATH
@@ -50,8 +55,16 @@ def _credentials_info(env: Mapping[str, str]) -> Optional[Dict[str, Any]]:
         try:
             info = json.loads(raw)
         except ValueError:
+            logger.warning(
+                "sheets lead log: GOOGLE_SERVICE_ACCOUNT_JSON invalid JSON"
+            )
             return None
-        return info if isinstance(info, dict) else None
+        if not isinstance(info, dict):
+            logger.warning(
+                "sheets lead log: GOOGLE_SERVICE_ACCOUNT_JSON not an object"
+            )
+            return None
+        return info
     for key in ("GOOGLE_SERVICE_ACCOUNT_PATH", "FIREBASE_CREDENTIALS_PATH"):
         path = (env.get(key) or "").strip()
         if path and os.path.isfile(path):
@@ -64,8 +77,18 @@ def _credentials_info(env: Mapping[str, str]) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _webhook_config(env: Mapping[str, str]) -> Optional[tuple]:
+    url = (env.get("GOOGLE_SHEETS_WEBHOOK_URL") or "").strip()
+    token = (env.get("GOOGLE_SHEETS_WEBHOOK_TOKEN") or "").strip()
+    if url and token and urllib.parse.urlparse(url).scheme == "https":
+        return (url, token)
+    return None
+
+
 def configured(env: Optional[Mapping[str, str]] = None) -> bool:
     env = os.environ if env is None else env
+    if _webhook_config(env):
+        return True
     return bool(
         (env.get("GOOGLE_SHEETS_LEAD_LOG_ID") or "").strip()
         and _credentials_info(env)
@@ -106,14 +129,28 @@ def _access_token(info: Dict[str, Any]) -> str:
     return str(creds.token)
 
 
+class _PostRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Apps Script web apps answer POST with a 302 to a result URL.
+
+    urllib refuses POST redirects by default; follow 301/302/303 as GET
+    (the row append already happened server-side before the redirect).
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if code in (301, 302, 303) and req.get_method() == "POST":
+            return urllib.request.Request(
+                newurl, headers={"User-Agent": _USER_AGENT}, method="GET"
+            )
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def _http_post(url: str, body: bytes, headers: Dict[str, str]) -> int:
     if urllib.parse.urlparse(url).scheme != "https":
-        raise ValueError("Sheets API URL must use https")
+        raise ValueError("Sheets log URL must use https")
     request = urllib.request.Request(url, data=body, headers=headers, method="POST")
+    opener = urllib.request.build_opener(_PostRedirectHandler)
     try:
-        with urllib.request.urlopen(  # nosec B310 - https checked above
-            request, timeout=_HTTP_TIMEOUT
-        ) as response:
+        with opener.open(request, timeout=_HTTP_TIMEOUT) as response:
             return int(response.status)
     except urllib.error.HTTPError as exc:
         return int(exc.code)
@@ -127,6 +164,32 @@ def append_lead_to_sheet(
 ) -> Dict[str, Any]:
     """Append one lead row; returns outcome dict, never raises."""
     env = os.environ if env is None else env
+    webhook = _webhook_config(env)
+    if webhook:
+        url, token = webhook
+        try:
+            # Apps Script cannot read custom headers, so the shared
+            # secret travels in the JSON body; header sent as well.
+            body = json.dumps({"token": token, "row": build_row(record)}).encode(
+                "utf-8"
+            )
+            headers = {
+                "Content-Type": "application/json",
+                "User-Agent": _USER_AGENT,
+                "X-Lead-Log-Token": token,
+            }
+            status = (http_post or _http_post)(url, body, headers)
+            if 200 <= status < 300:
+                return {"sheets_log_status": "sent"}
+            raise RuntimeError(f"Sheets webhook HTTP {status}")
+        except Exception as exc:  # logged, never raised into intake
+            logger.warning(
+                "sheets lead log webhook failed for lead %s: %s: %s",
+                record.get("id"),
+                type(exc).__name__,
+                str(exc)[:300],
+            )
+            return {"sheets_log_status": "failed"}
     sheet_id = (env.get("GOOGLE_SHEETS_LEAD_LOG_ID") or "").strip()
     info = _credentials_info(env)
     if not sheet_id or not info:
