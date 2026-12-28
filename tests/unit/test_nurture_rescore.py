@@ -28,8 +28,7 @@ client = TestClient(app)
 WARM_PAYLOAD = {
     "topic": "Security architecture",
     "query": (
-        "We need governed agent workflows with audit trails and policy "
-        "controls for our platform team this quarter."
+        "We need governed agent workflows with audit trails and policy controls."
     ),
     "context": "FastAPI services today, board deadline already set.",
     "organization": "Acme",

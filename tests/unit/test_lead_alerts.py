@@ -152,7 +152,11 @@ def test_enterprise_intake_queues_and_records_alert_outcome(monkeypatch):
 def test_below_threshold_never_alerts():
     res = client.post(
         "/api/v1/consultations",
-        json={"topic": "performance", "query": "Optimize prompt latency"},
+        json={
+            "topic": "performance",
+            "query": "Optimize prompt latency",
+            "organization": "Acme",
+        },
     )
     assert res.status_code == 201
     assert res.json()["alert_status"] == "not_required"

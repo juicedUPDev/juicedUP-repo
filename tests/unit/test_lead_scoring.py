@@ -41,7 +41,11 @@ def test_enterprise_gate_is_100_not_80():
 
 def test_weak_lead_routes_to_developer_resources():
     result = score_lead(
-        LeadSignals(topic="performance", query="Optimize prompt latency")
+        LeadSignals(
+            topic="performance",
+            query="Optimize prompt latency",
+            organization="Acme",
+        )
     )
     assert result["priority_score"] < 60
     assert result["route_track"] == "developer"

@@ -37,7 +37,7 @@ def test_security_headers_present_on_homepage():
     assert headers["x-frame-options"] == "DENY"
     assert headers["referrer-policy"] == "strict-origin-when-cross-origin"
     assert "camera=()" in headers["permissions-policy"]
-    assert "frame-ancestors 'none'" in headers["content-security-policy-report-only"]
+    assert "frame-ancestors 'none'" in headers["content-security-policy"]
     assert headers["link"] == '<https://ejesse.com/>; rel="canonical"'
     assert headers["content-language"] == "en"
     assert "x-robots-tag" not in headers
