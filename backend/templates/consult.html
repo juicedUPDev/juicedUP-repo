@@ -59,6 +59,7 @@ button{background:#0f6b56;color:#fff;border:0;border-radius:8px;padding:.8rem 1.
 <div class="card"><h2>Build Sprint</h2><p class="price">From $5,000</p><p>Implementation of the agreed system.</p></div>
 <div class="card"><h2>Retainer</h2><p class="price">$12,500/mo</p><p>Ongoing architecture and delivery.</p></div>
 </div>
+<h2>Ask JuiceBot</h2><p class="hint">Live Gemini when configured, labeled demo otherwise. Booking stays on the form below.</p><form id="chat-form"><label for="chat-msg">Question</label><input id="chat-msg" maxlength="500" required><button type="submit">Ask</button><div id="chat-out" role="status"></div></form>
 <h2>Request a consultation</h2>
 <p>Submit a brief to the live intake router (<code>POST /api/v1/consultations</code>) and get an immediate lead-scored recommendation. Nothing is booked or charged by this form; a human reviews every enterprise request before any proposal is sent.</p>
 <form id="consult-form">
@@ -117,6 +118,7 @@ document.getElementById('consult-form').addEventListener('submit', async (e) => 
     out.textContent = (d.card_progress_points ? 'Card progress: +' + d.card_progress_points + ' pts\n' : '') + 'Lead tier: ' + d.lead_tier + ' · Score: ' + d.priority_score + ' pts (enterprise gate: ' + d.enterprise_threshold + ') · Route: ' + d.route_url + '\n\nWhy:\n' + why + '\n\n' + d.recommendation + '\n\nNext step: ' + d.next_step_cta;
   } catch (err) { out.textContent = 'Something went wrong: ' + err.message + '. Email jesse@ejesse.com instead.'; }
 });
+document.getElementById('chat-form').addEventListener('submit', async (e)=>{e.preventDefault();const o=document.getElementById('chat-out');o.textContent='…';try{const r=await fetch('/api/chat/public',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:document.getElementById('chat-msg').value})});const d=await r.json();o.textContent='['+d.mode+'] '+d.reply;}catch(err){o.textContent='Chat unavailable — use the booking form below.';}});
 </script>
 </body>
 </html>
