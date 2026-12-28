@@ -27,12 +27,12 @@ Two fixes:
 
 The repo-wide lint cleanup landed in scoped passes (lead modules,
 tests + `backend/app.py`, intake complexity refactor, final sweep),
-so Lint & Format is expected green and the `needs: lint-and-format`
-gate should no longer skip the test/security jobs — the manual
-workflow edit above is now optional decoupling, not a prerequisite.
-The first PR after the cleanup is the check of record: confirm Lint
-& Format passes and Run Tests / Security Scan actually execute
-instead of showing skipped.
+but the first PR after the cleanup (the docs refresh, 2026-12-28)
+still showed Lint & Format Check **failure** with Run Tests and
+Security Scan **skipped** — so a lint red remains somewhere the
+scoped local sweeps did not reproduce (check the Actions job log
+for the failing step/file), and the manual workflow decoupling
+above is still the reliable way to un-gate tests/security.
 
 ## Expected result
 
