@@ -73,9 +73,9 @@ Canon preserved exactly:
 | Existing enterprise test brief (org + corp email + scale signals) | 105 | enterprise `/consult` |
 | Full enterprise (CTO, 1000+, immediate, 3 signals/24h, $45k/$10k) | 185 | enterprise, gate passed, draft allowed |
 | Org + corporate email, generic brief | 65 | developer warm, morning-priority |
-| Solo freemail, substantive brief | 35 | developer self-serve |
-| No contact, short performance query | 30 | developer self-serve |
-| Disposable email, thin brief | 0 | developer self-serve |
+| Solo freemail, substantive brief (no org/role) | 35 | quarantine (human review) |
+| No contact, short performance query (no org/role) | 30 | quarantine (human review) |
+| Disposable email, thin brief | 0 | quarantine (human review) |
 
 Scoring cost: ~21 µs/lead locally (10k scores ≈ 0.21 s) — no caching needed.
 
@@ -175,5 +175,19 @@ verifies the canon constants in `backend/lead_scoring.py`.
 5. **Data store (done for leads):** Neon Postgres lead store is live
    (above). Remaining Phase-2 work: Signal/ScoreEvent tables and
    pgvector when signal volume justifies it; never a second truth.
-6. **Abuse:** rate-limit public intake per IP/email domain; extend the
-   disposable-domain list from observed abuse only.
+6. **Quarantine / human review (live in code, effective on deploy):**
+   any one risk signal holds the lead in the `quarantine` tier /
+   `human-review` queue with alerts suppressed and no proposal draft:
+   disposable email domain (small conservative list in
+   `backend/lead_scoring.py`), missing organization **and** role, or
+   repeat spam velocity (3+ prior briefs from the same email inside
+   24h, server-observed). Score is unchanged and the pre-quarantine
+   route is preserved on the record (`pre_quarantine_route`,
+   `quarantine_reasons`). Admins list held leads at
+   `GET /api/v1/lead-scoring/quarantine` and decide via
+   `POST /api/v1/leads/{id}/review` (`LEADS_API_KEY`): `approve`
+   restores the pre-quarantine route and fires the enterprise alert
+   if that route is enterprise; `reject` keeps quarantine. The
+   submitter still gets the HustleHack resources door. Remaining
+   abuse work: rate-limit public intake per IP/email domain; extend
+   the disposable-domain list from observed abuse only.

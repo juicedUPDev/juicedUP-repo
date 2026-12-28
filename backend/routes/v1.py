@@ -193,6 +193,13 @@ class ConsultationResponse(BaseModel):
     outcome_note: Optional[str] = None
     outcome_value_usd: Optional[float] = None
     outcome_history: List[Dict[str, Any]] = Field(default_factory=list)
+    quarantine_status: str = "none"
+    quarantine_reasons: List[str] = Field(default_factory=list)
+    quarantine_reason: Optional[str] = None
+    pre_quarantine_route: Optional[Dict[str, Any]] = None
+    review_decision: Optional[str] = None
+    review_note: Optional[str] = None
+    reviewed_at: Optional[str] = None
     next_step_cta: str = (
         "Install `pip install mpl-starter` (MIT) or request a dedicated architecture sprint."
     )
@@ -246,6 +253,52 @@ class LeadOutcomeResponse(BaseModel):
     outcome_note: Optional[str] = None
     outcome_value_usd: Optional[float] = None
     outcome_history: List[Dict[str, Any]] = Field(default_factory=list)
+    persisted_to: List[str] = Field(default_factory=list)
+
+
+REVIEW_DECISIONS = frozenset({"approve", "reject"})
+
+
+class LeadReviewRequest(BaseModel):
+    """Human-review decision on a quarantined lead (admin-only).
+
+    ``approve`` restores the pre-quarantine route (firing the
+    enterprise alert if that route is enterprise); ``reject`` keeps
+    the lead quarantined with alerts suppressed.
+    """
+
+    decision: str
+    note: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("decision")
+    @classmethod
+    def validate_decision(cls, value: str) -> str:
+        cleaned = (value or "").strip().lower()
+        if cleaned not in REVIEW_DECISIONS:
+            raise ValueError("decision must be one of: approve, reject")
+        return cleaned
+
+    @field_validator("note")
+    @classmethod
+    def validate_note(cls, value: Optional[str]) -> Optional[str]:
+        cleaned = (value or "").strip()
+        return cleaned or None
+
+
+class LeadReviewResponse(BaseModel):
+    """Review result; persisted_to names the stores written."""
+
+    lead_id: str
+    quarantine_status: str
+    quarantine_reasons: List[str] = Field(default_factory=list)
+    review_decision: str
+    review_note: Optional[str] = None
+    reviewed_at: str
+    lead_tier: str
+    route_band: str
+    route_url: str
+    escalation_queue: str
+    alert_status: str
     persisted_to: List[str] = Field(default_factory=list)
 
 
@@ -538,6 +591,8 @@ def _enterprise_alert_required(
     re-alerts; a failed/not-configured prior alert does not, so a
     repeat brief can still surface the lead.
     """
+    if scoring.get("quarantine_status") == "quarantined":
+        return False
     if scoring["route_band"] != "enterprise":
         return False
     for record in priors:
@@ -585,6 +640,20 @@ _OUTCOME_KEYS = (
     "outcome_value_usd",
     "outcome_history",
 )
+_REVIEW_KEYS = (
+    "quarantine_status",
+    "review_decision",
+    "review_note",
+    "reviewed_at",
+    "lead_tier",
+    "route_track",
+    "route_band",
+    "route_url",
+    "escalation_queue",
+    "next_step_cta",
+    "proposal_draft_allowed",
+    "alert_status",
+)
 _MERGED_READ_CAP = 1000
 
 
@@ -603,6 +672,7 @@ def _merge_consultation_copies(copies: List[Dict[str, Any]]) -> Dict[str, Any]:
     merged: Dict[str, Any] = {}
     terminal: Dict[str, Any] = {}
     latest_outcome: Dict[str, Any] = {}
+    latest_review: Dict[str, Any] = {}
     for copy in copies:
         if not copy:
             continue
@@ -615,8 +685,15 @@ def _merge_consultation_copies(copies: List[Dict[str, Any]]) -> Dict[str, Any]:
             latest_outcome.get("outcome_at") or ""
         ):
             latest_outcome = {key: copy[key] for key in _OUTCOME_KEYS if key in copy}
+        # Newest human-review decision wins, so a stale quarantined
+        # copy cannot resurrect quarantine after an approve/reject.
+        if str(copy.get("reviewed_at") or "") > str(
+            latest_review.get("reviewed_at") or ""
+        ):
+            latest_review = {key: copy[key] for key in _REVIEW_KEYS if key in copy}
     merged.update(terminal)
     merged.update(latest_outcome)
+    merged.update(latest_review)
     return merged
 
 
@@ -688,6 +765,35 @@ def _record_lead_outcome(
     if not persisted:
         # Lead was read from a store that now refuses the write; keep
         # the outcome discoverable in memory rather than dropping it.
+        _evict_bounded(CONSULTATIONS, SEED_CONSULTATION_IDS)
+        CONSULTATIONS[record["id"]] = {**record, **fields}
+        persisted.append("memory")
+    return persisted
+
+
+def _persist_lead_fields(
+    record: Dict[str, Any], fields: Dict[str, Any]
+) -> List[str]:
+    """Write latest fields onto every store copy; return stores written."""
+    persisted: List[str] = []
+    if record["id"] in CONSULTATIONS:
+        CONSULTATIONS[record["id"]].update(fields)
+        persisted.append("memory")
+    if lead_store.configured():
+        try:
+            lead_store.update_record_fields(record, fields)
+            persisted.append("postgres")
+        except Exception as exc:
+            _log_store_fallback("persist_lead_fields", exc)
+    try:
+        service = FirestoreService("consultations")
+        existing = service.get(record["id"])
+        if existing is not None:
+            service.create(record["id"], {**existing, **fields, "mode": "firestore"})
+            persisted.append("firestore")
+    except Exception:  # Firestore off: other stores already written
+        pass
+    if not persisted:
         _evict_bounded(CONSULTATIONS, SEED_CONSULTATION_IDS)
         CONSULTATIONS[record["id"]] = {**record, **fields}
         persisted.append("memory")
@@ -1029,9 +1135,13 @@ async def create_consultation(
             "queued"
             if alert_required
             else (
-                "already_alerted"
-                if scoring["route_band"] == "enterprise"
-                else "not_required"
+                "quarantined"
+                if scoring.get("quarantine_status") == "quarantined"
+                else (
+                    "already_alerted"
+                    if scoring["route_band"] == "enterprise"
+                    else "not_required"
+                )
             )
         ),
         "alert_channels": [],
@@ -1284,6 +1394,141 @@ async def lead_outcome_summary(
         "win_rate": (counts["won"] / decided) if decided else None,
         "won_value_usd": won_value,
         "leads_scanned": len(records),
+    }
+
+
+@v1_router.get(
+    "/lead-scoring/quarantine",
+    status_code=status.HTTP_200_OK,
+    summary="Quarantine human-review queue (admin)",
+    description=(
+        "Admin-only (LEADS_API_KEY): leads held in quarantine "
+        "(disposable email, missing org+role, repeat spam velocity) "
+        "awaiting approve/reject. Alerts are suppressed while held."
+    ),
+)
+async def list_quarantined_leads(
+    limit: int = Query(50, ge=1, le=100, description="Max leads to return"),
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    authorization: Optional[str] = Header(default=None),
+):
+    """List leads awaiting a human-review decision."""
+    _require_leads_admin(x_api_key, authorization)
+    held = [
+        record
+        for record in await asyncio.to_thread(_list_consultations, skip=0, limit=1000)
+        if record.get("quarantine_status") == "quarantined"
+    ][:limit]
+    return {
+        "total": len(held),
+        "data": [
+            {
+                "lead_id": r.get("id"),
+                "created_at": r.get("created_at"),
+                "priority_score": r.get("priority_score"),
+                "organization": r.get("organization"),
+                "contact_email": r.get("contact_email"),
+                "role": r.get("role"),
+                "topic": r.get("topic"),
+                "quarantine_reasons": r.get("quarantine_reasons", []),
+                "quarantine_reason": r.get("quarantine_reason"),
+                "pre_quarantine_route": r.get("pre_quarantine_route"),
+                "alert_status": r.get("alert_status", "unknown"),
+            }
+            for r in held
+        ],
+    }
+
+
+@v1_router.post(
+    "/leads/{lead_id}/review",
+    status_code=status.HTTP_200_OK,
+    response_model=LeadReviewResponse,
+    summary="Approve/reject a quarantined lead (admin)",
+    description=(
+        "Admin-only (LEADS_API_KEY): approve restores the "
+        "pre-quarantine route and fires the enterprise alert if "
+        "that route is enterprise; reject keeps the lead "
+        "quarantined with alerts suppressed."
+    ),
+)
+async def review_quarantined_lead(
+    lead_id: str,
+    request: LeadReviewRequest,
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    authorization: Optional[str] = Header(default=None),
+):
+    """Record Juice's approve/reject call on a quarantined lead."""
+    _require_leads_admin(x_api_key, authorization)
+    if not lead_id.startswith("c_"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid lead ID format",
+        )
+    record = await asyncio.to_thread(_get_consultation_by_id, lead_id)
+    if record is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Lead '{lead_id}' not found",
+        )
+    if record.get("quarantine_status") != "quarantined":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Lead is not quarantined; nothing to review.",
+        )
+    reviewed_at = _utc_now_iso()
+    fields: Dict[str, Any] = {
+        "review_decision": request.decision,
+        "review_note": request.note,
+        "reviewed_at": reviewed_at,
+    }
+    alert_after = False
+    if request.decision == "approve":
+        restored = record.get("pre_quarantine_route") or {}
+        fields.update(
+            {
+                "quarantine_status": "approved",
+                "lead_tier": restored.get("lead_tier", "self-serve-starter"),
+                "route_track": restored.get("route_track", "developer"),
+                "route_band": restored.get("route_band", "self-serve"),
+                "route_url": restored.get("route_url", "/hustlehack/resources"),
+                "escalation_queue": restored.get("escalation_queue", "none"),
+                "next_step_cta": restored.get("next_step_cta", ""),
+            }
+        )
+        if fields["route_band"] == "enterprise":
+            fields["alert_status"] = "queued"
+            alert_after = True
+        else:
+            fields["alert_status"] = "not_required"
+    else:
+        fields.update(
+            {"quarantine_status": "rejected", "alert_status": "quarantined"}
+        )
+    persisted = await asyncio.to_thread(_persist_lead_fields, record, fields)
+    if alert_after:
+        # Human approved an enterprise lead: fire the suppressed
+        # alert now, off the request path like intake alerts.
+        threading.Thread(
+            target=_dispatch_enterprise_alert,
+            args=({**record, **fields},),
+            daemon=True,
+        ).start()
+    return {
+        "lead_id": lead_id,
+        "quarantine_status": fields["quarantine_status"],
+        "quarantine_reasons": record.get("quarantine_reasons", []),
+        "review_decision": request.decision,
+        "review_note": request.note,
+        "reviewed_at": reviewed_at,
+        "lead_tier": fields.get("lead_tier", record.get("lead_tier", "quarantine")),
+        "route_band": fields.get("route_band", record.get("route_band", "quarantine")),
+        "route_url": fields.get("route_url", record.get("route_url", "")),
+        "escalation_queue": fields.get(
+            "escalation_queue", record.get("escalation_queue", "human-review")
+        ),
+        "alert_status": fields["alert_status"],
+        "persisted_to": persisted,
     }
 
 

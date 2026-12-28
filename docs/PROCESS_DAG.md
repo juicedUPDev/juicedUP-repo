@@ -39,7 +39,13 @@ recording is live in code (effective on deploy): Juice manually records
 `won` / `lost` / `override` per lead via admin
 `POST /api/v1/leads/{id}/outcome` (`LEADS_API_KEY`), append-only in Neon
 `lead_outcomes` with latest fields on the lead record. No automatic
-Learn tuning from outcomes yet.
+Learn tuning from outcomes yet. Quarantine / human review is live in
+code (effective on deploy): disposable email, missing organization
+and role, or repeat spam velocity (3+ priors/24h) holds a lead in
+the `quarantine` tier with alerts suppressed; admin approve restores
+the pre-quarantine route (and enterprise alert), reject keeps it
+held. Approval revise/reject loops for proposal drafts remain
+Planned.
 
 ```mermaid
 flowchart LR
@@ -71,7 +77,11 @@ flowchart LR
   A --> D
   B --> D
   D --> E
-  E --> F
+  E --> Q{Risk signal?<br/>disposable / no org+role<br/>spam velocity}
+  Q -- yes --> QR[Quarantine<br/>human-review queue<br/>no alerts]
+  QR -- admin approve --> F
+  QR -- admin reject --> QR
+  Q -- no --> F
   F -- ">=100" --> G
   F -- "60-99" --> W
   F -- "<60" --> S
@@ -95,7 +105,7 @@ flowchart LR
   classDef store fill:#CFF5DD,stroke:#1FC16B,color:#12131A
   class A demand
   class B,H,W,S,R qualify
-  class D,E,F,G,I,J,K,L,M,O,OC convert
+  class D,E,F,G,I,J,K,L,M,O,OC,Q,QR convert
   class N store
 ```
 
@@ -105,8 +115,8 @@ These nodes are design intent from the ecosystem blueprint / Phase 2 list in
 [docs/LEAD_SCORING.md](LEAD_SCORING.md). They are **not** in production:
 HustleHack card-progress signals feeding re-score (email-matched return
 briefs are Live, above), Learn / scoring-weight tuning from outcomes,
-quarantine state for spam/junk (today only a disposable-email risk rule),
-human-review manual/nurture/reject branches, approval revise/reject loops,
+human-review manual/nurture branches beyond quarantine approve/reject,
+approval revise/reject loops for proposal drafts,
 and any report reading leads from Neon. (Manual won/lost/override
 recording moved to Live above; Learn tuning from it has not.)
 
@@ -116,9 +126,8 @@ flowchart LR
   Nurture -- planned signal --> E[Score lead]
   Review[Human review] --> Manual[Manual proposal]
   Review --> Nurture
-  Review --> Quarantine[Quarantine<br/>spam / junk]
   Approval{Approval} -- revise --> Draft[Proposal draft]
-  Approval -- reject --> Quarantine
+  Approval -- reject --> Draft
   Outcome[Recorded outcomes<br/>won / lost / override - Live] --> Learn[Learn<br/>tune scoring weights]
   Learn -.-> E
 ```
