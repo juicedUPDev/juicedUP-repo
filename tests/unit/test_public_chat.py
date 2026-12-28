@@ -40,9 +40,7 @@ def test_timeout_falls_back_demo(monkeypatch):
             time.sleep(0.2)
             return SimpleNamespace(text="late")
 
-    fake = SimpleNamespace(
-        Client=lambda api_key: SimpleNamespace(models=SlowModels())
-    )
+    fake = SimpleNamespace(Client=lambda api_key: SimpleNamespace(models=SlowModels()))
     types = SimpleNamespace(GenerateContentConfig=lambda **kw: kw)
     monkeypatch.setattr(chat, "_get_gemini_api_key", lambda: "test-key")
     monkeypatch.setattr(chat, "_load_genai", lambda: (fake, types))
