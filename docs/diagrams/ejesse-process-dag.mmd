@@ -49,11 +49,12 @@ flowchart LR
   M --> N
   L --> OC[Outcome won / lost / override<br/>manual admin recording]
   OC --> N
+  OC --> LR[Learn report<br/>report-only suggestions<br/>no auto-tuning]
   classDef demand fill:#FFE156,stroke:#12131A,color:#12131A
   classDef qualify fill:#BFE3FF,stroke:#12131A,color:#12131A
   classDef convert fill:#FFD9C7,stroke:#FF5C1A,color:#12131A
   classDef store fill:#CFF5DD,stroke:#1FC16B,color:#12131A
   class A demand
   class B,H,W,S,R qualify
-  class D,E,F,G,I,J,K,L,M,O,OC,Q,QR convert
+  class D,E,F,G,I,J,K,L,M,O,OC,Q,QR,LR convert
   class N store

@@ -38,8 +38,11 @@ crossing to >=100. Card-progress signals remain Planned. Outcome
 recording is live in code (effective on deploy): Juice manually records
 `won` / `lost` / `override` per lead via admin
 `POST /api/v1/leads/{id}/outcome` (`LEADS_API_KEY`), append-only in Neon
-`lead_outcomes` with latest fields on the lead record. No automatic
-Learn tuning from outcomes yet. Quarantine / human review is live in
+`lead_outcomes` with latest fields on the lead record. Learn feedback v1 is live in code (effective on deploy): admin
+`GET /api/v1/lead-scoring/learn-report` aggregates outcomes by
+tier / score band / route with override rate and report-only
+weight suggestions; automatic tuning from outcomes is still
+Planned. Quarantine / human review is live in
 code (effective on deploy): disposable email, missing organization
 and role, or repeat spam velocity (3+ priors/24h) holds a lead in
 the `quarantine` tier with alerts suppressed; admin approve restores
@@ -99,13 +102,14 @@ flowchart LR
   M --> N
   L --> OC[Outcome won / lost / override<br/>manual admin recording]
   OC --> N
+  OC --> LR[Learn report<br/>report-only suggestions<br/>no auto-tuning]
   classDef demand fill:#FFE156,stroke:#12131A,color:#12131A
   classDef qualify fill:#BFE3FF,stroke:#12131A,color:#12131A
   classDef convert fill:#FFD9C7,stroke:#FF5C1A,color:#12131A
   classDef store fill:#CFF5DD,stroke:#1FC16B,color:#12131A
   class A demand
   class B,H,W,S,R qualify
-  class D,E,F,G,I,J,K,L,M,O,OC,Q,QR convert
+  class D,E,F,G,I,J,K,L,M,O,OC,Q,QR,LR convert
   class N store
 ```
 
@@ -114,11 +118,13 @@ flowchart LR
 These nodes are design intent from the ecosystem blueprint / Phase 2 list in
 [docs/LEAD_SCORING.md](LEAD_SCORING.md). They are **not** in production:
 HustleHack card-progress signals feeding re-score (email-matched return
-briefs are Live, above), Learn / scoring-weight tuning from outcomes,
+briefs are Live, above), automatic Learn / scoring-weight tuning
+from outcomes (the report-only Learn report is Live, above),
 human-review manual/nurture branches beyond quarantine approve/reject,
 approval revise/reject loops for proposal drafts,
 and any report reading leads from Neon. (Manual won/lost/override
-recording moved to Live above; Learn tuning from it has not.)
+recording and the report-only Learn report moved to Live above;
+automatic Learn tuning from it has not.)
 
 ```mermaid
 flowchart LR
@@ -128,6 +134,6 @@ flowchart LR
   Review --> Nurture
   Approval{Approval} -- revise --> Draft[Proposal draft]
   Approval -- reject --> Draft
-  Outcome[Recorded outcomes<br/>won / lost / override - Live] --> Learn[Learn<br/>tune scoring weights]
+  Outcome[Recorded outcomes<br/>won / lost / override - Live] --> Learn[Learn auto-tuning<br/>report-only report is Live]
   Learn -.-> E
 ```

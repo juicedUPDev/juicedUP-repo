@@ -168,8 +168,15 @@ verifies the canon constants in `backend/lead_scoring.py`.
    `outcome_history`, last 20) merge onto the lead record and show in
    admin read-back. `GET /api/v1/lead-scoring/outcomes` (admin)
    summarizes counts, win rate, and won value. Recording is manual
-   and effective once deployed; tuning rule weights from outcomes
-   (Learn) is still Planned. Re-score is free (pure function).
+   and effective once deployed. Learn feedback v1 is live in code
+   (effective on deploy): `GET /api/v1/lead-scoring/learn-report`
+   (admin) aggregates latest outcomes by tier, score band
+   (0-59 / 60-99 / 100-149 / 150+), and route, with override rate
+   and suggested scoring-weight adjustments gated on minimum
+   samples (5 decided per segment, 10 overall). It is report-only:
+   `auto_tuning` is always false and no suggestion is ever
+   auto-applied; Juice decides and edits weights by hand. Automatic
+   tuning remains Planned. Re-score is free (pure function).
 4. **Proposal drafting:** only behind `proposal_draft_allowed`, draft-only,
    human approval recorded before any send.
 5. **Data store (done for leads):** Neon Postgres lead store is live
