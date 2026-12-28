@@ -116,6 +116,7 @@ bandit -r backend/ src/ scripts/ -ll
 - [Lead Scoring Canon](docs/LEAD_SCORING.md)
 - [Configuration](docs/CONFIGURATION.md)
 - [CI Tests — why they were skipped](docs/CI_TESTS.md)
+- [Release Notes — 2026-12-28](docs/RELEASE_2026-12-28.md)
 - [HustleHack Mindmap](docs/HUSTLEHACK_MINDMAP.md)
 - [Inference Router Scaling](docs/inference-router-scaling.md)
 - [Release & Rollback Runbook](docs/ROLLBACK.md)
