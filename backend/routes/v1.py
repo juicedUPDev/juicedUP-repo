@@ -22,6 +22,12 @@ try:
     from backend.config import FirestoreService
     from backend.lead_alerts import configured_channels, dispatch_alert
     from backend.lead_learn import build_learn_report
+    from backend.lead_proposals import (
+        apply_draft_decision,
+        build_proposal_draft,
+        draft_eligible,
+        draft_fields,
+    )
     from backend.lead_scoring import (
         LeadSignals,
         normalize_card_ids,
@@ -35,6 +41,12 @@ except ImportError:  # pragma: no cover - flat backend/ import layout
     from config import FirestoreService
     from lead_alerts import configured_channels, dispatch_alert
     from lead_learn import build_learn_report
+    from lead_proposals import (
+        apply_draft_decision,
+        build_proposal_draft,
+        draft_eligible,
+        draft_fields,
+    )
     from lead_scoring import (
         LeadSignals,
         normalize_card_ids,
@@ -234,6 +246,8 @@ class ConsultationResponse(BaseModel):
     card_ids: List[str] = Field(default_factory=list)
     card_progress_points: int = 0
     card_progress_points_cap: int = 15
+    proposal_draft_status: Optional[str] = None
+    proposal_draft_version: Optional[int] = None
     review_decision: Optional[str] = None
     review_note: Optional[str] = None
     reviewed_at: Optional[str] = None
@@ -336,6 +350,51 @@ class LeadReviewResponse(BaseModel):
     route_url: str
     escalation_queue: str
     alert_status: str
+    persisted_to: List[str] = Field(default_factory=list)
+
+
+DRAFT_DECISIONS = frozenset({"approve", "revise", "reject"})
+
+
+class ProposalDraftDecisionRequest(BaseModel):
+    """Juice's call on a proposal draft (admin-only, zero-trust).
+
+    ``approve`` only marks the draft ``approved_to_send`` -- nothing
+    is sent outbound; Juice sends manually. ``revise`` regenerates
+    the draft with the note folded in (note required). ``reject``
+    closes the draft. Revise is allowed from any state.
+    """
+
+    decision: str
+    note: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("decision")
+    @classmethod
+    def validate_decision(cls, value: str) -> str:
+        cleaned = (value or "").strip().lower()
+        if cleaned not in DRAFT_DECISIONS:
+            raise ValueError("decision must be one of: approve, reject, revise")
+        return cleaned
+
+    @field_validator("note")
+    @classmethod
+    def validate_note(cls, value: Optional[str]) -> Optional[str]:
+        cleaned = (value or "").strip()
+        return cleaned or None
+
+
+class ProposalDraftResponse(BaseModel):
+    """Draft read-back / decision result (admin-only).
+
+    ``outbound_sent`` is always False: approval marks the draft for
+    Juice to send manually, it never triggers a send.
+    """
+
+    lead_id: str
+    proposal_draft: Dict[str, Any]
+    proposal_draft_status: str
+    proposal_draft_version: int
+    outbound_sent: bool = False
     persisted_to: List[str] = Field(default_factory=list)
 
 
@@ -711,6 +770,12 @@ _REVIEW_KEYS = (
     "proposal_draft_allowed",
     "alert_status",
 )
+_PROPOSAL_KEYS = (
+    "proposal_draft",
+    "proposal_draft_status",
+    "proposal_draft_version",
+    "proposal_draft_updated_at",
+)
 _MERGED_READ_CAP = 1000
 
 
@@ -730,6 +795,7 @@ def _merge_consultation_copies(copies: List[Dict[str, Any]]) -> Dict[str, Any]:
     terminal: Dict[str, Any] = {}
     latest_outcome: Dict[str, Any] = {}
     latest_review: Dict[str, Any] = {}
+    latest_proposal: Dict[str, Any] = {}
     for copy in copies:
         if not copy:
             continue
@@ -748,9 +814,18 @@ def _merge_consultation_copies(copies: List[Dict[str, Any]]) -> Dict[str, Any]:
             latest_review.get("reviewed_at") or ""
         ):
             latest_review = {key: copy[key] for key in _REVIEW_KEYS if key in copy}
+        # Newest draft-loop state wins, so a stale copy cannot
+        # resurrect a superseded draft version or decision.
+        if str(copy.get("proposal_draft_updated_at") or "") > str(
+            latest_proposal.get("proposal_draft_updated_at") or ""
+        ):
+            latest_proposal = {
+                key: copy[key] for key in _PROPOSAL_KEYS if key in copy
+            }
     merged.update(terminal)
     merged.update(latest_outcome)
     merged.update(latest_review)
+    merged.update(latest_proposal)
     return merged
 
 
@@ -822,6 +897,41 @@ def _record_lead_outcome(
     if not persisted:
         # Lead was read from a store that now refuses the write; keep
         # the outcome discoverable in memory rather than dropping it.
+        _evict_bounded(CONSULTATIONS, SEED_CONSULTATION_IDS)
+        CONSULTATIONS[record["id"]] = {**record, **fields}
+        persisted.append("memory")
+    return persisted
+
+
+def _record_proposal_event(
+    record: Dict[str, Any], event: Dict[str, Any], fields: Dict[str, Any]
+) -> List[str]:
+    """Write one draft-loop event to every configured store.
+
+    Postgres gets the append-only ``proposal_draft_events`` row plus
+    latest draft fields on the consultation record; Firestore/memory
+    copies get the latest fields. Returns stores actually written.
+    Recording an approval sends nothing outbound.
+    """
+    persisted: List[str] = []
+    if record["id"] in CONSULTATIONS:
+        CONSULTATIONS[record["id"]].update(fields)
+        persisted.append("memory")
+    if lead_store.configured():
+        try:
+            lead_store.record_proposal_event(record["id"], event, fields)
+            persisted.append("postgres")
+        except Exception as exc:
+            _log_store_fallback("record_proposal_event", exc)
+    try:
+        service = FirestoreService("consultations")
+        existing = service.get(record["id"])
+        if existing is not None:
+            service.create(record["id"], {**existing, **fields, "mode": "firestore"})
+            persisted.append("firestore")
+    except Exception:  # Firestore off: other stores already written
+        pass
+    if not persisted:
         _evict_bounded(CONSULTATIONS, SEED_CONSULTATION_IDS)
         CONSULTATIONS[record["id"]] = {**record, **fields}
         persisted.append("memory")
@@ -1209,6 +1319,13 @@ async def create_consultation(
         "alert_detail": None,
         "sheets_log_status": sheets_initial_status(),
     }
+    # Proposal draft loop: >=100-pt enterprise leads clearing the
+    # 4.50x gate get a draft-only record awaiting Juice's
+    # approve/revise/reject. Nothing is sent outbound, ever.
+    if draft_eligible(consultation):
+        consultation.update(
+            draft_fields(build_proposal_draft(consultation, created_at))
+        )
     stored, created = await _accept_consultation(consultation, fingerprint)
     if not created:
         return stored  # replay: original record, never re-alert
@@ -1587,6 +1704,19 @@ async def review_quarantined_lead(
         fields.update(
             {"quarantine_status": "rejected", "alert_status": "quarantined"}
         )
+    if (
+        request.decision == "approve"
+        and not record.get("proposal_draft")
+        and draft_eligible({**record, **fields})
+    ):
+        # Human approved an enterprise lead clearing the 4.50x
+        # gate: create its draft-only proposal record now.
+        fields["proposal_draft_allowed"] = True
+        fields.update(
+            draft_fields(
+                build_proposal_draft({**record, **fields}, reviewed_at)
+            )
+        )
     persisted = await asyncio.to_thread(_persist_lead_fields, record, fields)
     if alert_after:
         # Human approved an enterprise lead: fire the suppressed
@@ -1610,6 +1740,130 @@ async def review_quarantined_lead(
             "escalation_queue", record.get("escalation_queue", "human-review")
         ),
         "alert_status": fields["alert_status"],
+        "persisted_to": persisted,
+    }
+
+
+@v1_router.get(
+    "/leads/{lead_id}/proposal-draft",
+    status_code=status.HTTP_200_OK,
+    response_model=ProposalDraftResponse,
+    summary="Read proposal draft (admin, draft-only)",
+    description=(
+        "Admin-only (LEADS_API_KEY): the draft-only proposal record "
+        "for a >=100-pt enterprise lead that cleared the 4.50x "
+        "multiplier gate, with version and decision history. "
+        "Reading or approving a draft never sends anything outbound."
+    ),
+)
+async def get_proposal_draft(
+    lead_id: str,
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    authorization: Optional[str] = Header(default=None),
+):
+    """Read Juice's pending/approved/rejected draft for one lead."""
+    _require_leads_admin(x_api_key, authorization)
+    if not lead_id.startswith("c_"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid lead ID format",
+        )
+    record = await asyncio.to_thread(_get_consultation_by_id, lead_id)
+    if record is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Lead '{lead_id}' not found",
+        )
+    draft = record.get("proposal_draft")
+    if not draft:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=(
+                "No proposal draft for this lead: drafts are created "
+                "only for >=100-pt enterprise leads clearing the "
+                "4.50x multiplier gate, outside quarantine."
+            ),
+        )
+    return {
+        "lead_id": lead_id,
+        "proposal_draft": draft,
+        "proposal_draft_status": draft.get("status"),
+        "proposal_draft_version": draft.get("version"),
+        "outbound_sent": False,
+        "persisted_to": [],
+    }
+
+
+@v1_router.post(
+    "/leads/{lead_id}/proposal-draft/decision",
+    status_code=status.HTTP_200_OK,
+    response_model=ProposalDraftResponse,
+    summary="Approve/revise/reject proposal draft (admin)",
+    description=(
+        "Admin-only (LEADS_API_KEY), zero-trust: approve only marks "
+        "the draft approved_to_send for Juice to send manually -- "
+        "no outbound send happens here. Revise (note required) "
+        "regenerates the draft as a new version and returns it to "
+        "pending_approval; reject closes it. Approve/reject require "
+        "pending_approval (409 otherwise)."
+    ),
+)
+async def decide_proposal_draft(
+    lead_id: str,
+    request: ProposalDraftDecisionRequest,
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    authorization: Optional[str] = Header(default=None),
+):
+    """Record Juice's approve/revise/reject call on one draft."""
+    _require_leads_admin(x_api_key, authorization)
+    if not lead_id.startswith("c_"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid lead ID format",
+        )
+    record = await asyncio.to_thread(_get_consultation_by_id, lead_id)
+    if record is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Lead '{lead_id}' not found",
+        )
+    draft = record.get("proposal_draft")
+    if not draft:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No proposal draft for this lead.",
+        )
+    decided_at = _utc_now_iso()
+    try:
+        updated = apply_draft_decision(
+            record, draft, request.decision, request.note, decided_at
+        )
+    except ValueError as exc:
+        detail = str(exc)
+        code = (
+            status.HTTP_422_UNPROCESSABLE_ENTITY
+            if "requires a note" in detail
+            else status.HTTP_409_CONFLICT
+        )
+        raise HTTPException(status_code=code, detail=detail)
+    fields = draft_fields(updated)
+    event = {
+        "action": request.decision,
+        "version": updated["version"],
+        "note": request.note,
+        "recorded_at": decided_at,
+        "status": updated["status"],
+        "outbound_sent": False,
+    }
+    persisted = await asyncio.to_thread(
+        _record_proposal_event, record, event, fields
+    )
+    return {
+        "lead_id": lead_id,
+        "proposal_draft": updated,
+        "proposal_draft_status": updated["status"],
+        "proposal_draft_version": updated["version"],
+        "outbound_sent": False,
         "persisted_to": persisted,
     }
 

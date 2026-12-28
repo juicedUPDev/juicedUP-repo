@@ -15,9 +15,9 @@ flowchart LR
     F{Score >= 100?}
     G[Enterprise B2B track<br/>/consult + b2b-escalation]
     I{Value >= 4.50x?}
-    J[Proposal draft allowed<br/>draft only]
+    J[Proposal draft record<br/>pending_approval - versioned]
     K[No auto-draft<br/>human review]
-    L[Zero-trust approval<br/>Juice approves outbound]
+    L[Zero-trust approval loop<br/>approve / revise / reject<br/>approve never sends]
     M[Alerts >=100 only<br/>Resend alerts@ejesse.com<br/>+ IFTTT push]
     O[Consult $250/hr - Audit $2,500<br/>Build from $5,000<br/>Retainer $12,500/mo]
   end
@@ -44,7 +44,8 @@ flowchart LR
   I -- yes --> J
   I -- no --> K
   J --> L
-  L --> O
+  L -- revise --> J
+  L -- approve marks only --> O
   E --> N
   M --> N
   L --> OC[Outcome won / lost / override<br/>manual admin recording]

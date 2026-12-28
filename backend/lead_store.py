@@ -321,6 +321,69 @@ def record_outcome(lead_id: str, event: Dict[str, Any], fields: Dict[str, Any]) 
     return row is not None
 
 
+_CREATE_PROPOSAL_EVENTS_TABLE = """
+CREATE TABLE IF NOT EXISTS proposal_draft_events (
+    id BIGSERIAL PRIMARY KEY,
+    lead_id TEXT NOT NULL,
+    recorded_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    action TEXT NOT NULL,
+    event JSONB NOT NULL
+)
+"""
+
+_PROPOSAL_EVENTS_READY = False
+
+
+def _ensure_proposal_events_table(conn) -> None:
+    global _PROPOSAL_EVENTS_READY
+    _ensure_table(conn)
+    if not _PROPOSAL_EVENTS_READY:
+        conn.execute(_CREATE_PROPOSAL_EVENTS_TABLE)
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS proposal_draft_events_lead_id_idx "
+            "ON proposal_draft_events (lead_id, recorded_at DESC)"
+        )
+        _PROPOSAL_EVENTS_READY = True
+
+
+def record_proposal_event(
+    lead_id: str, event: Dict[str, Any], fields: Dict[str, Any]
+) -> bool:
+    """Append one draft-loop event and merge latest fields onto the lead.
+
+    Append-only ``proposal_draft_events`` rows are the audit trail
+    (created/approve/revise/reject); the draft itself plus headline
+    status/version fields merge into the consultation record JSONB.
+    Draft-only: recording an approval sends nothing outbound.
+    Returns True when a consultation row existed to update.
+    """
+    with _session() as conn:
+        _ensure_proposal_events_table(conn)
+        conn.execute(
+            """
+            INSERT INTO proposal_draft_events
+                (lead_id, recorded_at, action, event)
+            VALUES (%s, %s, %s, %s::jsonb)
+            """,
+            (
+                lead_id,
+                event.get("recorded_at"),
+                event.get("action"),
+                json.dumps(event, default=str),
+            ),
+        )
+        row = conn.execute(
+            """
+            UPDATE consultations
+            SET record = record || %s::jsonb
+            WHERE id = %s
+            RETURNING id
+            """,
+            (json.dumps(fields, default=str), lead_id),
+        ).fetchone()
+    return row is not None
+
+
 def list_outcomes(lead_id: str, limit: int = 50) -> List[Dict[str, Any]]:
     """Outcome events for one lead, newest first."""
     with _session() as conn:
