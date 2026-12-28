@@ -1,0 +1,125 @@
+# Headless Short-Form Canvas Engine — Spec
+
+Status: **design spec, 2026-12-28.** The engine described here is **Planned**.
+The proof pieces it builds on are **Live** on ejesse.com and are labeled as
+such below. Nothing in this document claims a render farm, client metrics,
+or automated posting.
+
+One line: **scene spec in → frames rendered without a human in an editor →
+gated publish out.** A render is a lead, not a post, until it clears the gate.
+
+Related: [Process DAG — Live vs Planned](PROCESS_DAG.md) ·
+[Lead Scoring Canon](LEAD_SCORING.md) ·
+live proof surface: [/genai-stack-architect](https://ejesse.com/genai-stack-architect) ·
+[/process](https://ejesse.com/process)
+
+## Why this shape
+
+Short-form video normally needs a human dragging clips in an editor. The
+canvas engine removes the editor, not the judgment: a declarative scene spec
+defines the board, copy, timing, and safe zones; a headless renderer produces
+vertical frames plus a caption track; a safety gate checks claims, rights,
+and brand before anything external happens. That is the same architecture as
+the lead pipeline — score it, gate it, hold anything external for a human —
+applied to renders instead of leads.
+
+## Live today (proof pieces, verified in production)
+
+These shipped on ejesse.com and are the substrate the engine would reuse.
+They are not, by themselves, a canvas engine.
+
+| Piece | State | Evidence |
+|---|---|---|
+| Phone-light board assets | Live | GenAI/PTOAI gallery boards serve WebP srcset (640/1024/2048w, JPG fallback), PR #148, prod `9078419`; ~1.48 MB of JPG → ~138 KB at phone width |
+| Static shell, no runtime CSS | Live | Static CSS replaced the 106 KB Tailwind runtime on `/genai-stack-architect`, PR #124 |
+| Offline-tolerant shell | Live | Service worker + `/offline` fallback, PR #134; API/admin/health never cached |
+| Gate before external action | Live (for leads) | Lead scoring bands, 4.50x proposal gate, quarantine/human review, zero-trust draft approval — see [LEAD_SCORING.md](LEAD_SCORING.md) and [/process](https://ejesse.com/process) |
+| Durable append-only record | Live (for leads) | Neon Postgres lead store, `mode: "postgres"` verified in production since 2026-12-26 |
+| Enforcing CSP + nonces | Live | Sitewide enforcing Content-Security-Policy (report-only only `/docs`, `/redoc`, `/static/agentic/*`), PR #127 |
+
+## Planned (not built, not live)
+
+- Scene-spec schema and validator (below is the proposed contract).
+- Headless frame renderer (no editor, no human in the render loop).
+- Caption-track generation from scene copy.
+- Render safety gate: claims, rights, and brand checks before publish.
+- Publish adapters to any platform. **No automated posting exists.**
+- Render/publish decision log (append-only, modeled on the lead store).
+- Any public page describing the engine as a product. Until the renderer
+  and gate exist and are verified, public copy must label this Planned,
+  per the Live/Planned rule on [/process](https://ejesse.com/process).
+
+## Proposed contract
+
+### Input: scene spec (JSON)
+
+```json
+{
+  "scene_id": "drop-2026-12-28-canvas-engines",
+  "board": "ptoai-framework",
+  "aspect": "9:16",
+  "duration_s": 30,
+  "copy": [
+    {"t_start_s": 0, "t_end_s": 4, "text": "Spec in, frames out."}
+  ],
+  "safe_zones": {"top_pct": 12, "bottom_pct": 18, "side_pct": 6},
+  "claims": ["gallery ~91% lighter on phone"],
+  "rights": {"assets": ["ptoai-framework"], "license_checked": false}
+}
+```
+
+Rules:
+
+- `board` must reference a known asset; unknown boards are rejected, never
+  substituted silently.
+- Every quantitative statement in `copy` must appear in `claims` so the gate
+  can check it against a source. Unlisted numbers fail the gate.
+- `rights.license_checked` starts `false`; only a human review can set it
+  true. The renderer never flips it.
+
+### Output: render bundle
+
+- Vertical frames (or a muxed vertical video) at the spec's aspect.
+- Caption track derived from `copy` timing, not transcribed after the fact.
+- A render record: spec hash, asset ids, gate verdict, timestamps. The
+  record is append-only; re-renders create new records, never edits.
+
+### Gate: before anything external
+
+Modeled on lead governance, in order:
+
+1. **Claims check** — each claim matches a live, verifiable source
+   (for example a shipped PR or a production page), or the render is held.
+2. **Rights check** — every asset is owned or licensed; unchecked rights
+   hold the render in quarantine, exactly as a quarantined lead is held
+   with alerts suppressed.
+3. **Brand check** — copy and layout inside safe zones, approved palette
+   and type, no unapproved logos or likenesses.
+4. **Human approval** — zero-trust, same as proposal drafts: approval marks
+   `approved_to_publish`; it does not post. Publishing stays manual until
+   a separate, explicit decision changes that, and `outbound_sent`-style
+   honesty applies: the record says what actually happened.
+
+A held render is not a failure state to hide. It is the system working:
+internal routing changes, the outside world sees nothing.
+
+## Build order (when picked up)
+
+1. Scene-spec schema + validator + tests (pure, no rendering).
+2. Renderer behind a flag, local-only output, render records to a table
+   modeled on `lead_outcomes` (append-only).
+3. Gate checks 1–3 as pure functions with the same report-only honesty as
+   the Learn report: suggestions and holds, no silent auto-fixes.
+4. Admin review surface reusing the `LEADS_API_KEY` fail-closed pattern.
+5. Only then: publish adapter, behind human approval, one platform first.
+
+Each step ships with its Live/Planned label updated in this doc and on
+[/process](https://ejesse.com/process) in the same PR, so the repository
+never carries two truths.
+
+## Non-goals
+
+- No claimed render farm, throughput numbers, or client results.
+- No automated posting, scheduling, or engagement automation.
+- No likeness, voice, or rights clearance by inference — human-checked only.
+- No new public page until the renderer and gate are verified live.
