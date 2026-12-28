@@ -87,7 +87,7 @@ section{margin-top:2.5rem}a{color:var(--brand)}
 <p>Developer-track leads do not dead-end: returning with the same work email re-scores the lead with repeat-brief velocity and appends to its score history in Neon; the enterprise alert fires once, on the first crossing to ≥100. Self-reported HustleHack card progress (cards implemented, HH001–HH138) adds capped intent points — 5/10/15, never more than 15 — and your best reported progress carries into re-scores.</p>
 <p>Risky briefs are held, not alerted: a disposable email, missing organization and role, or repeat spam velocity routes a lead to <strong>quarantine</strong> for human review — alerts suppressed until Juice approves, which restores the original route. Reject keeps it held.</p>
 <p>Outcomes close the loop manually: Juice records <strong>won / lost / override</strong> per lead through an admin-only endpoint, stored append-only in Neon with the latest outcome on the lead record. Recording is manual. A report-only Learn report (admin) aggregates outcomes by tier, score band, and route with suggested weight adjustments — scoring weights are never auto-tuned from outcomes.</p>
-<p>An automated enterprise proposal <em>draft</em> is allowed only when the value multiplier clears <strong>4.50x</strong>; below that, a human reviews and no draft is auto-generated. Drafting may be automated — sending never is: <strong>zero-trust approval</strong> is required for every outbound message. Leads, scores, routes, and alert outcomes are stored durably in <strong>Neon Postgres</strong>.</p>
+<p>An automated enterprise proposal <em>draft</em> is allowed only when the value multiplier clears <strong>4.50x</strong>; below that, a human reviews and no draft is auto-generated. Eligible enterprise leads get a versioned, draft-only proposal record awaiting Juice's <strong>approve / revise / reject</strong> call — revise regenerates a new version, and approve only marks it approved to send. Drafting may be automated — sending never is: <strong>zero-trust approval</strong> is required for every outbound message, and Juice sends manually. Leads, scores, routes, drafts, and alert outcomes are stored durably in <strong>Neon Postgres</strong>.</p>
 
 <h3>Pricing</h3>
 <div class="grid">
@@ -104,7 +104,7 @@ section{margin-top:2.5rem}a{color:var(--brand)}
 <div class="grid">
 <div class="card"><h3>Verified card progress</h3><p>Self-reported card progress already scores live, capped (above). Verifying it against the HustleHack Masterlist/XP record is not wired yet.</p></div>
 <div class="card"><h3>Learn auto-tuning</h3><p>The report-only Learn report is live (above): outcome aggregation with suggested adjustments. Automatically tuning scoring weights from outcomes is not wired yet.</p></div>
-<div class="card"><h3>Human-review branches</h3><p>Quarantine approve/reject is live (above). Manual proposal / nurture paths and approval revise/reject loops for drafts are not wired yet.</p></div>
+<div class="card"><h3>Human-review branches</h3><p>Quarantine approve/reject and the proposal draft approve/revise/reject loop are live (above). Manual proposal / nurture paths beyond those are not wired yet, and outbound sending stays manual by design.</p></div>
 </div>
 </section>
 

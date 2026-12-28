@@ -613,6 +613,16 @@ def scoring_rules() -> Dict[str, Any]:
             "enterprise_alert": "once per first crossing to >=100",
         },
         "approval_required_for_outbound": True,
+        "proposal_draft": {
+            "eligibility": ">=100-pt enterprise leads clearing the "
+            "4.50x multiplier gate, outside quarantine",
+            "record": "draft-only proposal_draft on the lead, "
+            "pending_approval, versioned",
+            "decisions": "admin approve/revise/reject; revise "
+            "regenerates a new version",
+            "zero_trust": "approve only marks approved_to_send; "
+            "nothing is sent outbound, Juice sends manually",
+        },
         "card_progress": {
             "intake_fields": ["cards_implemented", "card_ids"],
             "card_ids": "HH001-HH138, validated and deduped",

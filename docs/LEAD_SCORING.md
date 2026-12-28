@@ -188,8 +188,22 @@ verifies the canon constants in `backend/lead_scoring.py`.
    `auto_tuning` is always false and no suggestion is ever
    auto-applied; Juice decides and edits weights by hand. Automatic
    tuning remains Planned. Re-score is free (pure function).
-4. **Proposal drafting:** only behind `proposal_draft_allowed`, draft-only,
-   human approval recorded before any send.
+4. **Proposal draft approval loop (live in code, effective on
+   deploy):** >=100-pt enterprise leads clearing the 4.50x multiplier
+   gate (outside quarantine; a quarantine-approved enterprise lead
+   gets its draft at review time) receive a deterministic,
+   draft-only `proposal_draft` record on the lead
+   (`pending_approval`, version 1, body kept per version). Admin
+   `GET /api/v1/leads/{id}/proposal-draft` reads it;
+   `POST /api/v1/leads/{id}/proposal-draft/decision` (`LEADS_API_KEY`)
+   records Juice's `approve` / `revise` / `reject` with an optional
+   note (required for revise, which regenerates the draft as a new
+   version and returns it to `pending_approval`). Approve/reject
+   require `pending_approval` (409 otherwise). Events are
+   append-only in Neon `proposal_draft_events`. Zero-trust is
+   preserved: `approve` only marks the draft `approved_to_send`
+   (`outbound_sent` always false) -- no outbound message is sent by
+   this code; Juice sends manually.
 5. **Data store (done for leads):** Neon Postgres lead store is live
    (above). Remaining Phase-2 work: Signal/ScoreEvent tables and
    pgvector when signal volume justifies it; never a second truth.

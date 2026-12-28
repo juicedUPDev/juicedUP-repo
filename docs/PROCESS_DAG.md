@@ -51,8 +51,12 @@ code (effective on deploy): disposable email, missing organization
 and role, or repeat spam velocity (3+ priors/24h) holds a lead in
 the `quarantine` tier with alerts suppressed; admin approve restores
 the pre-quarantine route (and enterprise alert), reject keeps it
-held. Approval revise/reject loops for proposal drafts remain
-Planned.
+held. The proposal draft approval loop is live in code (effective
+on deploy): >=100-pt enterprise leads clearing the 4.50x gate get a
+draft-only `proposal_draft` record (`pending_approval`, versioned);
+admin approve/revise/reject drives it, revise regenerates a new
+version, and approve only marks `approved_to_send` -- nothing is
+sent outbound, Juice sends manually.
 
 ```mermaid
 flowchart LR
@@ -72,9 +76,9 @@ flowchart LR
     F{Score >= 100?}
     G[Enterprise B2B track<br/>/consult + b2b-escalation]
     I{Value >= 4.50x?}
-    J[Proposal draft allowed<br/>draft only]
+    J[Proposal draft record<br/>pending_approval - versioned]
     K[No auto-draft<br/>human review]
-    L[Zero-trust approval<br/>Juice approves outbound]
+    L[Zero-trust approval loop<br/>approve / revise / reject<br/>approve never sends]
     M[Alerts >=100 only<br/>Resend alerts@ejesse.com<br/>+ IFTTT push]
     O[Consult $250/hr - Audit $2,500<br/>Build from $5,000<br/>Retainer $12,500/mo]
   end
@@ -101,7 +105,8 @@ flowchart LR
   I -- yes --> J
   I -- no --> K
   J --> L
-  L --> O
+  L -- revise --> J
+  L -- approve marks only --> O
   E --> N
   M --> N
   L --> OC[Outcome won / lost / override<br/>manual admin recording]
@@ -126,8 +131,9 @@ self-reported capped signal and email-matched return briefs are Live,
 above), automatic Learn / scoring-weight tuning
 from outcomes (the report-only Learn report is Live, above),
 human-review manual/nurture branches beyond quarantine approve/reject,
-approval revise/reject loops for proposal drafts,
-and any report reading leads from Neon. (Manual won/lost/override
+and any report reading leads from Neon. (The proposal draft
+approve/revise/reject loop moved to Live above; outbound sending
+stays manual by design, not Planned automation.) (Manual won/lost/override
 recording and the report-only Learn report moved to Live above;
 automatic Learn tuning from it has not.)
 
@@ -137,8 +143,6 @@ flowchart LR
   Nurture -- planned signal --> E[Score lead]
   Review[Human review] --> Manual[Manual proposal]
   Review --> Nurture
-  Approval{Approval} -- revise --> Draft[Proposal draft]
-  Approval -- reject --> Draft
   Outcome[Recorded outcomes<br/>won / lost / override - Live] --> Learn[Learn auto-tuning<br/>report-only report is Live]
   Learn -.-> E
 ```
