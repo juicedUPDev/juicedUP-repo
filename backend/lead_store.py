@@ -113,6 +113,61 @@ def insert_consultation_if_absent(
     return existing[0], False
 
 
+def update_record_fields(
+    record: Dict[str, Any], fields: Dict[str, Any]
+) -> Dict[str, Any]:
+    """Merge fields into the stored row, in place (JSONB ``||``).
+
+    No schema migration: nurture re-score history/latest-score fields
+    live in the record JSONB alongside the original lead fields.
+    """
+    updated = {**record, **fields, "mode": "postgres"}
+    with _connect() as conn:
+        _ensure_table(conn)
+        row = conn.execute(
+            """
+            UPDATE consultations
+            SET record = record || %s::jsonb
+            WHERE id = %s
+            RETURNING record
+            """,
+            (json.dumps(fields, default=str), record["id"]),
+        ).fetchone()
+        if row is not None:
+            return row[0]
+        conn.execute(
+            """
+            INSERT INTO consultations (id, created_at, record)
+            VALUES (%s, %s, %s::jsonb)
+            ON CONFLICT (id) DO UPDATE
+            SET record = consultations.record || EXCLUDED.record
+            """,
+            (
+                updated["id"],
+                updated.get("created_at"),
+                json.dumps(updated, default=str),
+            ),
+        )
+    return updated
+
+
+def find_consultations_by_email(
+    contact_email: str, limit: int = 50
+) -> List[Dict[str, Any]]:
+    """Prior leads for one contact email, newest first (nurture match)."""
+    with _connect() as conn:
+        _ensure_table(conn)
+        rows = conn.execute(
+            """
+            SELECT record FROM consultations
+            WHERE lower(record->>'contact_email') = lower(%s)
+            ORDER BY created_at DESC LIMIT %s
+            """,
+            (contact_email.strip(), limit),
+        ).fetchall()
+    return [row[0] for row in rows]
+
+
 def update_alert_outcome(
     record: Dict[str, Any], outcome: Dict[str, Any]
 ) -> Dict[str, Any]:

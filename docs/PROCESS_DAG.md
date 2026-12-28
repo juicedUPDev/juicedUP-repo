@@ -24,14 +24,17 @@ Canon gates, preserved exactly:
 - **Zero-trust:** drafting may be automated, sending never is —
   `approval_required_for_outbound` is always `true`
 
-## Live (verified 2026-12-26)
+## Live (verified 2026-12-26; nurture re-score added 2026-12-27)
 
 Production `d6009d5`, healthy, 389 prompts. Durable lead store is Neon
 Postgres via `DATABASE_URL` (test consultation returned `mode: "postgres"`,
 2026-12-26); in-memory is fallback only. Enterprise (>=100) alerts are live
 via Resend (`alerts@ejesse.com`) + IFTTT push. Pricing: Consult $250/hr,
 Audit/Architecture Sprint $2,500 fixed, Build Sprint from $5,000, Retainer
-$12,500/mo. HustleHack: 138 cards.
+$12,500/mo. HustleHack: 138 cards. Nurture re-score is live for
+email-matched return briefs: same `contact_email` within 30 days adds
+repeat-brief velocity, appends score history, and alerts once on first
+crossing to >=100. Card-progress signals remain Planned.
 
 ```mermaid
 flowchart LR
@@ -41,6 +44,7 @@ flowchart LR
   subgraph QUALIFY["QUALIFY"]
     B[HustleHack<br/>qualifies + educates<br/>138 cards]
     H[Developer track<br/>/hustlehack/resources]
+    R[Return brief<br/>same contact email<br/>re-score + history]
     W[Warm 60-99<br/>morning-priority queue]
     S[Self-serve <60<br/>developer resources]
   end
@@ -68,6 +72,8 @@ flowchart LR
   F -- "<60" --> S
   W --> H
   S --> H
+  H --> R
+  R -- re-score --> E
   G --> I
   G --> M
   I -- yes --> J
@@ -81,7 +87,7 @@ flowchart LR
   classDef convert fill:#FFD9C7,stroke:#FF5C1A,color:#12131A
   classDef store fill:#CFF5DD,stroke:#1FC16B,color:#12131A
   class A demand
-  class B,H,W,S qualify
+  class B,H,W,S,R qualify
   class D,E,F,G,I,J,K,L,M,O convert
   class N store
 ```
@@ -90,15 +96,16 @@ flowchart LR
 
 These nodes are design intent from the ecosystem blueprint / Phase 2 list in
 [docs/LEAD_SCORING.md](LEAD_SCORING.md). They are **not** in production:
-nurture + re-score loop, Learn / scoring-weight tuning from outcomes,
+HustleHack card-progress signals feeding re-score (email-matched return
+briefs are Live, above), Learn / scoring-weight tuning from outcomes,
 quarantine state for spam/junk (today only a disposable-email risk rule),
 human-review manual/nurture/reject branches, approval revise/reject loops,
 won/lost outcome tracking, and any report reading leads from Neon.
 
 ```mermaid
 flowchart LR
-  H[Developer track] --> Nurture[Nurture loop<br/>card progress + return visit]
-  Nurture -- re-score --> E[Score lead]
+  H[Developer track] --> Nurture[Card-progress signal<br/>return visit is Live]
+  Nurture -- planned signal --> E[Score lead]
   Review[Human review] --> Manual[Manual proposal]
   Review --> Nurture
   Review --> Quarantine[Quarantine<br/>spam / junk]

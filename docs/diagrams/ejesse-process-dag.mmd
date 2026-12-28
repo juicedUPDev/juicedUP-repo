@@ -5,6 +5,7 @@ flowchart LR
   subgraph QUALIFY["QUALIFY"]
     B[HustleHack<br/>qualifies + educates<br/>138 cards]
     H[Developer track<br/>/hustlehack/resources]
+    R[Return brief<br/>same contact email<br/>re-score + history]
     W[Warm 60-99<br/>morning-priority queue]
     S[Self-serve <60<br/>developer resources]
   end
@@ -32,6 +33,8 @@ flowchart LR
   F -- "<60" --> S
   W --> H
   S --> H
+  H --> R
+  R -- re-score --> E
   G --> I
   G --> M
   I -- yes --> J
@@ -45,6 +48,6 @@ flowchart LR
   classDef convert fill:#FFD9C7,stroke:#FF5C1A,color:#12131A
   classDef store fill:#CFF5DD,stroke:#1FC16B,color:#12131A
   class A demand
-  class B,H,W,S qualify
+  class B,H,W,S,R qualify
   class D,E,F,G,I,J,K,L,M,O convert
   class N store
