@@ -130,9 +130,7 @@ def test_connect_sends_no_startup_options(monkeypatch):
 
     fake = types.SimpleNamespace(connect=fake_connect)
     monkeypatch.setitem(sys.modules, "psycopg", fake)
-    monkeypatch.setenv(
-        "DATABASE_URL", "postgresql://u:p@host-pooler.example/db"
-    )
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@host-pooler.example/db")
     lead_store._connect()
     assert "options" not in seen
     assert seen["connect_timeout"] == 5
@@ -141,9 +139,7 @@ def test_connect_sends_no_startup_options(monkeypatch):
 def test_session_sets_local_timeouts(monkeypatch):
     conn = FakeConn()
     _install_fake(monkeypatch, conn)
-    lead_store.upsert_consultation(
-        {"id": "c_1", "created_at": "2026-12-27T00:00:00Z"}
-    )
+    lead_store.upsert_consultation({"id": "c_1", "created_at": "2026-12-27T00:00:00Z"})
     sql = [c[0] for c in conn.calls]
     assert any("SET LOCAL statement_timeout" in q for q in sql)
     assert any("SET LOCAL lock_timeout" in q for q in sql)
@@ -153,9 +149,7 @@ def test_session_sets_local_timeouts(monkeypatch):
     ) < sql.index(next(q for q in sql if "INSERT INTO" in q))
 
 
-def test_store_consultation_postgres_mode_and_logged_fallback(
-    monkeypatch, caplog
-):
+def test_store_consultation_postgres_mode_and_logged_fallback(monkeypatch, caplog):
     # Mode selection: configured + upsert success -> postgres;
     # configured + failure -> fallback AND a logged reason.
     import backend.routes.v1 as v1
@@ -175,13 +169,9 @@ def test_store_consultation_postgres_mode_and_logged_fallback(
         )
 
     monkeypatch.setattr(v1.lead_store, "upsert_consultation", boom)
-    monkeypatch.setattr(
-        v1, "_store_consultation_fallback", lambda record: record
-    )
+    monkeypatch.setattr(v1, "_store_consultation_fallback", lambda record: record)
     with caplog.at_level("WARNING", logger="backend.routes.v1"):
-        stored = v1._store_consultation(
-            {"id": "c_fb", "mode": "reference-memory"}
-        )
+        stored = v1._store_consultation({"id": "c_fb", "mode": "reference-memory"})
     assert stored["mode"] == "reference-memory"
     assert "upsert_consultation failed, falling back" in caplog.text
     assert "unsupported startup parameter" in caplog.text

@@ -20,7 +20,7 @@ for candidate in (str(REPO_ROOT), str(REPO_ROOT / "backend")):
         sys.path.insert(0, candidate)
 
 from backend.app import app  # noqa: E402
-from backend.lead_scoring import LeadSignals, quarantine_reasons, score_lead  # noqa: E402
+from backend.lead_scoring import LeadSignals, quarantine_reasons  # noqa: E402
 from backend.routes import v1  # noqa: E402
 
 client = TestClient(app)
@@ -47,20 +47,32 @@ def _post(**overrides):
 
 def test_quarantine_reasons_pure():
     assert quarantine_reasons(
-        LeadSignals(query="x", contact_email="a@mailinator.com",
-                    organization="Acme", role="CTO")
+        LeadSignals(
+            query="x", contact_email="a@mailinator.com", organization="Acme", role="CTO"
+        )
     ) == ["disposable_email"]
+    assert quarantine_reasons(LeadSignals(query="x", contact_email="a@acme.com")) == [
+        "missing_org_and_role"
+    ]
     assert quarantine_reasons(
-        LeadSignals(query="x", contact_email="a@acme.com")
-    ) == ["missing_org_and_role"]
-    assert quarantine_reasons(
-        LeadSignals(query="x", contact_email="a@acme.com",
-                    organization="Acme", prior_submissions_24h=3)
+        LeadSignals(
+            query="x",
+            contact_email="a@acme.com",
+            organization="Acme",
+            prior_submissions_24h=3,
+        )
     ) == ["repeat_spam_velocity"]
-    assert quarantine_reasons(
-        LeadSignals(query="x", contact_email="a@acme.com",
-                    organization="Acme", prior_submissions_24h=2)
-    ) == []
+    assert (
+        quarantine_reasons(
+            LeadSignals(
+                query="x",
+                contact_email="a@acme.com",
+                organization="Acme",
+                prior_submissions_24h=2,
+            )
+        )
+        == []
+    )
 
 
 def test_disposable_lead_quarantined_no_alert():
@@ -73,7 +85,10 @@ def test_disposable_lead_quarantined_no_alert():
     assert body["alert_status"] == "quarantined"
     assert body["proposal_draft_allowed"] is False
     assert body["pre_quarantine_route"]["route_band"] in (
-        "enterprise", "warm", "self-serve")
+        "enterprise",
+        "warm",
+        "self-serve",
+    )
 
 
 def test_missing_org_and_role_quarantined():
@@ -91,20 +106,23 @@ def test_normal_lead_not_quarantined():
 def test_review_requires_admin_and_quarantine():
     body = _post(contact_email=f"s-{uuid4().hex[:6]}@yopmail.com")
     denied = client.post(
-        f"/api/v1/leads/{body['id']}/review", json={"decision": "approve"})
+        f"/api/v1/leads/{body['id']}/review", json={"decision": "approve"}
+    )
     assert denied.status_code == 401
     normal = _post()
     conflict = client.post(
         f"/api/v1/leads/{normal['id']}/review",
-        json={"decision": "approve"}, headers=ADMIN)
+        json={"decision": "approve"},
+        headers=ADMIN,
+    )
     assert conflict.status_code == 409
     missing = client.post(
-        "/api/v1/leads/c_missing0/review",
-        json={"decision": "reject"}, headers=ADMIN)
+        "/api/v1/leads/c_missing0/review", json={"decision": "reject"}, headers=ADMIN
+    )
     assert missing.status_code == 404
     bad = client.post(
-        f"/api/v1/leads/{body['id']}/review",
-        json={"decision": "maybe"}, headers=ADMIN)
+        f"/api/v1/leads/{body['id']}/review", json={"decision": "maybe"}, headers=ADMIN
+    )
     assert bad.status_code == 422
 
 
@@ -116,19 +134,21 @@ def test_approve_restores_route_and_reject_keeps_quarantine():
     approved = client.post(
         f"/api/v1/leads/{held['id']}/review",
         json={"decision": "approve", "note": "Real buyer"},
-        headers=ADMIN).json()
+        headers=ADMIN,
+    ).json()
     assert approved["quarantine_status"] == "approved"
     assert approved["route_band"] == held["pre_quarantine_route"]["route_band"]
     assert approved["persisted_to"] == ["memory"]
-    read_back = client.get(
-        f"/api/v1/consultations/{held['id']}", headers=ADMIN).json()
+    read_back = client.get(f"/api/v1/consultations/{held['id']}", headers=ADMIN).json()
     assert read_back["quarantine_status"] == "approved"
     assert read_back["review_decision"] == "approve"
 
     held2 = _post(contact_email=f"s-{uuid4().hex[:6]}@tempmail.com")
     rejected = client.post(
         f"/api/v1/leads/{held2['id']}/review",
-        json={"decision": "reject"}, headers=ADMIN).json()
+        json={"decision": "reject"},
+        headers=ADMIN,
+    ).json()
     assert rejected["quarantine_status"] == "rejected"
     assert rejected["route_band"] == "quarantine"
     assert rejected["alert_status"] == "quarantined"
@@ -137,17 +157,21 @@ def test_approve_restores_route_and_reject_keeps_quarantine():
 def test_approve_enterprise_fires_alert(monkeypatch):
     sent = []
     monkeypatch.setattr(
-        v1, "_dispatch_enterprise_alert",
-        lambda record: sent.append(record["id"]))
+        v1, "_dispatch_enterprise_alert", lambda record: sent.append(record["id"])
+    )
     # Enterprise score but no org/role -> quarantined, alert held.
     body = _post(
-        organization=None, role=None, company_size="1000+",
-        timeline="immediate", signals_24h=3,
-        estimated_value_usd=45000, estimated_delivery_cost_usd=10000,
+        organization=None,
+        role=None,
+        company_size="1000+",
+        timeline="immediate",
+        signals_24h=3,
+        estimated_value_usd=45000,
+        estimated_delivery_cost_usd=10000,
         context="enterprise company-wide private deployment rollout "
-                "policy compliance audit governance for teams",
+        "policy compliance audit governance for teams",
         query="Enterprise agent workflow architecture and security "
-              "governance rollout across departments please help now.",
+        "governance rollout across departments please help now.",
     )
     assert body["priority_score"] >= 100
     assert body["quarantine_status"] == "quarantined"
@@ -155,19 +179,29 @@ def test_approve_enterprise_fires_alert(monkeypatch):
     assert sent == []
     approved = client.post(
         f"/api/v1/leads/{body['id']}/review",
-        json={"decision": "approve"}, headers=ADMIN).json()
+        json={"decision": "approve"},
+        headers=ADMIN,
+    ).json()
     assert approved["route_band"] == "enterprise"
     assert approved["alert_status"] == "queued"
     assert sent == [body["id"]]
 
 
 def test_merge_newest_review_wins():
-    older = {"id": "c_x", "quarantine_status": "quarantined",
-             "route_band": "quarantine", "reviewed_at": ""}
-    newer = {"id": "c_x", "quarantine_status": "approved",
-             "route_band": "enterprise",
-             "reviewed_at": "2026-12-28T03:30:00Z",
-             "review_decision": "approve", "alert_status": "queued"}
+    older = {
+        "id": "c_x",
+        "quarantine_status": "quarantined",
+        "route_band": "quarantine",
+        "reviewed_at": "",
+    }
+    newer = {
+        "id": "c_x",
+        "quarantine_status": "approved",
+        "route_band": "enterprise",
+        "reviewed_at": "2026-12-28T03:30:00Z",
+        "review_decision": "approve",
+        "alert_status": "queued",
+    }
     for copies in ([older, newer], [newer, older]):
         merged = v1._merge_consultation_copies(copies)
         assert merged["quarantine_status"] == "approved"

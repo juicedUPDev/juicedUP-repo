@@ -66,8 +66,7 @@ def test_repeat_brief_adds_velocity_without_stacking():
         e["rule_id"] == "velocity.repeat_brief" for e in repeat["score_breakdown"]
     )
     assert (
-        sum(e["points"] for e in repeat["score_breakdown"])
-        == repeat["priority_score"]
+        sum(e["points"] for e in repeat["score_breakdown"]) == repeat["priority_score"]
     )
 
 
@@ -96,9 +95,7 @@ def test_crossing_alerts_once_not_every_repeat(monkeypatch):
     assert alerts == []
 
     # Same lead returns (case-insensitive email match) and crosses.
-    second = client.post(
-        "/api/v1/consultations", json=_payload(email.upper())
-    ).json()
+    second = client.post("/api/v1/consultations", json=_payload(email.upper())).json()
     assert second["priority_score"] == 100
     assert second["route_band"] == "enterprise"
     assert second["submission_count"] == 2
