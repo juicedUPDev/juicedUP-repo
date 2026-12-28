@@ -574,46 +574,48 @@ async def list_rollback_targets(request: Request) -> Dict[str, Any]:
     }
 
 
-@router.post("/rollback")
-async def execute_dual_layer_rollback(request: Request, payload: RollbackRequest):
-    """Unified Dual-Layer Rollback (Air-Gap Snapshot restore or Dry-Run/Authed Release rollback)."""
-    _ensure_baseline_snapshot()
-    if payload.layer == "airgap_snapshot":
-        if not payload.snapshot_id:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="snapshot_id is required; there is no implicit latest target.",
-            )
-        target = next(
-            (s for s in _AIRGAP_SNAPSHOTS if s["id"] == payload.snapshot_id), None
+def _airgap_snapshot_rollback(
+    request: Request, payload: RollbackRequest
+) -> Dict[str, Any]:
+    """Layer 1: replay a caller-visible Air-Gap snapshot selection."""
+    if not payload.snapshot_id:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="snapshot_id is required; there is no implicit latest target.",
         )
-        if target is not None:
-            bucket = target.get("_bucket", "public")
-            owner = _snapshot_owner(request)
-            allowed = (
-                bucket == "baseline"
-                or (bucket == "public" and owner and target.get("_owner") == owner)
-                or (bucket == "operator" and _is_sync_authed(request))
-            )
-            if not allowed:
-                target = None
-        if target is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Air-Gap snapshot '{payload.snapshot_id}' not found.",
-            )
-        return {
-            "status": "SNAPSHOT_SELECTION_RESTORED",
-            "layer": "airgap_snapshot",
-            "scope": "selection_replay_only",
-            "message": (
-                "Console selection replayed in this browser only; synced card "
-                "data and shared state were not rolled back."
-            ),
-            "restored_snapshot": _public_snapshot(target),
-            "selection_restored_at": _utc_now_iso(),
-        }
+    target = next(
+        (s for s in _AIRGAP_SNAPSHOTS if s["id"] == payload.snapshot_id), None
+    )
+    if target is not None:
+        bucket = target.get("_bucket", "public")
+        owner = _snapshot_owner(request)
+        allowed = (
+            bucket == "baseline"
+            or (bucket == "public" and owner and target.get("_owner") == owner)
+            or (bucket == "operator" and _is_sync_authed(request))
+        )
+        if not allowed:
+            target = None
+    if target is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Air-Gap snapshot '{payload.snapshot_id}' not found.",
+        )
+    return {
+        "status": "SNAPSHOT_SELECTION_RESTORED",
+        "layer": "airgap_snapshot",
+        "scope": "selection_replay_only",
+        "message": (
+            "Console selection replayed in this browser only; synced card "
+            "data and shared state were not rolled back."
+        ),
+        "restored_snapshot": _public_snapshot(target),
+        "selection_restored_at": _utc_now_iso(),
+    }
 
+
+def _release_rollback_plan(payload: RollbackRequest):
+    """Layer 2 target resolution; preview dict when not executing."""
     # Layer 2: Release / Hosting Rollback (dry-run by default; fail-closed auth on execute=True)
     history = _load_release_ledger()
     releases = history.get("releases", [])
@@ -628,21 +630,25 @@ async def execute_dual_layer_rollback(request: Request, payload: RollbackRequest
             or history.get("last_known_good_tag", "last-known-good")
         )
     if not payload.execute:
-        return {
-            "status": "DRY_RUN_ROLLBACK_PREVIEW",
-            "layer": "release",
-            "target": payload.target,
-            "target_ref": concrete_ref,
-            "deployment_id": payload.deployment_id,
-            "prior_release": prior_release,
-            "executed": False,
-            "action": (
-                f"DRY RUN: scripts/rollback.py {payload.target} "
-                f"--ref {concrete_ref} (execute with the same target_ref"
-                + (" and deployment_id" if payload.target != "git" else "")
-                + " plus the separate ROLLBACK_API_KEY to apply)"
-            ),
-        }
+        return (
+            concrete_ref,
+            prior_release,
+            {
+                "status": "DRY_RUN_ROLLBACK_PREVIEW",
+                "layer": "release",
+                "target": payload.target,
+                "target_ref": concrete_ref,
+                "deployment_id": payload.deployment_id,
+                "prior_release": prior_release,
+                "executed": False,
+                "action": (
+                    f"DRY RUN: scripts/rollback.py {payload.target} "
+                    f"--ref {concrete_ref} (execute with the same target_ref"
+                    + (" and deployment_id" if payload.target != "git" else "")
+                    + " plus the separate ROLLBACK_API_KEY to apply)"
+                ),
+            },
+        )
     if payload.target in {"render", "vercel"} and not payload.deployment_id:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -651,7 +657,11 @@ async def execute_dual_layer_rollback(request: Request, payload: RollbackRequest
                 "Render/Vercel rollback; refusing to auto-select at execution."
             ),
         )
+    return concrete_ref, prior_release, None
 
+
+def _rollback_controller(request: Request):
+    """Fail-closed operator auth, then load the rollback controller."""
     _verify_operator_key(request, _operator_rollback_key(), "release rollback")
     if _operator_rollback_key() == _operator_sync_key() and _operator_sync_key():
         raise HTTPException(
@@ -667,61 +677,82 @@ async def execute_dual_layer_rollback(request: Request, payload: RollbackRequest
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Rollback controller is not packaged in this runtime.",
         ) from exc
+    return rollback_ctrl
 
+
+async def _execute_release_rollback(rollback_ctrl, payload, concrete_ref):
+    """Run the provider rollback for the resolved target."""
+    if payload.target == "git":
+        plan = await asyncio.wait_for(
+            asyncio.to_thread(
+                rollback_ctrl.rollback_git,
+                target_ref=concrete_ref,
+                execute=True,
+            ),
+            timeout=180,
+        )
+        outcome = "branch_prepared"
+    elif payload.target == "render":
+        service_id = os.getenv("RENDER_SERVICE_ID", "").strip()
+        render_key = os.getenv("RENDER_API_KEY", "").strip()
+        if not service_id or not render_key:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="RENDER_SERVICE_ID and RENDER_API_KEY must be configured.",
+            )
+        plan = await asyncio.wait_for(
+            asyncio.to_thread(
+                rollback_ctrl.rollback_render,
+                service_id=service_id,
+                api_key=render_key,
+                deploy_id=payload.deployment_id,
+                execute=True,
+            ),
+            timeout=240,
+        )
+        outcome = (
+            "verified_live"
+            if plan.get("final_status") == "live"
+            else "requested_pending_verification"
+        )
+    else:
+        project_id = os.getenv("VERCEL_PROJECT_ID", "").strip()
+        vercel_token = os.getenv("VERCEL_TOKEN", "").strip()
+        if not project_id or not vercel_token:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="VERCEL_PROJECT_ID and VERCEL_TOKEN must be configured.",
+            )
+        plan = await asyncio.wait_for(
+            asyncio.to_thread(
+                rollback_ctrl.rollback_vercel,
+                project_id=project_id,
+                token=vercel_token,
+                team_id=os.getenv("VERCEL_ORG_ID", "").strip() or None,
+                deployment_id=payload.deployment_id,
+                execute=True,
+            ),
+            timeout=180,
+        )
+        outcome = "requested_pending_verification"
+    return plan, outcome
+
+
+@router.post("/rollback")
+async def execute_dual_layer_rollback(request: Request, payload: RollbackRequest):
+    """Unified Dual-Layer Rollback (Air-Gap Snapshot restore or Dry-Run/Authed Release rollback)."""
+    _ensure_baseline_snapshot()
+    if payload.layer == "airgap_snapshot":
+        return _airgap_snapshot_rollback(request, payload)
+
+    concrete_ref, _prior_release, preview = _release_rollback_plan(payload)
+    if preview is not None:
+        return preview
+    rollback_ctrl = _rollback_controller(request)
     try:
-        if payload.target == "git":
-            plan = await asyncio.wait_for(
-                asyncio.to_thread(
-                    rollback_ctrl.rollback_git,
-                    target_ref=concrete_ref,
-                    execute=True,
-                ),
-                timeout=180,
-            )
-            outcome = "branch_prepared"
-        elif payload.target == "render":
-            service_id = os.getenv("RENDER_SERVICE_ID", "").strip()
-            render_key = os.getenv("RENDER_API_KEY", "").strip()
-            if not service_id or not render_key:
-                raise HTTPException(
-                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                    detail="RENDER_SERVICE_ID and RENDER_API_KEY must be configured.",
-                )
-            plan = await asyncio.wait_for(
-                asyncio.to_thread(
-                    rollback_ctrl.rollback_render,
-                    service_id=service_id,
-                    api_key=render_key,
-                    deploy_id=payload.deployment_id,
-                    execute=True,
-                ),
-                timeout=240,
-            )
-            outcome = (
-                "verified_live"
-                if plan.get("final_status") == "live"
-                else "requested_pending_verification"
-            )
-        else:
-            project_id = os.getenv("VERCEL_PROJECT_ID", "").strip()
-            vercel_token = os.getenv("VERCEL_TOKEN", "").strip()
-            if not project_id or not vercel_token:
-                raise HTTPException(
-                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                    detail="VERCEL_PROJECT_ID and VERCEL_TOKEN must be configured.",
-                )
-            plan = await asyncio.wait_for(
-                asyncio.to_thread(
-                    rollback_ctrl.rollback_vercel,
-                    project_id=project_id,
-                    token=vercel_token,
-                    team_id=os.getenv("VERCEL_ORG_ID", "").strip() or None,
-                    deployment_id=payload.deployment_id,
-                    execute=True,
-                ),
-                timeout=180,
-            )
-            outcome = "requested_pending_verification"
+        plan, outcome = await _execute_release_rollback(
+            rollback_ctrl, payload, concrete_ref
+        )
     except HTTPException:
         raise
     except Exception as exc:

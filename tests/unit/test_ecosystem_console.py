@@ -6,6 +6,8 @@ import re
 import sys
 import types
 
+from fastapi.testclient import TestClient
+
 from backend.app import app
 from backend.data.periodic_table_72 import (
     CARBON_ALLOTROPES,
@@ -14,7 +16,6 @@ from backend.data.periodic_table_72 import (
     PTOAI_72_ELEMENTS,
     compute_ptoai72_summary,
 )
-from fastapi.testclient import TestClient
 
 client = TestClient(app)
 

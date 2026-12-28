@@ -699,7 +699,9 @@ async def periodic_table_ai_page(request: Request):
 
 
 @app.get("/genai-stack-architect", response_class=HTMLResponse)
-@app.head("/genai-stack-architect", response_class=HTMLResponse, include_in_schema=False)
+@app.head(
+    "/genai-stack-architect", response_class=HTMLResponse, include_in_schema=False
+)
 async def genai_stack_architect_page(request: Request):
     """Serve the Periodic Table of AI Elements & GenAI Stack Architect."""
     response = templates.TemplateResponse(
@@ -717,6 +719,7 @@ async def genai_stack_architect_page(request: Request):
     )
     response.headers["Content-Language"] = "en"
     return response
+
 
 @app.get("/studio", response_class=HTMLResponse)
 @app.head("/studio", response_class=HTMLResponse, include_in_schema=False)

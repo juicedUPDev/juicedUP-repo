@@ -29,6 +29,7 @@ import os
 import smtplib
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from email.message import EmailMessage
@@ -85,9 +86,16 @@ def build_alert_payload(record: Mapping[str, Any]) -> Dict[str, Any]:
 
 
 def _http_post(url: str, body: bytes, headers: Dict[str, str]) -> int:
+    # Webhook URL is operator-configured; refuse non-HTTPS schemes so a
+    # misconfigured value can never turn urlopen into a file/custom read.
+    if urllib.parse.urlparse(url).scheme != "https":
+        raise ValueError("lead alert webhook URL must use https")
     request = urllib.request.Request(url, data=body, headers=headers, method="POST")
     try:
-        with urllib.request.urlopen(request, timeout=_HTTP_TIMEOUT) as response:
+        # Scheme validated https above (Bandit B310).
+        with urllib.request.urlopen(  # nosec B310
+            request, timeout=_HTTP_TIMEOUT
+        ) as response:
             return int(response.status)
     except urllib.error.HTTPError as exc:
         return int(exc.code)
@@ -222,7 +230,10 @@ def _send_email_resend(payload, env, subject, body, sleep):
     last_error = ""
     for attempt in range(1, _MAX_ATTEMPTS + 1):
         try:
-            with urllib.request.urlopen(request, timeout=_HTTP_TIMEOUT) as resp:
+            # Fixed https://api.resend.com URL above (Bandit B310).
+            with urllib.request.urlopen(  # nosec B310
+                request, timeout=_HTTP_TIMEOUT
+            ) as resp:
                 if 200 <= int(resp.status) < 300:
                     return {"channel": "email", "status": "sent", "attempts": attempt}
                 last_error = f"HTTP {resp.status}"

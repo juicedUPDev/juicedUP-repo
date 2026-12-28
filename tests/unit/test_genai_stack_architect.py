@@ -1,7 +1,8 @@
 """GenAI Stack Architect page (Periodic Table of AI Elements)."""
 
-from backend.app import app
 from fastapi.testclient import TestClient
+
+from backend.app import app
 
 client = TestClient(app, raise_server_exceptions=False)
 

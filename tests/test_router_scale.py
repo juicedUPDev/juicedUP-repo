@@ -14,15 +14,30 @@ mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
 PROMPTS = [
-    {"id": "coding.debug", "title": "Debug root cause",
-     "description": "debug a bug from logs", "category": "coding",
-     "tags": ["debug"], "variables": [{"name": "logs"}]},
-    {"id": "business.swot", "title": "SWOT analysis",
-     "description": "strengths weaknesses opportunities threats",
-     "category": "business", "tags": [], "variables": []},
-    {"id": "writing.story", "title": "Story draft",
-     "description": "write a narrative fiction story",
-     "category": "writing", "tags": [], "variables": []},
+    {
+        "id": "coding.debug",
+        "title": "Debug root cause",
+        "description": "debug a bug from logs",
+        "category": "coding",
+        "tags": ["debug"],
+        "variables": [{"name": "logs"}],
+    },
+    {
+        "id": "business.swot",
+        "title": "SWOT analysis",
+        "description": "strengths weaknesses opportunities threats",
+        "category": "business",
+        "tags": [],
+        "variables": [],
+    },
+    {
+        "id": "writing.story",
+        "title": "Story draft",
+        "description": "write a narrative fiction story",
+        "category": "writing",
+        "tags": [],
+        "variables": [],
+    },
 ]
 
 
@@ -43,10 +58,12 @@ def test_synonym_expansion_and_min_score_clarify():
 
 def test_batch_cache_and_metrics():
     index = mod.RouterIndex(PROMPTS)
-    batches = index.route_batch(["swot strengths", "story narrative",
-                                 "swot strengths"])
+    batches = index.route_batch(["swot strengths", "story narrative", "swot strengths"])
     assert [b[0]["id"] for b in batches] == [
-        "business.swot", "writing.story", "business.swot"]
+        "business.swot",
+        "writing.story",
+        "business.swot",
+    ]
     metrics = index.metrics()
     assert metrics["catalog_prompts"] == 3
     assert metrics["cache_hits"] == 1

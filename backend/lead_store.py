@@ -2,10 +2,15 @@
 
 Leads were in-memory only in production and vanished on every restart
 or redeploy. When DATABASE_URL is configured, consultation records are
-upserted into a `consultations` table (id + created_at + full JSONB
-record) and read back from there; the alert outcome write-back updates
-the same row. Any database failure raises to the caller, which falls
-back to Firestore/in-memory so intake never blocks on the store.
+stored in a `consultations` table (id + created_at + full JSONB
+record) and read back from there. Postgres is not the sole source of
+truth for readers: callers merge it with the Firestore/in-memory
+fallback so records accepted by either store stay discoverable, and
+alert outcomes are written to every configured store. Any database
+failure raises to the caller, which falls back to Firestore/in-memory
+so intake never blocks on the store -- except idempotent intake,
+which fails closed rather than treating an unavailable Postgres as
+proof a key was never accepted.
 
 psycopg is imported lazily so environments without DATABASE_URL (and
 tests) never pay for it.
@@ -15,7 +20,7 @@ from __future__ import annotations
 
 import json
 import os
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 _TABLE_READY = False
 
@@ -36,7 +41,12 @@ def _connect():
     import psycopg
 
     return psycopg.connect(
-        os.environ["DATABASE_URL"].strip(), connect_timeout=5, autocommit=True
+        os.environ["DATABASE_URL"].strip(),
+        connect_timeout=5,
+        autocommit=True,
+        # Bound SQL execution too, not only connection establishment:
+        # a lock wait must reach the caller's fallback, not hang intake.
+        options="-c statement_timeout=5000 -c lock_timeout=5000",
     )
 
 
@@ -65,6 +75,83 @@ def upsert_consultation(record: Dict[str, Any]) -> Dict[str, Any]:
             ),
         )
     return stored
+
+
+def insert_consultation_if_absent(
+    record: Dict[str, Any],
+) -> Tuple[Dict[str, Any], bool]:
+    """Atomically accept a record only if its id is unused.
+
+    Returns (record, created). On conflict the existing row is returned
+    untouched, so an idempotent retry can never overwrite the original
+    lead, reset its alert status, or re-trigger delivery -- even when
+    the earlier lookup raced or another store answered first.
+    """
+    stored = {**record, "mode": "postgres"}
+    with _connect() as conn:
+        _ensure_table(conn)
+        row = conn.execute(
+            """
+            INSERT INTO consultations (id, created_at, record)
+            VALUES (%s, %s, %s::jsonb)
+            ON CONFLICT (id) DO NOTHING
+            RETURNING record
+            """,
+            (
+                stored["id"],
+                stored.get("created_at"),
+                json.dumps(stored, default=str),
+            ),
+        ).fetchone()
+        if row is not None:
+            return row[0], True
+        existing = conn.execute(
+            "SELECT record FROM consultations WHERE id = %s", (stored["id"],)
+        ).fetchone()
+    if existing is None:  # row deleted between insert and select
+        raise RuntimeError("consultation vanished during idempotent insert")
+    return existing[0], False
+
+
+def update_alert_outcome(
+    record: Dict[str, Any], outcome: Dict[str, Any]
+) -> Dict[str, Any]:
+    """Merge alert outcome fields into the stored row, in place.
+
+    Only the outcome keys are written (JSONB ``||``), so a late alert
+    worker holding a stale full-record snapshot cannot overwrite newer
+    lead fields. If no row exists yet (the lead was accepted by a
+    fallback store), the full updated record is inserted so Postgres
+    readers also see the terminal status.
+    """
+    updated = {**record, **outcome, "mode": "postgres"}
+    with _connect() as conn:
+        _ensure_table(conn)
+        row = conn.execute(
+            """
+            UPDATE consultations
+            SET record = record || %s::jsonb
+            WHERE id = %s
+            RETURNING record
+            """,
+            (json.dumps(outcome, default=str), record["id"]),
+        ).fetchone()
+        if row is not None:
+            return row[0]
+        conn.execute(
+            """
+            INSERT INTO consultations (id, created_at, record)
+            VALUES (%s, %s, %s::jsonb)
+            ON CONFLICT (id) DO UPDATE
+            SET record = consultations.record || EXCLUDED.record
+            """,
+            (
+                updated["id"],
+                updated.get("created_at"),
+                json.dumps(updated, default=str),
+            ),
+        )
+    return updated
 
 
 def get_consultation(consultation_id: str) -> Optional[Dict[str, Any]]:

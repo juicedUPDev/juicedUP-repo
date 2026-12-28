@@ -190,23 +190,8 @@ def _value_points(value: Optional[float]) -> int:
     return 0
 
 
-def score_lead(signals: LeadSignals) -> Dict[str, Any]:
-    """Score one lead and return the full routing decision.
-
-    The returned dict is JSON-serializable and safe to persist and to return
-    to the submitter: it contains no contact details, only rule outcomes.
-    """
-    breakdown = _Breakdown()
-    query = (signals.query or "").strip()
-    topic = (signals.topic or "").strip()
-    context = (signals.context or "").strip()
-
-    breakdown.add(
-        "intent.brief_submitted",
-        "intent",
-        25,
-        "Consultation brief submitted",
-    )
+def _score_identity(signals: LeadSignals, breakdown: _Breakdown) -> None:
+    """Organization, contact-email, and role fit/risk points."""
     if (signals.organization or "").strip():
         breakdown.add("fit.organization", "fit", 15, "Organization provided")
 
@@ -243,6 +228,15 @@ def score_lead(signals: LeadSignals) -> Dict[str, Any]:
     elif role and _MANAGER_ROLE_RE.search(role):
         breakdown.add("fit.practitioner_role", "fit", 10, "Manager/practitioner role")
 
+
+def _score_brief(
+    signals: LeadSignals,
+    breakdown: _Breakdown,
+    query: str,
+    topic: str,
+    context: str,
+) -> None:
+    """Company-size, scale-signal, topic, and brief-detail points."""
     size_points = _company_size_points(signals.company_size)
     breakdown.add(
         "fit.company_size",
@@ -293,6 +287,77 @@ def score_lead(signals: LeadSignals) -> Dict[str, Any]:
             "Escalated from a Master Prompt Library prompt",
         )
 
+
+def _route_for_score(score: int):
+    """Canon routing thresholds, preserved exactly."""
+    if score >= ENTERPRISE_THRESHOLD:
+        return (
+            "enterprise-priority",
+            "enterprise-b2b",
+            "enterprise",
+            "/consult",
+            "b2b-escalation",
+            "Enterprise B2B track: human review in the escalation queue, "
+            "then a proposal draft only if the 4.50x value gate clears. "
+            "Nothing is sent without human approval.",
+        )
+    if score >= WARM_THRESHOLD:
+        return (
+            "team-growth",
+            "developer",
+            "warm",
+            "/hustlehack/resources",
+            "morning-priority",
+            "Developer track (warm): start with the HustleHack resources "
+            "and matched cards, with a 24-hour quick-win follow-up. "
+            "Add role, company size, or timeline to re-score toward "
+            "the enterprise track.",
+        )
+    return (
+        "self-serve-starter",
+        "developer",
+        "self-serve",
+        "/hustlehack/resources",
+        "none",
+        "Developer track (self-serve): install `pip install mpl-starter` "
+        "(MIT), work the HustleHack resources, and resubmit with "
+        "organization and work-email details to escalate.",
+    )
+
+
+def _multiplier_gate(signals: LeadSignals, route_band: str):
+    """4.50x value-multiplier gate for automated proposal drafts."""
+    value = signals.estimated_value_usd
+    cost = signals.estimated_delivery_cost_usd
+    if value and cost and value > 0 and cost > 0:
+        multiplier: Optional[float] = round(value / cost, 4)
+        gate = "passed" if multiplier >= MULTIPLIER_GATE else "failed"
+    else:
+        multiplier = None
+        gate = "not_evaluated"
+    return multiplier, gate, route_band == "enterprise" and gate == "passed"
+
+
+def score_lead(signals: LeadSignals) -> Dict[str, Any]:
+    """Score one lead and return the full routing decision.
+
+    The returned dict is JSON-serializable and safe to persist and to return
+    to the submitter: it contains no contact details, only rule outcomes.
+    """
+    breakdown = _Breakdown()
+    query = (signals.query or "").strip()
+    topic = (signals.topic or "").strip()
+    context = (signals.context or "").strip()
+
+    breakdown.add(
+        "intent.brief_submitted",
+        "intent",
+        25,
+        "Consultation brief submitted",
+    )
+    _score_identity(signals, breakdown)
+    _score_brief(signals, breakdown, query, topic, context)
+
     breakdown.add(
         "intent.timeline",
         "intent",
@@ -324,52 +389,15 @@ def score_lead(signals: LeadSignals) -> Dict[str, Any]:
             "risk.score_floor", "risk", score - raw_total, "Score floored at 0"
         )
 
-    # --- Routing (canon thresholds, preserved exactly) ---
-    if score >= ENTERPRISE_THRESHOLD:
-        lead_tier = "enterprise-priority"
-        route_track = "enterprise-b2b"
-        route_band = "enterprise"
-        route_url = "/consult"
-        escalation_queue = "b2b-escalation"
-        next_step_cta = (
-            "Enterprise B2B track: human review in the escalation queue, "
-            "then a proposal draft only if the 4.50x value gate clears. "
-            "Nothing is sent without human approval."
-        )
-    elif score >= WARM_THRESHOLD:
-        lead_tier = "team-growth"
-        route_track = "developer"
-        route_band = "warm"
-        route_url = "/hustlehack/resources"
-        escalation_queue = "morning-priority"
-        next_step_cta = (
-            "Developer track (warm): start with the HustleHack resources "
-            "and matched cards, with a 24-hour quick-win follow-up. "
-            "Add role, company size, or timeline to re-score toward "
-            "the enterprise track."
-        )
-    else:
-        lead_tier = "self-serve-starter"
-        route_track = "developer"
-        route_band = "self-serve"
-        route_url = "/hustlehack/resources"
-        escalation_queue = "none"
-        next_step_cta = (
-            "Developer track (self-serve): install `pip install mpl-starter` "
-            "(MIT), work the HustleHack resources, and resubmit with "
-            "organization and work-email details to escalate."
-        )
-
-    # --- 4.50x value-multiplier gate for automated proposal drafts ---
-    value = signals.estimated_value_usd
-    cost = signals.estimated_delivery_cost_usd
-    if value and cost and value > 0 and cost > 0:
-        multiplier: Optional[float] = round(value / cost, 4)
-        gate = "passed" if multiplier >= MULTIPLIER_GATE else "failed"
-    else:
-        multiplier = None
-        gate = "not_evaluated"
-    proposal_draft_allowed = route_band == "enterprise" and gate == "passed"
+    (
+        lead_tier,
+        route_track,
+        route_band,
+        route_url,
+        escalation_queue,
+        next_step_cta,
+    ) = _route_for_score(score)
+    multiplier, gate, proposal_draft_allowed = _multiplier_gate(signals, route_band)
 
     return {
         "lead_tier": lead_tier,
