@@ -35,6 +35,7 @@ try:
         scoring_rules,
     )
     from backend.lead_sheets_log import append_lead_to_sheet
+    from backend.lead_summary import build_lead_summary
     from backend.lead_sheets_log import initial_status as sheets_initial_status
 except ImportError:  # pragma: no cover - flat backend/ import layout
     import lead_store
@@ -54,6 +55,7 @@ except ImportError:  # pragma: no cover - flat backend/ import layout
         scoring_rules,
     )
     from lead_sheets_log import append_lead_to_sheet
+    from lead_summary import build_lead_summary
     from lead_sheets_log import initial_status as sheets_initial_status
 
 v1_router = APIRouter(prefix="/api/v1", tags=["v1"])
@@ -1594,6 +1596,29 @@ async def lead_learn_report(
     _require_leads_admin(x_api_key, authorization)
     records = await asyncio.to_thread(_list_consultations, skip=0, limit=1000)
     return build_learn_report(records, generated_at=_utc_now_iso())
+
+
+@v1_router.get(
+    "/lead-scoring/summary",
+    status_code=status.HTTP_200_OK,
+    summary="Lead State-of-the-Union summary (admin, no PII)",
+    description=(
+        "Admin-only (LEADS_API_KEY): counts-only summary over merged "
+        "lead records (Neon durable store plus fallback copies) -- "
+        "last-24h / last-7d volume by tier, route, and quarantine "
+        "status, pending quarantine-review and proposal-draft "
+        "queues, recorded outcomes, and alert / Sheets-log delivery "
+        "status counts. No PII is included."
+    ),
+)
+async def lead_scoring_summary(
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    authorization: Optional[str] = Header(default=None),
+):
+    """State of the Union numbers, safe to quote: counts, never PII."""
+    _require_leads_admin(x_api_key, authorization)
+    records = await asyncio.to_thread(_list_consultations, skip=0, limit=1000)
+    return build_lead_summary(records, generated_at=_utc_now_iso())
 
 
 @v1_router.get(
