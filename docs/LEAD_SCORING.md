@@ -51,6 +51,20 @@ Canon preserved exactly:
   only when no database is configured. See [PROCESS_DAG.md](PROCESS_DAG.md).
 - `/consult` form now asks optional role/company-size/timeline and shows
   the score, gate, route, and the why-breakdown to the submitter.
+- **Nurture re-score (live):** a repeat brief with the same
+  `contact_email` (case-insensitive, 30-day window) is matched to prior
+  leads in Neon/Firestore/in-memory and re-scored with server-observed
+  velocity (`velocity.repeat_brief`: +10 for a prior brief within 24h,
+  +15 for 2+, +5 within 30d; replaces self-reported `signals_24h`
+  points, velocity stays capped at 15). The new record carries
+  `submission_count`, `previous_priority_score`, and append-only
+  `score_history` (last 20) in the record JSONB — no schema migration —
+  and prior records get `latest_priority_score`/tier/route/history
+  written back. Crossing to ≥100 fires the enterprise alert **once**;
+  repeats of an already queued/sent enterprise lead return
+  `alert_status: "already_alerted"` instead of re-alerting (a prior
+  failed/not-configured alert does not suppress). No-email leads are
+  unchanged. Card-progress signals are still Planned, not wired.
 
 ## Calibration (measured against the shipped rules)
 
@@ -76,9 +90,11 @@ verifies the canon constants in `backend/lead_scoring.py`.
 
 ## Optimize next (Phase 2, in priority order)
 
-1. **Server-side velocity:** replace self-reported `signals_24h` with real
-   Signal events (form, prompt render, API, video click-through) keyed by
-   email/domain identity resolution; decay intent after 14/30 days.
+1. **Server-side velocity (partially built):** email-matched repeat
+   briefs now count as server-observed velocity (nurture re-score,
+   above). Remaining: real Signal events (prompt render, API, video
+   click-through, HustleHack card progress) keyed by email/domain
+   identity resolution; decay intent after 14/30 days.
 2. **Alerts (built, Phase 2):** ≥100-pt leads dispatch in a background
    task via webhook (`LEAD_ALERT_WEBHOOK_URL` + optional HMAC secret)
    and/or email (`LEAD_ALERT_EMAIL_TO` + `RESEND_API_KEY` HTTPS API, preferred where SMTP ports are blocked, or `SMTP_*`), 3 bounded

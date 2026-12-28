@@ -100,6 +100,7 @@ RULE_CATALOG: List[Dict[str, Any]] = [
     {"rule_id": "intent.timeline", "category": "intent", "points": "5-15"},
     {"rule_id": "intent.estimated_value", "category": "intent", "points": "5-15"},
     {"rule_id": "velocity.signals_24h", "category": "velocity", "points": "5-15"},
+    {"rule_id": "velocity.repeat_brief", "category": "velocity", "points": "5-15"},
     {"rule_id": "risk.no_contact_email", "category": "risk", "points": -10},
     {"rule_id": "risk.disposable_email", "category": "risk", "points": -25},
     {"rule_id": "risk.short_brief", "category": "risk", "points": -5},
@@ -121,6 +122,10 @@ class LeadSignals:
     timeline: Optional[str] = None
     source_channel: Optional[str] = None
     signals_24h: int = 0
+    # Server-observed nurture re-score signals (email-matched prior
+    # briefs), filled by intake -- never self-reported by the client.
+    prior_submissions_24h: int = 0
+    prior_submissions_30d: int = 0
     estimated_value_usd: Optional[float] = None
     estimated_delivery_cost_usd: Optional[float] = None
 
@@ -310,8 +315,9 @@ def _route_for_score(score: int):
             "morning-priority",
             "Developer track (warm): start with the HustleHack resources "
             "and matched cards, with a 24-hour quick-win follow-up. "
-            "Add role, company size, or timeline to re-score toward "
-            "the enterprise track.",
+            "Return with the same work email and organization, role, "
+            "company size, or timeline details and your lead is "
+            "automatically re-scored toward the enterprise track.",
         )
     return (
         "self-serve-starter",
@@ -320,8 +326,9 @@ def _route_for_score(score: int):
         "/hustlehack/resources",
         "none",
         "Developer track (self-serve): install `pip install mpl-starter` "
-        "(MIT), work the HustleHack resources, and resubmit with "
-        "organization and work-email details to escalate.",
+        "(MIT), work the HustleHack resources, and return with "
+        "organization and the same work-email details to be "
+        "automatically re-scored and escalate.",
     )
 
 
@@ -375,12 +382,29 @@ def score_lead(signals: LeadSignals) -> Dict[str, Any]:
     velocity_points = (
         15 if velocity >= 3 else 10 if velocity == 2 else 5 if velocity == 1 else 0
     )
-    breakdown.add(
-        "velocity.signals_24h",
-        "velocity",
-        velocity_points,
-        f"{velocity} signal(s) in 24h (self-reported in v1, capped)",
+    # Nurture re-score: a repeat brief from the same contact email is
+    # server-observed velocity. It replaces (never stacks with) the
+    # self-reported signal count, so velocity stays capped at 15.
+    prior_24h = max(0, int(signals.prior_submissions_24h or 0))
+    prior_30d = max(prior_24h, int(signals.prior_submissions_30d or 0))
+    repeat_points = (
+        15 if prior_24h >= 2 else 10 if prior_24h == 1 else 5 if prior_30d else 0
     )
+    if repeat_points >= velocity_points and repeat_points:
+        breakdown.add(
+            "velocity.repeat_brief",
+            "velocity",
+            repeat_points,
+            f"Repeat brief from same contact email "
+            f"({prior_24h} prior in 24h, {prior_30d} prior in 30d)",
+        )
+    else:
+        breakdown.add(
+            "velocity.signals_24h",
+            "velocity",
+            velocity_points,
+            f"{velocity} signal(s) in 24h (self-reported in v1, capped)",
+        )
 
     raw_total = breakdown.total
     score = max(0, raw_total)
@@ -450,5 +474,11 @@ def scoring_rules() -> Dict[str, Any]:
             },
         ],
         "rules": RULE_CATALOG,
+        "nurture_rescore": {
+            "identity": "contact_email",
+            "window_days": 30,
+            "repeat_brief_points": "5-15",
+            "enterprise_alert": "once per first crossing to >=100",
+        },
         "approval_required_for_outbound": True,
     }

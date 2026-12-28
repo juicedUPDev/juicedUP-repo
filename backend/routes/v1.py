@@ -9,7 +9,7 @@ import os
 import re
 import secrets
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, FrozenSet, List, Optional, Tuple
 from uuid import uuid4
 
@@ -163,6 +163,9 @@ class ConsultationResponse(BaseModel):
     proposal_draft_allowed: bool = False
     approval_required_for_outbound: bool = True
     alert_status: str = "not_required"
+    submission_count: int = 1
+    is_returning_lead: bool = False
+    previous_priority_score: Optional[int] = None
     next_step_cta: str = (
         "Install `pip install mpl-starter` (MIT) or request a dedicated architecture sprint."
     )
@@ -305,7 +308,11 @@ def _evict_bounded(store: Dict[str, Dict[str, Any]], protected: FrozenSet[str]) 
         store.pop(victim, None)
 
 
-def _score_consultation_lead(req: ConsultationRequest) -> Dict[str, Any]:
+def _score_consultation_lead(
+    req: ConsultationRequest,
+    prior_submissions_24h: int = 0,
+    prior_submissions_30d: int = 0,
+) -> Dict[str, Any]:
     """Run the explainable lead-scoring router (see backend/lead_scoring.py)."""
     return score_lead(
         LeadSignals(
@@ -320,6 +327,8 @@ def _score_consultation_lead(req: ConsultationRequest) -> Dict[str, Any]:
             timeline=req.timeline,
             source_channel=req.source_channel,
             signals_24h=req.signals_24h,
+            prior_submissions_24h=prior_submissions_24h,
+            prior_submissions_30d=prior_submissions_30d,
             estimated_value_usd=req.estimated_value_usd,
             estimated_delivery_cost_usd=req.estimated_delivery_cost_usd,
         )
@@ -369,6 +378,125 @@ def _build_recommendation(topic: str, query: str) -> str:
         "Master Prompt Library templates, validate inputs with Pydantic, and verify every deploy "
         "against automated smoke checks with instant rollback."
     )
+
+
+ENTERPRISE_ALERT_THRESHOLD = 100
+
+def _normalize_email(value: Optional[str]) -> Optional[str]:
+    cleaned = (value or "").strip().lower()
+    return cleaned or None
+
+
+def _parse_created_at(record: Dict[str, Any]) -> Optional[datetime]:
+    raw = str(record.get("created_at") or "").replace("Z", "+00:00")
+    try:
+        parsed = datetime.fromisoformat(raw)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def _prior_leads(contact_email: str, exclude_id: str) -> List[Dict[str, Any]]:
+    """Earlier leads from the same contact email, newest first.
+
+    Neon is queried by email directly; Firestore/in-memory copies are
+    merged in too so a lead accepted by a fallback store during an
+    outage still counts toward the nurture re-score.
+    """
+    email = _normalize_email(contact_email)
+    if not email:
+        return []
+    by_id: Dict[str, List[Dict[str, Any]]] = {}
+    sources: List[List[Dict[str, Any]]] = [_fallback_consultations(_MERGED_READ_CAP)]
+    if lead_store.configured():
+        try:
+            sources.append(lead_store.find_consultations_by_email(email))
+        except Exception:
+            pass  # fallback copies above remain discoverable
+    for source in sources:
+        for record in source:
+            if not record or not record.get("id") or record["id"] == exclude_id:
+                continue
+            if _normalize_email(record.get("contact_email")) == email:
+                by_id.setdefault(record["id"], []).append(record)
+    priors = [_merge_consultation_copies(c) for c in by_id.values()]
+    return sorted(
+        priors, key=lambda item: str(item.get("created_at") or ""), reverse=True
+    )
+
+
+def _prior_windows(priors: List[Dict[str, Any]]) -> Tuple[int, int]:
+    """(prior briefs in 24h, prior briefs in 30d) for velocity scoring."""
+    now = datetime.now(timezone.utc)
+    in_24h = in_30d = 0
+    for record in priors:
+        created = _parse_created_at(record)
+        if created is None:
+            continue
+        if created >= now - timedelta(days=30):
+            in_30d += 1
+            if created >= now - timedelta(hours=24):
+                in_24h += 1
+    return in_24h, in_30d
+
+
+def _score_history(
+    priors: List[Dict[str, Any]], current: Dict[str, Any]
+) -> List[Dict[str, Any]]:
+    """Append-only score events, oldest first, capped at the last 20."""
+    events = [
+        {
+            "consultation_id": record.get("id"),
+            "created_at": record.get("created_at"),
+            "priority_score": record.get("priority_score"),
+            "lead_tier": record.get("lead_tier"),
+            "route_band": record.get("route_band"),
+        }
+        for record in reversed(priors)
+    ]
+    events.append(current)
+    return events[-20:]
+
+
+def _enterprise_alert_required(
+    scoring: Dict[str, Any], priors: List[Dict[str, Any]]
+) -> bool:
+    """Alert once per first crossing to >=100, not on every repeat.
+
+    A prior enterprise lead whose alert already queued/sent suppresses
+    re-alerts; a failed/not-configured prior alert does not, so a
+    repeat brief can still surface the lead.
+    """
+    if scoring["route_band"] != "enterprise":
+        return False
+    for record in priors:
+        if int(record.get("priority_score") or 0) >= ENTERPRISE_ALERT_THRESHOLD:
+            if record.get("alert_status") in ("queued", "sent"):
+                return False
+    return True
+
+
+def _update_prior_leads(
+    priors: List[Dict[str, Any]], fields: Dict[str, Any]
+) -> None:
+    """Write latest score/route/history onto prior leads, all stores."""
+    for prior in priors:
+        if prior.get("id") in CONSULTATIONS:
+            CONSULTATIONS[prior["id"]].update(fields)
+        if lead_store.configured():
+            try:
+                lead_store.update_record_fields(prior, fields)
+            except Exception:
+                pass
+        try:
+            service = FirestoreService("consultations")
+            existing = service.get(prior["id"])
+            if existing is not None:
+                service.create(
+                    prior["id"], {**existing, **fields, "mode": "firestore"}
+                )
+        except Exception:  # Firestore off: Postgres/memory copies updated
+            pass
 
 
 # Alert statuses that mean delivery already resolved; a copy still
@@ -705,7 +833,26 @@ async def create_consultation(
     except Exception:
         pass
 
-    scoring = _score_consultation_lead(request)
+    contact_email = _normalize_email(request.contact_email)
+    priors: List[Dict[str, Any]] = []
+    if contact_email:
+        priors = await asyncio.to_thread(
+            _prior_leads, contact_email, consultation_id
+        )
+    prior_24h, prior_30d = _prior_windows(priors)
+    scoring = _score_consultation_lead(request, prior_24h, prior_30d)
+    created_at = _utc_now_iso()
+    history = _score_history(
+        priors,
+        {
+            "consultation_id": consultation_id,
+            "created_at": created_at,
+            "priority_score": scoring["priority_score"],
+            "lead_tier": scoring["lead_tier"],
+            "route_band": scoring["route_band"],
+        },
+    )
+    alert_required = _enterprise_alert_required(scoring, priors)
     consultation = {
         "id": consultation_id,
         "topic": request.topic,
@@ -715,13 +862,13 @@ async def create_consultation(
         "confidence": 0.9,
         "mode": "reference-memory",
         "status": "completed",
-        "created_at": _utc_now_iso(),
+        "created_at": created_at,
         "recommended_cards": recommended_cards,
         "recommended_loadout": recommended_loadout,
         "source_prompt_id": (request.source_prompt_id or "").strip() or None,
         # Persist lead contact details for follow-up. ConsultationResponse
         # filters these out, so they are stored but never returned publicly.
-        "contact_email": request.contact_email,
+        "contact_email": contact_email,
         "organization": (request.organization or "").strip() or None,
         "context": request.context,
         "role": (request.role or "").strip() or None,
@@ -733,10 +880,22 @@ async def create_consultation(
         "estimated_delivery_cost_usd": request.estimated_delivery_cost_usd,
         "idempotency_fingerprint": fingerprint,
         **scoring,
-        # Enterprise leads alert in the background; everyone else does not.
+        # Nurture re-score: email-matched return briefs carry history.
+        "submission_count": len(priors) + 1,
+        "is_returning_lead": bool(priors),
+        "previous_priority_score": (
+            int(priors[0].get("priority_score") or 0) if priors else None
+        ),
+        "score_history": history,
+        # Enterprise leads alert in the background on first crossing to
+        # >=100 only; repeats of an already-alerted lead do not re-alert.
         # Idempotent replays return above and never re-alert.
         "alert_status": (
-            "queued" if scoring["route_band"] == "enterprise" else "not_required"
+            "queued"
+            if alert_required
+            else "already_alerted"
+            if scoring["route_band"] == "enterprise"
+            else "not_required"
         ),
         "alert_channels": [],
         "alert_attempts": 0,
@@ -746,7 +905,21 @@ async def create_consultation(
     stored, created = await _accept_consultation(consultation, fingerprint)
     if not created:
         return stored  # replay: original record, never re-alert
-    if scoring["route_band"] == "enterprise":
+    if priors:
+        await asyncio.to_thread(
+            _update_prior_leads,
+            priors,
+            {
+                "latest_priority_score": scoring["priority_score"],
+                "latest_lead_tier": scoring["lead_tier"],
+                "latest_route_band": scoring["route_band"],
+                "latest_route_url": scoring["route_url"],
+                "last_seen_at": created_at,
+                "submission_count": len(priors) + 1,
+                "score_history": history,
+            },
+        )
+    if alert_required:
         # Daemon thread, not BackgroundTasks: with the http middleware in
         # backend/app.py, background tasks delayed the intake response by
         # the full alert retry window (observed 38s in production).

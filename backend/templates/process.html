@@ -51,7 +51,8 @@ section{margin-top:2.5rem}a{color:var(--brand)}
 </div>
 <div class="flow">
 <div class="node convert"><b>Alerts ≥100 only</b><small>Resend email (alerts@ejesse.com) + IFTTT push</small></div><span class="arrow">→</span>
-<div class="node store"><b>Neon Postgres</b><small>durable lead store · system of record</small></div>
+<div class="node store"><b>Neon Postgres</b><small>durable lead store · system of record</small></div><span class="arrow">→</span>
+<div class="node qualify"><b>Nurture re-score</b><small>return brief, same work email · velocity + score history · alert once on crossing ≥100</small></div>
 </div>
 
 <h3>Routing bands (canon)</h3>
@@ -61,6 +62,7 @@ section{margin-top:2.5rem}a{color:var(--brand)}
 <tr><td>60–99 pts</td><td>Warm</td><td>Developer track · morning-priority queue</td></tr>
 <tr><td>&lt;60 pts</td><td>Self-serve</td><td><a href="/hustlehack/resources">/hustlehack/resources</a></td></tr>
 </table>
+<p>Developer-track leads do not dead-end: returning with the same work email re-scores the lead with repeat-brief velocity and appends to its score history in Neon; the enterprise alert fires once, on the first crossing to ≥100. HustleHack card-progress signals are still planned.</p>
 <p>An automated enterprise proposal <em>draft</em> is allowed only when the value multiplier clears <strong>4.50x</strong>; below that, a human reviews and no draft is auto-generated. Drafting may be automated — sending never is: <strong>zero-trust approval</strong> is required for every outbound message. Leads, scores, routes, and alert outcomes are stored durably in <strong>Neon Postgres</strong>.</p>
 
 <h3>Pricing</h3>
@@ -76,7 +78,7 @@ section{margin-top:2.5rem}a{color:var(--brand)}
 <h2 id="planned-h"><span class="badge planned">Planned</span> Not live yet</h2>
 <p>These are design intent, clearly labeled — they are <strong>not</strong> in production today:</p>
 <div class="grid">
-<div class="card"><h3>Nurture + re-score loop</h3><p>Developer-track leads re-scored on card progress and return visits instead of dead-ending.</p></div>
+<div class="card"><h3>Card-progress signals</h3><p>Email-matched return briefs already re-score live (above). Feeding HustleHack card progress into scoring is not wired yet.</p></div>
 <div class="card"><h3>Learn feedback</h3><p>Won/lost outcomes tuning scoring weights over time.</p></div>
 <div class="card"><h3>Quarantine</h3><p>A spam/junk quarantine state. Today only a disposable-email risk rule exists.</p></div>
 <div class="card"><h3>Outcome tracking</h3><p>Won/lost recorded per lead in Neon, feeding the Learn loop.</p></div>
