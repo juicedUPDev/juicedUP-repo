@@ -1,6 +1,6 @@
 # Headless Short-Form Canvas Engine — Spec
 
-Status: **design spec, 2026-12-28.** The engine described here is **Planned**.
+Status: **design spec, 2026-12-28; build step 1 (scene-spec validator) built in code.** The renderer, gate, and publish path described here are **Planned**.
 The proof pieces it builds on are **Live** on ejesse.com and are labeled as
 such below. Nothing in this document claims a render farm, client metrics,
 or automated posting.
@@ -36,10 +36,10 @@ They are not, by themselves, a canvas engine.
 | Gate before external action | Live (for leads) | Lead scoring bands, 4.50x proposal gate, quarantine/human review, zero-trust draft approval — see [LEAD_SCORING.md](LEAD_SCORING.md) and [/process](https://ejesse.com/process) |
 | Durable append-only record | Live (for leads) | Neon Postgres lead store, `mode: "postgres"` verified in production since 2026-12-26 |
 | Enforcing CSP + nonces | Live | Sitewide enforcing Content-Security-Policy (report-only only `/docs`, `/redoc`, `/static/agentic/*`), PR #127 |
+| Scene-spec validator | Live in code (not wired to any surface) | Pure module `backend/canvas_scene.py` + tests: known-board, timing, safe-zone, claims-coverage, and rights-shape checks; verdict always `publishable: False` in v1. No renderer, gate, or publish adapter exists yet |
 
 ## Planned (not built, not live)
 
-- Scene-spec schema and validator (below is the proposed contract).
 - Headless frame renderer (no editor, no human in the render loop).
 - Caption-track generation from scene copy.
 - Render safety gate: claims, rights, and brand checks before publish.
@@ -105,7 +105,7 @@ internal routing changes, the outside world sees nothing.
 
 ## Build order (when picked up)
 
-1. Scene-spec schema + validator + tests (pure, no rendering).
+1. ~~Scene-spec schema + validator + tests (pure, no rendering).~~ Done in code: `backend/canvas_scene.py`, verdict `publishable: False`.
 2. Renderer behind a flag, local-only output, render records to a table
    modeled on `lead_outcomes` (append-only).
 3. Gate checks 1–3 as pure functions with the same report-only honesty as
