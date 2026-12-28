@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0f6b56" />
+  <title>Offline — ejesse.com</title>
+  <link rel="manifest" href="/site.webmanifest" />
+  <link rel="icon" href="/favicon.ico" />
+  <style nonce="{{ csp_nonce }}">
+    body { font-family: system-ui, sans-serif; margin: 0; min-height: 100vh;
+      display: grid; place-items: center; background: #faf9f6; color: #111418; }
+    main { max-width: 32rem; padding: 2rem; text-align: center; }
+    a { color: #0f6b56; font-weight: 600; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #111418; color: #faf9f6; }
+      a { color: #5fd3b3; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>You are offline</h1>
+    <p>ejesse.com could not reach the network. Pages you have already
+    visited may still open from this device.</p>
+    <p><a href="/">Try the homepage again</a></p>
+  </main>
+</body>
+</html>

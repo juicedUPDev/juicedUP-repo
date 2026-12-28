@@ -793,6 +793,7 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
   <div id="status-toast" class="status-toast" role="status" aria-live="polite" hidden></div>
 
   <script defer src="/static/app.js?v={{ release.git_sha_short }}" nonce="{{ csp_nonce }}"></script>
+  <script defer src="/static/register-sw.js?v={{ release.git_sha_short }}" nonce="{{ csp_nonce }}"></script>
   {% if is_vercel %}
   <script nonce="{{ csp_nonce }}">
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
