@@ -55,7 +55,7 @@ def _build_csp_policy(nonce: str) -> str:
         f"style-src 'self' 'nonce-{nonce}' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com; "
         "img-src 'self' data:; "
-        "connect-src 'self'; "
+        "connect-src 'self' https://vitals.vercel-insights.com; "
         "object-src 'none'; "
         "base-uri 'none'; "
         "form-action 'self'; "
@@ -260,6 +260,47 @@ def _load_featured_cards(limit: int = 12) -> List[Dict[str, Any]]:
     ]
 
 
+_CSP_NONCE_PLACEHOLDER = "__CSP_NONCE_PLACEHOLDER__"
+
+
+@lru_cache(maxsize=2)
+def _render_cards_html_cached(
+    _sync_mtime: int,
+    _manifest_mtime: int,
+    _git_sha: str,
+    _google_verification: str,
+) -> str:
+    """Render /cards once per data/deploy change, not per hit.
+
+    The per-request CSP nonce is substituted into the cached HTML by
+    _render_cards_html, so the header nonce always matches the page.
+    """
+    release = _load_release_metadata()
+    cards_overview = _load_cards_overview()
+    template = templates.env.get_template("cards.html")
+    return template.render(
+        release=release,
+        cards_overview=cards_overview,
+        featured_cards=_load_featured_cards(12),
+        last_modified=_iso_date(
+            cards_overview.get("last_synced_at") or release.get("updated_at", "")
+        ),
+        google_site_verification=_google_verification,
+        csp_nonce=_CSP_NONCE_PLACEHOLDER,
+    )
+
+
+def _render_cards_html(nonce: str) -> str:
+    data_dir = Path(__file__).parent / "data"
+    html = _render_cards_html_cached(
+        _mtime_ns(data_dir / "hustlehack_sync_state.json"),
+        _mtime_ns(data_dir / "hustlehack_cards_manifest.json"),
+        _load_release_metadata().get("git_sha", ""),
+        _get_google_site_verification(),
+    )
+    return html.replace(_CSP_NONCE_PLACEHOLDER, nonce)
+
+
 def _featured_cards_uncached(limit: int = 12) -> List[Dict[str, Any]]:
     """Return initial HustleHack cards for Wave-1 SSR HTML crawlability."""
     data_dir = Path(__file__).parent / "data"
@@ -372,8 +413,19 @@ async def apply_security_headers(request: Request, call_next):
     )
     response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
     response.headers.setdefault("Reporting-Endpoints", 'default="/api/csp-report"')
+    # Enforcing CSP sitewide: every template inline block is nonced.
+    # Exempt only Swagger UI (/docs, /redoc: CDN assets + inline script)
+    # and the static agentic bundle (unnonced inline script), which stay
+    # report-only until they can carry nonces.
+    csp_path = request.url.path
+    csp_report_only = csp_path in {"/docs", "/redoc"} or csp_path.startswith(
+        "/static/agentic/"
+    )
     response.headers.setdefault(
-        "Content-Security-Policy-Report-Only", _build_csp_policy(nonce)
+        "Content-Security-Policy-Report-Only"
+        if csp_report_only
+        else "Content-Security-Policy",
+        _build_csp_policy(nonce),
     )
 
     path = request.url.path
@@ -591,6 +643,7 @@ async def hustlehack_resources_page(request: Request):
         {
             "cards_overview": _load_cards_overview(),
             "google_site_verification": _get_google_site_verification(),
+            "csp_nonce": getattr(request.state, "csp_nonce", ""),
         },
     )
     response.headers["Cache-Control"] = (
@@ -607,21 +660,8 @@ async def hustlehack_resources_page(request: Request):
 @app.head("/cards", response_class=HTMLResponse, include_in_schema=False)
 async def hustlehack_cards_page(request: Request):
     """Serve the HustleHack 138-Card Database & Stack Engine UI."""
-    release = _load_release_metadata()
-    cards_overview = _load_cards_overview()
-    last_modified = _iso_date(
-        cards_overview.get("last_synced_at") or release.get("updated_at", "")
-    )
-    response = templates.TemplateResponse(
-        request=request,
-        name="cards.html",
-        context={
-            "release": release,
-            "cards_overview": cards_overview,
-            "featured_cards": _load_featured_cards(12),
-            "last_modified": last_modified,
-            "google_site_verification": _get_google_site_verification(),
-        },
+    response = HTMLResponse(
+        content=_render_cards_html(getattr(request.state, "csp_nonce", ""))
     )
     response.headers["Cache-Control"] = (
         "public, max-age=120, s-maxage=86400, stale-while-revalidate=604800"
@@ -781,7 +821,13 @@ async def legal_page(request: Request):
         "disclaimer": "Disclaimer",
     }
     response = templates.TemplateResponse(
-        request, "legal.html", {"page": page, "title": titles[page]}
+        request,
+        "legal.html",
+        {
+            "page": page,
+            "title": titles[page],
+            "csp_nonce": getattr(request.state, "csp_nonce", ""),
+        },
     )
     response.headers["Cache-Control"] = "public, max-age=3600, s-maxage=86400"
     response.headers["Link"] = f'<{CANONICAL_ORIGIN}/{page}>; rel="canonical"'

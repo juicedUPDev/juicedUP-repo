@@ -94,9 +94,10 @@
           }).join(" · ");
           li.innerHTML =
             "<strong></strong> <code></code>" +
-            '<div class="bar"><div style="width:' +
-            Math.round(result.confidence * 100) + '%"></div></div>' +
+            '<div class="bar"><div class="bar-fill"></div></div>' +
             "<p></p><p class=\"terms\"></p>";
+          li.querySelector(".bar-fill").style.width =
+            Math.round(result.confidence * 100) + "%";
           li.querySelector("strong").textContent = result.title;
           li.querySelector("code").textContent = result.id;
           li.querySelector("p").textContent = result.description;
