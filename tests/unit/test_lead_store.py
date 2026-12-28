@@ -1,5 +1,6 @@
 """Postgres lead store: SQL shape + fallback wiring, no live DB."""
 
+import contextlib
 import json
 import sys
 import types
@@ -17,6 +18,12 @@ class FakeConn:
 
     def __exit__(self, *a):
         return False
+
+    def transaction(self):
+        return contextlib.nullcontext()
+
+    def close(self):
+        pass
 
     def execute(self, sql, params=None):
         self.calls.append((sql, params))
@@ -110,7 +117,11 @@ def test_update_alert_outcome_merges_fields_only(monkeypatch):
     assert not [c for c in conn.calls if "INSERT INTO" in c[0]]
 
 
-def test_connect_bounds_statement_execution(monkeypatch):
+def test_connect_sends_no_startup_options(monkeypatch):
+    # Regression (PR #118 -> live Dec 27): options="-c statement_timeout"
+    # is a startup parameter Neon PgBouncer (transaction pooling)
+    # rejects, refusing every connection and silently demoting leads
+    # to reference-memory. Connect must carry no startup options.
     seen = {}
 
     def fake_connect(*args, **kwargs):
@@ -119,7 +130,58 @@ def test_connect_bounds_statement_execution(monkeypatch):
 
     fake = types.SimpleNamespace(connect=fake_connect)
     monkeypatch.setitem(sys.modules, "psycopg", fake)
-    monkeypatch.setenv("DATABASE_URL", "postgresql://example.invalid/db")
+    monkeypatch.setenv(
+        "DATABASE_URL", "postgresql://u:p@host-pooler.example/db"
+    )
     lead_store._connect()
-    assert "statement_timeout" in seen["options"]
+    assert "options" not in seen
     assert seen["connect_timeout"] == 5
+
+
+def test_session_sets_local_timeouts(monkeypatch):
+    conn = FakeConn()
+    _install_fake(monkeypatch, conn)
+    lead_store.upsert_consultation(
+        {"id": "c_1", "created_at": "2026-12-27T00:00:00Z"}
+    )
+    sql = [c[0] for c in conn.calls]
+    assert any("SET LOCAL statement_timeout" in q for q in sql)
+    assert any("SET LOCAL lock_timeout" in q for q in sql)
+    # Timeouts bound the transaction before the write runs.
+    assert sql.index(
+        next(q for q in sql if "SET LOCAL statement_timeout" in q)
+    ) < sql.index(next(q for q in sql if "INSERT INTO" in q))
+
+
+def test_store_consultation_postgres_mode_and_logged_fallback(
+    monkeypatch, caplog
+):
+    # Mode selection: configured + upsert success -> postgres;
+    # configured + failure -> fallback AND a logged reason.
+    import backend.routes.v1 as v1
+
+    monkeypatch.setattr(v1.lead_store, "configured", lambda: True)
+    monkeypatch.setattr(
+        v1.lead_store,
+        "upsert_consultation",
+        lambda record: {**record, "mode": "postgres"},
+    )
+    stored = v1._store_consultation({"id": "c_pg"})
+    assert stored["mode"] == "postgres"
+
+    def boom(record):
+        raise RuntimeError(
+            "unsupported startup parameter in options: statement_timeout"
+        )
+
+    monkeypatch.setattr(v1.lead_store, "upsert_consultation", boom)
+    monkeypatch.setattr(
+        v1, "_store_consultation_fallback", lambda record: record
+    )
+    with caplog.at_level("WARNING", logger="backend.routes.v1"):
+        stored = v1._store_consultation(
+            {"id": "c_fb", "mode": "reference-memory"}
+        )
+    assert stored["mode"] == "reference-memory"
+    assert "upsert_consultation failed, falling back" in caplog.text
+    assert "unsupported startup parameter" in caplog.text

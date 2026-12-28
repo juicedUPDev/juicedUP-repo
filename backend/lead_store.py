@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import os
+from contextlib import contextmanager
 from typing import Any, Dict, List, Optional, Tuple
 
 _TABLE_READY = False
@@ -40,14 +41,36 @@ def configured() -> bool:
 def _connect():
     import psycopg
 
+    # No `options="-c statement_timeout=..."` startup parameter: Neon
+    # pooled DATABASE_URLs go through PgBouncer in transaction mode,
+    # which rejects untracked startup parameters ("unsupported startup
+    # parameter in options: statement_timeout") and refuses the whole
+    # connection. That silently demoted every lead to the in-memory
+    # fallback after PR #118. Timeouts are set per transaction with
+    # SET LOCAL in _session() instead.
     return psycopg.connect(
         os.environ["DATABASE_URL"].strip(),
         connect_timeout=5,
-        autocommit=True,
-        # Bound SQL execution too, not only connection establishment:
-        # a lock wait must reach the caller's fallback, not hang intake.
-        options="-c statement_timeout=5000 -c lock_timeout=5000",
     )
+
+
+@contextmanager
+def _session():
+    """One bounded transaction per store operation.
+
+    SET LOCAL scopes statement/lock timeouts to this transaction, so
+    they work through a transaction-mode pooler and never leak to the
+    next client sharing the server connection. A lock wait or slow
+    statement reaches the caller's fallback instead of hanging intake.
+    """
+    conn = _connect()
+    try:
+        with conn.transaction():
+            conn.execute("SET LOCAL statement_timeout = '5s'")
+            conn.execute("SET LOCAL lock_timeout = '5s'")
+            yield conn
+    finally:
+        conn.close()
 
 
 def _ensure_table(conn) -> None:
@@ -60,7 +83,7 @@ def _ensure_table(conn) -> None:
 def upsert_consultation(record: Dict[str, Any]) -> Dict[str, Any]:
     """Insert or replace one consultation record; returns it as stored."""
     stored = {**record, "mode": "postgres"}
-    with _connect() as conn:
+    with _session() as conn:
         _ensure_table(conn)
         conn.execute(
             """
@@ -88,7 +111,7 @@ def insert_consultation_if_absent(
     the earlier lookup raced or another store answered first.
     """
     stored = {**record, "mode": "postgres"}
-    with _connect() as conn:
+    with _session() as conn:
         _ensure_table(conn)
         row = conn.execute(
             """
@@ -122,7 +145,7 @@ def update_record_fields(
     live in the record JSONB alongside the original lead fields.
     """
     updated = {**record, **fields, "mode": "postgres"}
-    with _connect() as conn:
+    with _session() as conn:
         _ensure_table(conn)
         row = conn.execute(
             """
@@ -155,7 +178,7 @@ def find_consultations_by_email(
     contact_email: str, limit: int = 50
 ) -> List[Dict[str, Any]]:
     """Prior leads for one contact email, newest first (nurture match)."""
-    with _connect() as conn:
+    with _session() as conn:
         _ensure_table(conn)
         rows = conn.execute(
             """
@@ -180,7 +203,7 @@ def update_alert_outcome(
     readers also see the terminal status.
     """
     updated = {**record, **outcome, "mode": "postgres"}
-    with _connect() as conn:
+    with _session() as conn:
         _ensure_table(conn)
         row = conn.execute(
             """
@@ -210,7 +233,7 @@ def update_alert_outcome(
 
 
 def get_consultation(consultation_id: str) -> Optional[Dict[str, Any]]:
-    with _connect() as conn:
+    with _session() as conn:
         _ensure_table(conn)
         row = conn.execute(
             "SELECT record FROM consultations WHERE id = %s", (consultation_id,)
@@ -219,7 +242,7 @@ def get_consultation(consultation_id: str) -> Optional[Dict[str, Any]]:
 
 
 def list_consultations(skip: int = 0, limit: int = 10) -> List[Dict[str, Any]]:
-    with _connect() as conn:
+    with _session() as conn:
         _ensure_table(conn)
         rows = conn.execute(
             """
@@ -232,7 +255,7 @@ def list_consultations(skip: int = 0, limit: int = 10) -> List[Dict[str, Any]]:
 
 
 def count_consultations() -> int:
-    with _connect() as conn:
+    with _session() as conn:
         _ensure_table(conn)
         row = conn.execute("SELECT COUNT(*) FROM consultations").fetchone()
     return int(row[0]) if row else 0

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
 import os
 import re
 import secrets
@@ -28,6 +29,21 @@ except ImportError:  # pragma: no cover - flat backend/ import layout
     from lead_scoring import LeadSignals, score_lead, scoring_rules
 
 v1_router = APIRouter(prefix="/api/v1", tags=["v1"])
+logger = logging.getLogger(__name__)
+
+
+def _log_store_fallback(operation: str, exc: Exception) -> None:
+    """Make a Postgres fallback visible; never silent again.
+
+    Logs operation + error class/message only (no record, no email,
+    no connection string), so Render logs show why mode demoted.
+    """
+    logger.warning(
+        "lead_store %s failed, falling back: %s: %s",
+        operation,
+        type(exc).__name__,
+        str(exc)[:300],
+    )
 
 MAX_SUBMISSION_KEYS = 50
 MAX_SUBMISSION_BYTES = 32_768
@@ -411,8 +427,8 @@ def _prior_leads(contact_email: str, exclude_id: str) -> List[Dict[str, Any]]:
     if lead_store.configured():
         try:
             sources.append(lead_store.find_consultations_by_email(email))
-        except Exception:
-            pass  # fallback copies above remain discoverable
+        except Exception as exc:
+            _log_store_fallback("find_consultations_by_email", exc)
     for source in sources:
         for record in source:
             if not record or not record.get("id") or record["id"] == exclude_id:
@@ -486,8 +502,8 @@ def _update_prior_leads(
         if lead_store.configured():
             try:
                 lead_store.update_record_fields(prior, fields)
-            except Exception:
-                pass
+            except Exception as exc:
+                _log_store_fallback("update_record_fields", exc)
         try:
             service = FirestoreService("consultations")
             existing = service.get(prior["id"])
@@ -561,8 +577,8 @@ def _merged_consultations(cap: int = _MERGED_READ_CAP) -> List[Dict[str, Any]]:
     if lead_store.configured():
         try:
             sources.append(lead_store.list_consultations(skip=0, limit=cap))
-        except Exception:
-            pass  # fallback copies above remain discoverable
+        except Exception as exc:
+            _log_store_fallback("list_consultations", exc)
     for source in sources:
         for record in source:
             if record and record.get("id"):
@@ -590,8 +606,8 @@ def _store_consultation(record: Dict[str, Any]) -> Dict[str, Any]:
     if lead_store.configured():
         try:
             return lead_store.upsert_consultation(record)
-        except Exception:  # DB failure must never block intake
-            pass
+        except Exception as exc:  # DB failure must never block intake
+            _log_store_fallback("upsert_consultation", exc)
     return _store_consultation_fallback(record)
 
 
@@ -635,8 +651,8 @@ def _get_consultation_by_id(consultation_id: str) -> Optional[Dict[str, Any]]:
             found = lead_store.get_consultation(consultation_id)
             if found is not None:
                 copies.append(found)
-        except Exception:
-            pass
+        except Exception as exc:
+            _log_store_fallback("get_consultation", exc)
     if not copies:
         return None
     return _merge_consultation_copies(copies)
@@ -656,8 +672,8 @@ def _count_consultations() -> int:
     if lead_store.configured():
         try:
             counts.append(lead_store.count_consultations())
-        except Exception:
-            pass
+        except Exception as exc:
+            _log_store_fallback("count_consultations", exc)
     try:
         counts.append(FirestoreService("consultations").count())
     except Exception:
@@ -733,8 +749,8 @@ def _dispatch_enterprise_alert(record: Dict[str, Any]) -> None:
     if lead_store.configured():
         try:
             lead_store.update_alert_outcome(record, outcome)
-        except Exception:
-            pass
+        except Exception as exc:
+            _log_store_fallback("update_alert_outcome", exc)
     try:
         service = FirestoreService("consultations")
         existing = service.get(record["id"]) or record
