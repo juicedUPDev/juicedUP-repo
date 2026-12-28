@@ -5,13 +5,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 APP = (ROOT / "backend" / "app.py").read_text(encoding="utf-8")
 SW = (ROOT / "backend" / "static" / "sw.js").read_text(encoding="utf-8")
-REGISTER = (ROOT / "backend" / "static" / "register-sw.js").read_text(
-    encoding="utf-8"
-)
+REGISTER = (ROOT / "backend" / "static" / "register-sw.js").read_text(encoding="utf-8")
 INDEX = (ROOT / "backend" / "templates" / "index.html").read_text(encoding="utf-8")
-OFFLINE = (ROOT / "backend" / "templates" / "offline.html").read_text(
-    encoding="utf-8"
-)
+OFFLINE = (ROOT / "backend" / "templates" / "offline.html").read_text(encoding="utf-8")
 
 
 def test_root_scope_service_worker_route():
