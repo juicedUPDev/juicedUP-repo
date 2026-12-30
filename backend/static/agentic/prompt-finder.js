@@ -1,10 +1,17 @@
 // Prompt Finder: no-account visitor tool for JuiceBot2.
-// Visitor types a task -> safety guard first (JuiceRouter) -> existing
-// POST /api/route over the prompt catalog -> shareable result card.
+// Visitor types a task -> safety guard first (JuiceRouter) -> inference
+// router POST /api/route over the prompt catalog -> shareable result card.
+// Router integration: TF-IDF ranking (score + matched terms), clarify
+// top-3 when the API/local router is unsure or the top two are a close
+// call, route latency, and best-effort GET /api/route/metrics.
 // Share link encodes task + chosen prompt id in URL params, so opening
 // the link reproduces the same result. No key, no account, no storage.
 (function (root) {
   "use strict";
+
+  // Second result at >=85% of the top score is a close call: ask the
+  // visitor to pick from the top 3 instead of declaring a winner.
+  var CLOSE_CALL_RATIO = 0.85;
 
   function buildShareUrl(base, task, promptId) {
     var url = new URL(base);
@@ -37,10 +44,58 @@
     );
   }
 
+  function matchedTerms(result) {
+    if (!result || !result.matched_terms) return [];
+    return result.matched_terms.map(function (m) {
+      return typeof m === "string" ? m : m.term;
+    }).filter(Boolean);
+  }
+
+  // Clarify when: API says clarify / no results, local JuiceRouter was
+  // low-confidence, or #2 scores within CLOSE_CALL_RATIO of #1.
+  function clarifyState(outcome) {
+    var results = (outcome && outcome.results) || [];
+    if (!results.length) return { clarify: true, reason: "no_match" };
+    if (outcome.clarify) return { clarify: true, reason: "router_clarify" };
+    if (outcome.route && outcome.route.clarify) {
+      return { clarify: true, reason: "low_confidence" };
+    }
+    var second = results[1];
+    if (second && typeof second.confidence === "number" &&
+        second.confidence >= CLOSE_CALL_RATIO) {
+      return { clarify: true, reason: "close_call" };
+    }
+    return { clarify: false, reason: "" };
+  }
+
+  function routerSummary(outcome) {
+    var parts = [];
+    if (outcome.route && outcome.route.agent) {
+      parts.push("agent " + outcome.route.agent + " (" +
+        Math.round((outcome.route.confidence || 0) * 100) + "%)");
+    }
+    if (typeof outcome.latency_ms === "number") {
+      parts.push("routed in " + outcome.latency_ms + "ms");
+    }
+    var m = outcome.metrics;
+    if (m && typeof m.indexed_terms === "number") {
+      parts.push(m.catalog_prompts + " prompts · " + m.indexed_terms +
+        " indexed terms · " + m.routes + " routes · cache " +
+        m.cache_hits + "/" + (m.cache_hits + m.cache_misses) + " hits");
+      if (m.latency_ms && typeof m.latency_ms.p50 === "number") {
+        parts.push("router p50 " + m.latency_ms.p50 + "ms");
+      }
+    }
+    return parts.join(" · ");
+  }
+
   function findPrompts(task, fetchFn) {
     var routed = root.JuiceRouter.route(task);
     if (routed.hold) {
-      return Promise.resolve({ hold: true, guard: routed.guard, reason: routed.reason, results: [] });
+      return Promise.resolve({
+        hold: true, guard: routed.guard, reason: routed.reason,
+        route: routed, clarify: false, results: []
+      });
     }
     return fetchFn("/api/route", {
       method: "POST",
@@ -50,11 +105,26 @@
       if (!res.ok) throw new Error("Prompt catalog returned " + res.status);
       return res.json();
     }).then(function (data) {
-      return {
+      var outcome = {
         hold: false,
         catalog_prompts: data.catalog_prompts,
-        results: data.results || []
+        results: data.results || [],
+        clarify: !!data.clarify,
+        latency_ms: data.latency_ms,
+        weights: data.weights || null,
+        route: routed,
+        metrics: null
       };
+      // Metrics are decoration: never fail the finder over them.
+      return fetchFn("/api/route/metrics", { method: "GET" })
+        .then(function (res) { return res.ok ? res.json() : null; })
+        .then(function (metrics) {
+          if (metrics && typeof metrics.indexed_terms === "number") {
+            outcome.metrics = metrics;
+          }
+          return outcome;
+        })
+        .catch(function () { return outcome; });
     });
   }
 
@@ -63,7 +133,11 @@
     parseParams: parseParams,
     pickResult: pickResult,
     shareText: shareText,
-    findPrompts: findPrompts
+    findPrompts: findPrompts,
+    matchedTerms: matchedTerms,
+    clarifyState: clarifyState,
+    routerSummary: routerSummary,
+    CLOSE_CALL_RATIO: CLOSE_CALL_RATIO
   };
   root.PromptFinder = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
@@ -83,33 +157,70 @@
       card.appendChild(hold);
       return null;
     }
+    var state = clarifyState(outcome);
     if (!outcome.results.length) {
-      card.textContent = "No prompt matched that task yet. Try describing the outcome you want.";
+      card.textContent = "No prompt matched that task yet. " +
+        "Clarify the outcome you want and try again.";
       return null;
     }
     var best = pickResult(outcome.results, wantedPromptId);
+    if (state.clarify && !wantedPromptId) {
+      var ask = document.createElement("p");
+      ask.className = "finder-clarify";
+      ask.textContent = state.reason === "close_call"
+        ? "Close call — the router ranked these top 3 nearly even. Pick the closest:"
+        : "Low router confidence — pick the closest of these top 3:";
+      card.appendChild(ask);
+    }
     var h = document.createElement("h3");
-    h.textContent = "Best prompt: " + best.title;
+    h.textContent = (state.clarify && !wantedPromptId ? "Top match: " : "Best prompt: ") + best.title;
     var meta = document.createElement("p");
     meta.className = "note";
     meta.textContent = best.id + " · " + best.category + " · matched from " +
       outcome.catalog_prompts + " prompts · confidence " +
-      Math.round((best.confidence || 0) * 100) + "%";
+      Math.round((best.confidence || 0) * 100) + "%" +
+      (typeof best.score === "number" ? " · score " + best.score : "");
     var desc = document.createElement("p");
     desc.textContent = best.description;
     card.appendChild(h); card.appendChild(meta); card.appendChild(desc);
+    var terms = matchedTerms(best);
+    if (terms.length) {
+      var why = document.createElement("p");
+      why.className = "note";
+      why.textContent = "Why this matched: " + terms.join(", ");
+      card.appendChild(why);
+    }
     if (best.variables && best.variables.length) {
       var vars = document.createElement("p");
       vars.className = "note";
       vars.textContent = "Fill in: " + best.variables.join(", ");
       card.appendChild(vars);
     }
+    // Top-3 are selectable: picking one re-renders + updates share link.
     var others = outcome.results.filter(function (r) { return r.id !== best.id; });
     if (others.length) {
-      var alt = document.createElement("p");
-      alt.className = "note";
-      alt.textContent = "Also close: " + others.map(function (r) { return r.title; }).join(" · ");
-      card.appendChild(alt);
+      var altLabel = document.createElement("p");
+      altLabel.className = "note";
+      altLabel.textContent = state.clarify ? "Or pick:" : "Also close:";
+      card.appendChild(altLabel);
+      var altRow = document.createElement("div");
+      altRow.className = "row";
+      others.forEach(function (r) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = r.title + " (" +
+          Math.round((r.confidence || 0) * 100) + "%)";
+        btn.onclick = function () { render(task, outcome, r.id); };
+        altRow.appendChild(btn);
+      });
+      card.appendChild(altRow);
+    }
+    var summary = routerSummary(outcome);
+    if (summary) {
+      var routerLine = document.createElement("p");
+      routerLine.className = "note finder-router";
+      routerLine.textContent = "Router: " + summary;
+      card.appendChild(routerLine);
     }
     var shareUrl = buildShareUrl(window.location.href, task, best.id);
     var row = document.createElement("div");
