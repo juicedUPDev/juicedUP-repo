@@ -11,6 +11,7 @@ from backend.lead_sheets_log import (  # noqa: E402
     append_lead_to_sheet,
     build_row,
     configured,
+    idempotency_key,
     initial_status,
 )
 
@@ -41,7 +42,8 @@ def test_unconfigured_is_noop():
     outcome = append_lead_to_sheet(
         RECORD, env={}, http_post=lambda *a: calls.append(a) or 200
     )
-    assert outcome == {"sheets_log_status": "not_configured"}
+    assert outcome["sheets_log_status"] == "not_configured"
+    assert outcome["sheets_log_attempts"] == 0
     assert calls == []
 
 
@@ -58,7 +60,10 @@ def test_append_payload_and_user_agent():
         http_post=fake_post,
         token_provider=lambda info: "tok-123",
     )
-    assert outcome == {"sheets_log_status": "sent"}
+    assert outcome["sheets_log_status"] == "sent"
+    assert outcome["sheets_log_error"] is None
+    assert outcome["sheets_log_attempts"] == 1
+    assert outcome["sheets_log_idempotency_key"] == "sheets-log:c_test123"
     assert "spreadsheets/sheet-abc/values/Leads%21A%3AI:append" in seen["url"]
     assert "valueInputOption=RAW" in seen["url"]
     assert seen["headers"]["Authorization"] == "Bearer tok-123"
@@ -79,7 +84,8 @@ def test_failure_logged_not_raised(caplog):
             http_post=boom,
             token_provider=lambda info: "tok",
         )
-    assert outcome == {"sheets_log_status": "failed"}
+    assert outcome["sheets_log_status"] == "failed"
+    assert outcome["sheets_log_error"]
     assert "c_test123" in caplog.text
     assert "lead@example.com" not in caplog.text  # no PII in logs
 
@@ -91,7 +97,8 @@ def test_http_error_status_is_failure():
         http_post=lambda *a: 403,
         token_provider=lambda info: "tok",
     )
-    assert outcome == {"sheets_log_status": "failed"}
+    assert outcome["sheets_log_status"] == "failed"
+    assert outcome["sheets_log_error"]
 
 
 WEBHOOK_ENV = {
@@ -129,10 +136,16 @@ def test_webhook_payload_token_and_row():
         return 200
 
     outcome = append_lead_to_sheet(RECORD, env=WEBHOOK_ENV, http_post=fake_post)
-    assert outcome == {"sheets_log_status": "sent"}
+    assert outcome["sheets_log_status"] == "sent"
+    assert outcome["sheets_log_error"] is None
+    assert outcome["sheets_log_attempts"] == 1
+    assert outcome["sheets_log_idempotency_key"] == "sheets-log:c_test123"
     assert seen["url"] == WEBHOOK_ENV["GOOGLE_SHEETS_WEBHOOK_URL"]
     assert seen["body"]["token"] == "test-token-123"
     assert seen["body"]["row"] == build_row(RECORD)
+    assert seen["body"]["lead_id"] == "c_test123"
+    assert seen["body"]["idempotency_key"] == idempotency_key(RECORD)
+    assert seen["headers"]["X-Idempotency-Key"] == "sheets-log:c_test123"
     assert seen["headers"]["User-Agent"] == "ejesse-lead-sheets-log/1.0"
 
 
@@ -145,7 +158,10 @@ def test_webhook_preferred_over_service_account():
         http_post=lambda u, b, h: urls.append(u) or 200,
         token_provider=lambda info: "tok",
     )
-    assert outcome == {"sheets_log_status": "sent"}
+    assert outcome["sheets_log_status"] == "sent"
+    assert outcome["sheets_log_error"] is None
+    assert outcome["sheets_log_attempts"] == 1
+    assert outcome["sheets_log_idempotency_key"] == "sheets-log:c_test123"
     assert urls == [WEBHOOK_ENV["GOOGLE_SHEETS_WEBHOOK_URL"]]
 
 
@@ -154,7 +170,26 @@ def test_webhook_failure_logged_not_raised(caplog):
         outcome = append_lead_to_sheet(
             RECORD, env=WEBHOOK_ENV, http_post=lambda *a: 403
         )
-    assert outcome == {"sheets_log_status": "failed"}
+    assert outcome["sheets_log_status"] == "failed"
+    assert outcome["sheets_log_error"]
     assert "c_test123" in caplog.text
     assert "test-token-123" not in caplog.text  # secret never logged
     assert "lead@example.com" not in caplog.text
+
+
+def test_retry_attempts_increment_and_key_stable():
+    record = dict(RECORD, sheets_log_attempts=2, sheets_log_status="failed")
+    seen = []
+    outcome = append_lead_to_sheet(
+        record,
+        env=WEBHOOK_ENV,
+        http_post=lambda u, b, h: seen.append(json.loads(b)) or 401,
+    )
+    assert outcome["sheets_log_status"] == "failed"
+    assert outcome["sheets_log_attempts"] == 3
+    assert outcome["sheets_log_error"] == "RuntimeError: Sheets webhook HTTP 401"
+    assert outcome["sheets_log_attempted_at"]
+    # Same key on every retry: receiver dedupes, no duplicate row.
+    assert seen[0]["idempotency_key"] == idempotency_key(RECORD)
+    assert outcome["sheets_log_idempotency_key"] == seen[0]["idempotency_key"]
+    assert "test-token-123" not in outcome["sheets_log_error"]

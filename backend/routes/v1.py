@@ -37,6 +37,7 @@ try:
         scoring_rules,
     )
     from backend.lead_sheets_log import append_lead_to_sheet
+    from backend.lead_sheets_log import idempotency_key as sheets_idempotency_key
     from backend.lead_sheets_log import initial_status as sheets_initial_status
     from backend.lead_summary import build_lead_summary
 except ImportError:  # pragma: no cover - flat backend/ import layout
@@ -59,6 +60,7 @@ except ImportError:  # pragma: no cover - flat backend/ import layout
         scoring_rules,
     )
     from lead_sheets_log import append_lead_to_sheet
+    from lead_sheets_log import idempotency_key as sheets_idempotency_key
     from lead_sheets_log import initial_status as sheets_initial_status
     from lead_summary import build_lead_summary
 
@@ -825,6 +827,13 @@ _PROPOSAL_KEYS = (
     "proposal_draft_version",
     "proposal_draft_updated_at",
 )
+_SHEETS_LOG_KEYS = (
+    "sheets_log_status",
+    "sheets_log_error",
+    "sheets_log_attempts",
+    "sheets_log_attempted_at",
+    "sheets_log_idempotency_key",
+)
 _MERGED_READ_CAP = 1000
 
 
@@ -845,6 +854,7 @@ def _merge_consultation_copies(copies: List[Dict[str, Any]]) -> Dict[str, Any]:
     latest_outcome: Dict[str, Any] = {}
     latest_review: Dict[str, Any] = {}
     latest_proposal: Dict[str, Any] = {}
+    latest_sheets: Dict[str, Any] = {}
     for copy in copies:
         if not copy:
             continue
@@ -869,10 +879,18 @@ def _merge_consultation_copies(copies: List[Dict[str, Any]]) -> Dict[str, Any]:
             latest_proposal.get("proposal_draft_updated_at") or ""
         ):
             latest_proposal = {key: copy[key] for key in _PROPOSAL_KEYS if key in copy}
+        # Newest Sheets-log attempt wins, so a stale queued copy
+        # cannot mask a failed/sent outcome (or its error) recorded
+        # by the dispatch thread or an admin retry in another store.
+        if str(copy.get("sheets_log_attempted_at") or "") > str(
+            latest_sheets.get("sheets_log_attempted_at") or ""
+        ):
+            latest_sheets = {key: copy[key] for key in _SHEETS_LOG_KEYS if key in copy}
     merged.update(terminal)
     merged.update(latest_outcome)
     merged.update(latest_review)
     merged.update(latest_proposal)
+    merged.update(latest_sheets)
     return merged
 
 
@@ -1180,22 +1198,85 @@ def _dispatch_enterprise_alert(record: Dict[str, Any]) -> None:
         pass
 
 
+# Serializes Sheets appends in-process: the intake dispatch thread
+# and an admin retry must not append the same lead concurrently.
+# Cross-process duplicates are prevented by the stable per-lead
+# idempotency key the receiver dedupes on.
+_SHEETS_LOG_LOCK = threading.Lock()
+
+
 def _dispatch_sheets_log(record: Dict[str, Any]) -> None:
     """Background: append lead to Google Sheets log; never raises.
 
     Optional leg replacing the IFTTT Sheets applet. Unconfigured env
-    is a no-op (status stays not_configured on the record).
+    is a no-op (status stays not_configured on the record). The
+    outcome -- status, sanitized error, attempt count, timestamp,
+    idempotency key -- is persisted to every store copy so a failure
+    (e.g. webhook HTTP 401) is visible and retryable, never silent.
     """
-    outcome = append_lead_to_sheet(record)
-    if outcome.get("sheets_log_status") == "not_configured":
-        return
-    if record.get("id") in CONSULTATIONS:
-        CONSULTATIONS[record["id"]].update(outcome)
-    if lead_store.configured():
-        try:
-            lead_store.update_record_fields(record, outcome)
-        except Exception as exc:
-            _log_store_fallback("sheets_log_outcome", exc)
+    with _SHEETS_LOG_LOCK:
+        outcome = append_lead_to_sheet(record)
+        if outcome.get("sheets_log_status") == "not_configured":
+            return
+        _persist_lead_fields(record, outcome)
+
+
+def _retry_sheets_log(limit: int, lead_id: Optional[str]) -> Dict[str, Any]:
+    """Admin retry for failed/queued Sheets-log leads; never raises.
+
+    Re-reads each candidate under the append lock and skips any lead
+    whose status is no longer failed/queued (already sent by the
+    dispatch thread or an earlier retry), so retry is idempotent
+    in-process; the stable idempotency key covers the receiver.
+    """
+    if lead_id:
+        found = _get_consultation_by_id(lead_id)
+        candidates = [found] if found else []
+    else:
+        candidates = [
+            record
+            for record in _merged_consultations()
+            if record.get("sheets_log_status") in ("failed", "queued")
+        ][:limit]
+    results: List[Dict[str, Any]] = []
+    for candidate in candidates:
+        with _SHEETS_LOG_LOCK:
+            record = _get_consultation_by_id(candidate["id"]) or candidate
+            previous = record.get("sheets_log_status")
+            if previous not in ("failed", "queued"):
+                results.append(
+                    {
+                        "lead_id": record["id"],
+                        "previous_status": previous,
+                        "sheets_log_status": previous,
+                        "skipped": True,
+                        "reason": "not_failed_or_queued",
+                    }
+                )
+                continue
+            outcome = append_lead_to_sheet(record)
+            persisted = _persist_lead_fields(record, outcome)
+            results.append(
+                {
+                    "lead_id": record["id"],
+                    "previous_status": previous,
+                    "sheets_log_status": outcome["sheets_log_status"],
+                    "sheets_log_error": outcome.get("sheets_log_error"),
+                    "sheets_log_attempts": outcome.get("sheets_log_attempts"),
+                    "sheets_log_idempotency_key": outcome.get(
+                        "sheets_log_idempotency_key"
+                    ),
+                    "persisted_to": persisted,
+                    "skipped": False,
+                }
+            )
+    return {
+        "attempted": sum(1 for r in results if not r["skipped"]),
+        "sent": sum(1 for r in results if r["sheets_log_status"] == "sent"),
+        "failed": sum(1 for r in results if r["sheets_log_status"] == "failed"),
+        "skipped": sum(1 for r in results if r["skipped"]),
+        "data": results,
+    }
 
 
 async def _idempotent_replay(
@@ -1372,6 +1453,10 @@ async def create_consultation(
         "alerted_at": None,
         "alert_detail": None,
         "sheets_log_status": sheets_initial_status(),
+        "sheets_log_error": None,
+        "sheets_log_attempts": 0,
+        "sheets_log_attempted_at": None,
+        "sheets_log_idempotency_key": sheets_idempotency_key({"id": consultation_id}),
     }
     # Proposal draft loop: >=100-pt enterprise leads clearing the
     # 4.50x gate get a draft-only record awaiting Juice's
@@ -1474,6 +1559,34 @@ async def list_lead_alerts(
             for r in enterprise
         ],
     }
+
+
+@v1_router.post(
+    "/lead-scoring/sheets-log/retry",
+    status_code=status.HTTP_200_OK,
+    summary="Retry failed/queued Sheets lead-log appends (admin)",
+    description=(
+        "Admin-only (LEADS_API_KEY): re-append leads whose "
+        "sheets_log_status is failed or queued (one lead via lead_id, "
+        "else up to limit, newest first). Each attempt persists "
+        "status/error/attempts; the stable per-lead idempotency key "
+        "prevents duplicate rows at the receiver. Sheets logging is "
+        "not live until a row is verified in the sheet."
+    ),
+)
+async def retry_sheets_log(
+    lead_id: Optional[str] = Query(default=None, max_length=120),
+    limit: int = Query(10, ge=1, le=50, description="Max leads to retry"),
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    authorization: Optional[str] = Header(default=None),
+):
+    """Retry Sheets-log appends for failed/queued leads (admin-only)."""
+    _require_leads_admin(x_api_key, authorization)
+    if lead_id and await asyncio.to_thread(_get_consultation_by_id, lead_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Lead not found."
+        )
+    return await asyncio.to_thread(_retry_sheets_log, limit, lead_id)
 
 
 @v1_router.get(
