@@ -298,6 +298,75 @@ def _confidence(with_n: int, without_n: int, effect: float) -> str:
     return "low"
 
 
+def _rule_stats(decided):
+    rules = {}
+    for record in decided:
+        breakdown = record.get("score_breakdown") or []
+        if not isinstance(breakdown, list):
+            continue
+        seen = set()
+        for event in breakdown:
+            if not isinstance(event, dict):
+                continue
+            rule_id = str(event.get("rule_id") or "")
+            if not rule_id or rule_id in seen:
+                continue
+            seen.add(rule_id)
+            entry = rules.setdefault(
+                rule_id, {"with_won": 0, "with_decided": 0, "points_sum": 0.0}
+            )
+            entry["with_decided"] += 1
+            if record.get("outcome_status") == "won":
+                entry["with_won"] += 1
+            try:
+                entry["points_sum"] += float(event.get("points") or 0)
+            except (TypeError, ValueError):
+                pass
+    return rules
+
+
+def _proposed_points(current, effect):
+    if current >= 0:
+        delta = MAX_DELTA_POINTS if effect > 0 else -MAX_DELTA_POINTS
+        return max(0.0, current + delta)
+    delta = -MAX_DELTA_POINTS if effect < 0 else MAX_DELTA_POINTS
+    return min(0.0, current + delta)
+
+
+def _proposal_for_rule(rule_id, entry, decided_n, total_won):
+    with_n = entry["with_decided"]
+    without_n = decided_n - with_n
+    if with_n < MIN_RULE_DECIDED or without_n < MIN_RULE_DECIDED:
+        return None
+    with_rate = entry["with_won"] / with_n
+    without_rate = (total_won - entry["with_won"]) / without_n
+    effect = round(with_rate - without_rate, 4)
+    if abs(effect) < MIN_EFFECT:
+        return None
+    current = round(entry["points_sum"] / with_n, 2)
+    proposed = _proposed_points(current, effect)
+    return {
+        "id": f"tune:{rule_id}",
+        "rule_id": rule_id,
+        "current_avg_points": current,
+        "proposed_points": proposed,
+        "delta_points": round(proposed - current, 2),
+        "evidence": {
+            "decided_with_rule": with_n,
+            "won_with_rule": entry["with_won"],
+            "win_rate_with_rule": round(with_rate, 4),
+            "decided_without_rule": without_n,
+            "win_rate_without_rule": round(without_rate, 4),
+            "effect": effect,
+        },
+        "confidence": _confidence(with_n, without_n, effect),
+        "status": "pending_human_approval",
+        "human_approval_required": True,
+        "auto_applied": False,
+        "applied": False,
+    }
+
+
 def build_tuning_proposals(
     records: Iterable[Dict[str, Any]],
     generated_at: Optional[str] = None,
@@ -313,75 +382,18 @@ def build_tuning_proposals(
     """
     rows = [r for r in records if isinstance(r, dict)]
     decided = [r for r in rows if r.get("outcome_status") in ("won", "lost")]
-    rules: Dict[str, Dict[str, Any]] = {}
-    for record in decided:
-        breakdown = record.get("score_breakdown") or []
-        if not isinstance(breakdown, list):
-            continue
-        seen = set()
-        for event in breakdown:
-            if not isinstance(event, dict):
-                continue
-            rule_id = str(event.get("rule_id") or "")
-            if not rule_id or rule_id in seen:
-                continue
-            seen.add(rule_id)
-            entry = rules.setdefault(
-                rule_id,
-                {"with_won": 0, "with_decided": 0, "points_sum": 0.0},
-            )
-            entry["with_decided"] += 1
-            if record.get("outcome_status") == "won":
-                entry["with_won"] += 1
-            try:
-                entry["points_sum"] += float(event.get("points") or 0)
-            except (TypeError, ValueError):
-                pass
+    rules = _rule_stats(decided)
     total_won = sum(1 for r in decided if r.get("outcome_status") == "won")
-    proposals: List[Dict[str, Any]] = []
-    for rule_id in sorted(rules):
-        entry = rules[rule_id]
-        with_n = entry["with_decided"]
-        without_n = len(decided) - with_n
-        if with_n < MIN_RULE_DECIDED or without_n < MIN_RULE_DECIDED:
-            continue
-        with_rate = entry["with_won"] / with_n
-        without_rate = (total_won - entry["with_won"]) / without_n
-        effect = round(with_rate - without_rate, 4)
-        if abs(effect) < MIN_EFFECT:
-            continue
-        current = round(entry["points_sum"] / with_n, 2)
-        # Positive rules that predict wins earn points; risk rules
-        # (negative points) that predict losses deepen. The reverse
-        # softens toward zero, never past it.
-        if current >= 0:
-            delta = MAX_DELTA_POINTS if effect > 0 else -MAX_DELTA_POINTS
-            proposed = max(0.0, current + delta)
-        else:
-            delta = -MAX_DELTA_POINTS if effect < 0 else MAX_DELTA_POINTS
-            proposed = min(0.0, current + delta)
-        proposals.append(
-            {
-                "id": f"tune:{rule_id}",
-                "rule_id": rule_id,
-                "current_avg_points": current,
-                "proposed_points": proposed,
-                "delta_points": round(proposed - current, 2),
-                "evidence": {
-                    "decided_with_rule": with_n,
-                    "won_with_rule": entry["with_won"],
-                    "win_rate_with_rule": round(with_rate, 4),
-                    "decided_without_rule": without_n,
-                    "win_rate_without_rule": round(without_rate, 4),
-                    "effect": effect,
-                },
-                "confidence": _confidence(with_n, without_n, effect),
-                "status": "pending_human_approval",
-                "human_approval_required": True,
-                "auto_applied": False,
-                "applied": False,
-            }
+    proposals = [
+        proposal
+        for rule_id in sorted(rules)
+        if (
+            proposal := _proposal_for_rule(
+                rule_id, rules[rule_id], len(decided), total_won
+            )
         )
+        is not None
+    ]
     proposals.sort(key=lambda p: -abs(p["evidence"]["effect"]))
     return {
         "mode": "report_only",
