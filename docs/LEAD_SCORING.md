@@ -258,3 +258,18 @@ verifies the canon constants in `backend/lead_scoring.py`.
    Sheets-log delivery status counts. No PII (email, organization,
    query, notes, draft bodies) is included, so the daily State of
    the Union can quote it directly.
+8. **Manual nurture branches (built, partial):** warm 60-99 leads
+   become due for manual follow-up 48 hours after their brief when
+   no won/lost outcome is recorded and they are outside quarantine;
+   only the newest brief per contact email queues, so a nurture
+   re-score supersedes older records. Admin
+   `GET /api/v1/lead-scoring/nurture-queue` (`LEADS_API_KEY`) lists
+   due leads oldest-first, each with a deterministic draft-only
+   message and a suggested branch by score (`resource_nudge`
+   60-69, `resource_plus_checkin` 70-84, `consult_invite` 85-99).
+   `POST /api/v1/leads/{id}/nurture-decision` records Juice's
+   `approve` / `reject`: approve only marks the draft
+   `approved_to_send` (`outbound_sent` always false) -- no outbound
+   message is sent by this code; Juice sends manually. Either
+   decision removes the lead from the queue. Automated nurture
+   sending/sequencing remains Planned (not built).

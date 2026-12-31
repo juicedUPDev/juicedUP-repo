@@ -108,7 +108,7 @@ section{margin-top:2.5rem}a{color:var(--brand)}
 <div class="card"><h3>Learn auto-tuning</h3><p>Partial: the report-only Learn report and per-rule tuning proposals (evidence counts, confidence, capped deltas, gates unchanged) are built for human approval and apply nothing. Automatically tuning scoring weights from outcomes is not wired yet.</p></div>
 <div class="card"><h3>Canvas video renderer / publish</h3><p>Headless canvas spec, validator, caption track, safety gate, admin validate, and a deterministic SVG preview-frame renderer (admin-only) are built; video rendering and publishing are not wired yet — publishable stays false.</p></div>
 <div class="card"><h3>Direct Sheets lead logging</h3><p>Built and configured, but test leads still return HTTP 401 from the Apps Script webhook and no row has landed. It is not live until the script is redeployed as a new version and a test row lands.</p></div>
-<div class="card"><h3>Human-review branches</h3><p>Quarantine approve/reject and the proposal draft approve/revise/reject loop are live (above). Manual proposal / nurture paths beyond those are not wired yet, and outbound sending stays manual by design.</p></div>
+<div class="card"><h3>Human-review branches</h3><p>Partial: quarantine approve/reject and the proposal draft loop are live (above), and a manual nurture queue for warm 60–99 leads (due 48h after brief, draft-only messages, approve/reject, nothing sent) is built in code. Automated nurture sending/sequencing and manual proposal paths beyond the draft loop are not wired yet; outbound sending stays manual by design.</p></div>
 </div>
 </section>
 
