@@ -85,6 +85,7 @@ section{margin-top:2.5rem}a{color:var(--brand)}
 <tr><td>&lt;60 pts</td><td>Self-serve</td><td><a href="/hustlehack/resources">/hustlehack/resources</a></td></tr>
 </table>
 <p>Developer-track leads do not dead-end: returning with the same work email re-scores the lead with repeat-brief velocity and appends to its score history in Neon; the enterprise alert fires once, on the first crossing to ≥100. Self-reported HustleHack card progress (cards implemented, HH001–HH138) adds capped intent points — 5/10/15, never more than 15 — and your best reported progress carries into re-scores.</p>
+<p>The <strong>inference router</strong> is live in the public consult chat and Prompt Finder: safety HOLD guards stop disallowed requests, low-confidence matches ask a clarifying question instead of guessing, pricing questions reach the consult desk, and Prompt Finder ranks by matched terms with latency/metrics that cannot block results. If routing fails, chat stays available unrouted rather than going down.</p>
 <p>Risky briefs are held, not alerted: a disposable email, missing organization and role, or repeat spam velocity routes a lead to <strong>quarantine</strong> for human review — alerts suppressed until Juice approves, which restores the original route. Reject keeps it held.</p>
 <p>Outcomes close the loop manually: Juice records <strong>won / lost / override</strong> per lead through an admin-only endpoint, stored append-only in Neon with the latest outcome on the lead record. Recording is manual. A report-only Learn report (admin) aggregates outcomes by tier, score band, and route with suggested weight adjustments — scoring weights are never auto-tuned from outcomes.</p>
 <p>An admin-only summary endpoint reads the Neon-backed lead records and returns <strong>counts only — no PII</strong>: last-24-hour and last-7-day volume by tier, route, and quarantine status, pending review and draft queues, recorded outcomes, and alert / Sheets-log delivery counts. It feeds the daily State of the Union.</p>
@@ -105,6 +106,8 @@ section{margin-top:2.5rem}a{color:var(--brand)}
 <div class="grid">
 <div class="card"><h3>Verified card progress</h3><p>Self-reported card progress already scores live, capped (above). Verifying it against the HustleHack Masterlist/XP record is not wired yet.</p></div>
 <div class="card"><h3>Learn auto-tuning</h3><p>The report-only Learn report is live (above): outcome aggregation with suggested adjustments. Automatically tuning scoring weights from outcomes is not wired yet.</p></div>
+<div class="card"><h3>Canvas renderer / publish</h3><p>Headless canvas spec, validator, caption track, safety gate, and admin validate endpoint are live; rendering frames and publishing are not wired yet — publishable stays false.</p></div>
+<div class="card"><h3>Direct Sheets lead logging</h3><p>Built and configured, but test leads still return HTTP 401 from the Apps Script webhook and no row has landed. It is not live until the script is redeployed as a new version and a test row lands.</p></div>
 <div class="card"><h3>Human-review branches</h3><p>Quarantine approve/reject and the proposal draft approve/revise/reject loop are live (above). Manual proposal / nurture paths beyond those are not wired yet, and outbound sending stays manual by design.</p></div>
 </div>
 </section>
