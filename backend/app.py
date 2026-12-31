@@ -1221,6 +1221,15 @@ try:
 except ImportError as e:
     print(f"Warning: Could not import ecosystem_console router: {e}")
 
+try:
+    try:
+        from backend.routes.mcp_public import router as mcp_public_router
+    except ImportError:
+        from routes.mcp_public import router as mcp_public_router
+    app.include_router(mcp_public_router)
+except ImportError as e:
+    print(f"Warning: Could not import mcp_public router: {e}")
+
 
 if __name__ == "__main__":
     import uvicorn
