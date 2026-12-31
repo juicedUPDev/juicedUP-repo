@@ -19,9 +19,9 @@ from pydantic import BaseModel, Field, field_validator
 
 try:
     from backend import lead_store
-    from backend.card_progress_proof import verify_card_progress_proof
     from backend.canvas_bundle import build_render_bundle
     from backend.canvas_render import render_preview
+    from backend.card_progress_proof import verify_card_progress_proof
     from backend.config import FirestoreService
     from backend.lead_alerts import configured_channels, dispatch_alert
     from backend.lead_learn import build_learn_report, build_tuning_proposals
@@ -45,9 +45,9 @@ try:
     from backend.lead_summary import build_lead_summary
 except ImportError:  # pragma: no cover - flat backend/ import layout
     import lead_store
-    from card_progress_proof import verify_card_progress_proof
     from canvas_bundle import build_render_bundle
     from canvas_render import render_preview
+    from card_progress_proof import verify_card_progress_proof
     from config import FirestoreService
     from lead_alerts import configured_channels, dispatch_alert
     from lead_learn import build_learn_report, build_tuning_proposals
