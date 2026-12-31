@@ -26,7 +26,7 @@ Canon gates, preserved exactly:
 
 ## Live (verified in production through 2026-12-31)
 
-Production healthy at `b432646` (2026-12-31), 389 prompts. Inference router is live (#163 public consult chat, #164 Prompt Finder signals, #166 review fixes): safety HOLD guards, clarify on low confidence, pricing to the consult desk, matched-term ranking, bounded metrics wait, and unrouted-chat fallback on router failure. Dependabot batch #149-#153 and httpx CI fix #165 are merged and deployed; test lead returned `mode: postgres` on the upgraded psycopg. Durable lead store is Neon
+Production healthy at `5d616bb` (2026-12-31, release 2.4.0 / v2.4.0-governed-systems metadata in the consolidation PR), 389 prompts. Since 2.3.1, live in production: CSP enforcing on `/docs`, `/redoc`, `/static/agentic/*` (#168); canvas deterministic SVG preview renderer, admin-only, publishable always false (#169); Sheets-log outcome persistence, admin retry, and idempotency (#170) — Sheets logging itself still **not live** (401, below); Learn tuning proposals, report-only (#171); manual warm-lead nurture queue, draft-only (#172); CubeUI durable operator snapshots in Neon, selection-restore only, not true rollback (#174); card-progress HMAC proof verification (#175); public read-only MCP proof `POST /mcp` (#176, partial). Inference router is live (#163 public consult chat, #164 Prompt Finder signals, #166 review fixes): safety HOLD guards, clarify on low confidence, pricing to the consult desk, matched-term ranking, bounded metrics wait, and unrouted-chat fallback on router failure. Dependabot batch #149-#153 and httpx CI fix #165 are merged and deployed; test lead returned `mode: postgres` on the upgraded psycopg. Durable lead store is Neon
 Postgres via `DATABASE_URL` (test consultation returned `mode: "postgres"`,
 2026-12-26); in-memory is fallback only. Enterprise (>=100) alerts are live
 via Resend (`alerts@ejesse.com`) + IFTTT push (verified 2026-12-27 after IFTTT app sign-in). Sheets lead log is built and both Render webhook vars are set, but test leads still fail with Apps Script webhook HTTP 401 and no row has landed — **not live** until the script is redeployed as a new version (same URL) and a test row is verified, see LEAD_SCORING.md. Pricing: Consult $250/hr,
@@ -37,7 +37,7 @@ repeat-brief velocity, appends score history, and alerts once on first
 crossing to >=100. Card-progress signal is live in production: optional self-reported `cards_implemented` / `card_ids`
 (HH001-HH138 validated) adds capped intent points (5/10/15, cap 15)
 and best prior progress carries into nurture re-scores. A proof
-layer is built in code (partial): an HMAC signature over email +
+layer is live in production (partial): an HMAC signature over email +
 card_ids + count under `CARD_PROGRESS_PROOF_SECRET` can mark
 progress verified (same capped points, fail-closed unverified when
 the secret is unset), but the Masterlist/XP sync that would issue
@@ -48,7 +48,7 @@ recording is live in production: Juice manually records
 `lead_outcomes` with latest fields on the lead record. Learn feedback v1 is live in production: admin
 `GET /api/v1/lead-scoring/learn-report` aggregates outcomes by
 tier / score band / route with override rate and report-only
-weight suggestions. Tuning proposals are built in code (partial):
+weight suggestions. Tuning proposals are live in production (partial):
 admin `GET /api/v1/lead-scoring/learn-proposals` proposes capped
 per-rule deltas with evidence and confidence for human approval
 and applies nothing; automatic tuning from outcomes is still
@@ -138,9 +138,9 @@ These nodes are design intent from the ecosystem blueprint / Phase 2 list in
 [docs/LEAD_SCORING.md](LEAD_SCORING.md). They are **not** in production:
 verified HustleHack card progress issuance (Masterlist/XP sync; the
 self-reported capped signal is Live and the HMAC proof-verification
-layer is built in code, partial -- no issuer, no sheet sync live), automatic Learn / scoring-weight tuning
+layer is live, partial -- no issuer, no sheet sync live), automatic Learn / scoring-weight tuning
 from outcomes (the report-only Learn report is Live, above),
-automated nurture sending/sequencing (the manual warm-lead nurture queue with draft-only messages and approve/reject is built in code, partial; outbound sending stays manual), manual proposal branches beyond the draft loop, canvas video renderer/publish adapters (spec/validator/gate/admin validate + SVG preview renderer in code; publishable stays false), direct Sheets lead logging verification (401 above), and the full MCP surface beyond the public read-only proof endpoint (`POST /mcp`, built in code, partial: stateless JSON-RPC `initialize`/`ping`/`tools/list`/`tools/call` over prompt search/count, public scoring rules, and Live/Planned status; no writes, no PII, per-IP rate limited; no SSE/sessions, resources, prompts primitives, or auth yet).
+automated nurture sending/sequencing (the manual warm-lead nurture queue with draft-only messages and approve/reject is live, partial; outbound sending stays manual), manual proposal branches beyond the draft loop, canvas video renderer/publish adapters (spec/validator/gate/admin validate + SVG preview renderer live; publishable stays false), direct Sheets lead logging verification (401 above), and the full MCP surface beyond the public read-only proof endpoint (`POST /mcp`, live, partial: stateless JSON-RPC `initialize`/`ping`/`tools/list`/`tools/call` over prompt search/count, public scoring rules, and Live/Planned status; no writes, no PII, per-IP rate limited; no SSE/sessions, resources, prompts primitives, or auth yet).
 (The counts-only admin summary reading Neon-backed leads moved to
 Live above.) (The proposal draft
 approve/revise/reject loop moved to Live above; outbound sending
