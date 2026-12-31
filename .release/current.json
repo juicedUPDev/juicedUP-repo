@@ -1,12 +1,12 @@
 {
-  "version": "2.3.1",
-  "tag": "v2.3.1-inference-router",
+  "version": "2.4.0",
+  "tag": "v2.4.0-governed-systems",
   "last_known_good_tag": "last-known-good",
   "previous_working_vercel_sha": "1c2fd1d43125fff5c6af0c9a0ab5ebf709855e6b",
   "previous_working_vercel_tag": "last-working-vercel-2026-07-07",
-  "updated_at": "2026-12-31T16:52:00Z",
-  "notes": "Inference router release: router live in public consult chat (#163) and Prompt Finder (#164) with review fixes (#166), Dependabot #149-#153 merged/deployed, httpx CI fix #165; production b432646 healthy 389 prompts, test lead mode postgres. Sheets logging still NOT live: webhook HTTP 401, no row, pending Apps Script new-version redeploy. Canvas renderer/publish and Learn auto-tuning remain Planned. This 2.3.1 metadata ships in the docs PR; git tag v2.3.1-inference-router to be created on its deployed commit.",
-  "render_deploy_id": "dep-dcr8fou8bjmc73b83pvg",
-  "git_sha": "b4326462a1fe6766812a1ec70dacf566388488e5",
+  "updated_at": "2026-12-31T22:06:00Z",
+  "notes": "Governed-systems consolidation since 2.3.1, all merged and deployed to production 5d616bb (healthy, 389 prompts): CSP enforcing on /docs, /redoc, /static/agentic/* (#168); canvas deterministic SVG preview renderer, admin-only, publishable always false (#169); Sheets log outcome persistence + admin retry + idempotency (#170) \u2014 Sheets logging itself still NOT live, webhook HTTP 401, no row, pending Apps Script new-version redeploy; Learn tuning proposals report-only, human approval, applies nothing (#171); manual warm-lead nurture queue draft-only (#172); CubeUI durable operator snapshots in Neon, selection-restore only, not true rollback (#174); card-progress HMAC proof verification, strict canon ids, cap 15 unchanged (#175); public read-only MCP proof POST /mcp (#176, partial: no SSE/sessions/resources/prompts/auth). Canvas video/publish and Learn auto-tuning remain Planned. This 2.4.0 metadata ships in the consolidation PR; git tag v2.4.0-governed-systems to be created manually on its deployed commit.",
+  "render_deploy_id": "dep-dcrd16m8bjmc73b83pvg",
+  "git_sha": "5d616bb4008b831243af9bf8cad193cf45844742",
   "smoke_verified": true
 }

@@ -86,6 +86,18 @@
       "smoke_verified": true,
       "status": "verified-known-good",
       "notes": "Inference router release: router live in public consult chat (#163) and Prompt Finder (#164) with review fixes (#166), Dependabot #149-#153 merged/deployed, httpx CI fix #165; production b432646 healthy 389 prompts, test lead mode postgres. Sheets logging still NOT live: webhook HTTP 401, no row, pending Apps Script new-version redeploy. Canvas renderer/publish and Learn auto-tuning remain Planned. This 2.3.1 metadata ships in the docs PR; git tag v2.3.1-inference-router to be created on its deployed commit."
+    },
+    {
+      "version": "2.4.0",
+      "git_sha": "5d616bb4008b831243af9bf8cad193cf45844742",
+      "git_tag": "v2.4.0-governed-systems",
+      "timestamp": "2026-12-31T22:06:00Z",
+      "platform": "render",
+      "vercel_deployment_url": null,
+      "render_deploy_id": "dep-dcrd16m8bjmc73b83pvg",
+      "smoke_verified": true,
+      "status": "verified-known-good",
+      "notes": "Governed-systems consolidation since 2.3.1, all merged and deployed to production 5d616bb (healthy, 389 prompts): CSP enforcing on /docs, /redoc, /static/agentic/* (#168); canvas deterministic SVG preview renderer, admin-only, publishable always false (#169); Sheets log outcome persistence + admin retry + idempotency (#170) \u2014 Sheets logging itself still NOT live, webhook HTTP 401, no row, pending Apps Script new-version redeploy; Learn tuning proposals report-only, human approval, applies nothing (#171); manual warm-lead nurture queue draft-only (#172); CubeUI durable operator snapshots in Neon, selection-restore only, not true rollback (#174); card-progress HMAC proof verification, strict canon ids, cap 15 unchanged (#175); public read-only MCP proof POST /mcp (#176, partial: no SSE/sessions/resources/prompts/auth). Canvas video/publish and Learn auto-tuning remain Planned. This 2.4.0 metadata ships in the consolidation PR; git tag v2.4.0-governed-systems to be created manually on its deployed commit."
     }
   ]
 }
