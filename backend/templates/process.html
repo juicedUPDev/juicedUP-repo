@@ -104,7 +104,7 @@ section{margin-top:2.5rem}a{color:var(--brand)}
 <h2 id="planned-h"><span class="badge planned">Planned</span> Not live yet</h2>
 <p>These are design intent, clearly labeled — they are <strong>not</strong> in production today:</p>
 <div class="grid">
-<div class="card"><h3>Verified card progress</h3><p>Self-reported card progress already scores live, capped (above). Verifying it against the HustleHack Masterlist/XP record is not wired yet.</p></div>
+<div class="card"><h3>Verified card progress</h3><p>Partial: self-reported card progress scores live, capped (above), and an HMAC proof layer is built in code — a valid signature marks progress verified at the same capped points, failing closed to self-reported when unconfigured. The Masterlist/XP sync that would issue proofs is not wired yet; no sheet sync is live.</p></div>
 <div class="card"><h3>Learn auto-tuning</h3><p>Partial: the report-only Learn report and per-rule tuning proposals (evidence counts, confidence, capped deltas, gates unchanged) are built for human approval and apply nothing. Automatically tuning scoring weights from outcomes is not wired yet.</p></div>
 <div class="card"><h3>Canvas video renderer / publish</h3><p>Headless canvas spec, validator, caption track, safety gate, admin validate, and a deterministic SVG preview-frame renderer (admin-only) are built; video rendering and publishing are not wired yet — publishable stays false.</p></div>
 <div class="card"><h3>Direct Sheets lead logging</h3><p>Built and configured, but test leads still return HTTP 401 from the Apps Script webhook and no row has landed. It is not live until the script is redeployed as a new version and a test row lands.</p></div>
