@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field, field_validator
 try:
     from backend import lead_store
     from backend.canvas_bundle import build_render_bundle
+    from backend.canvas_render import render_preview
     from backend.config import FirestoreService
     from backend.lead_alerts import configured_channels, dispatch_alert
     from backend.lead_learn import build_learn_report
@@ -41,6 +42,7 @@ try:
 except ImportError:  # pragma: no cover - flat backend/ import layout
     import lead_store
     from canvas_bundle import build_render_bundle
+    from canvas_render import render_preview
     from config import FirestoreService
     from lead_alerts import configured_channels, dispatch_alert
     from lead_learn import build_learn_report
@@ -1960,6 +1962,32 @@ async def validate_canvas_scene(
         request.scene,
         claim_sources=request.claim_sources,
         created_at=_utc_now_iso(),
+    )
+
+
+@v1_router.post(
+    "/canvas/render-preview",
+    status_code=status.HTTP_200_OK,
+    summary="Canvas SVG preview frames (admin)",
+    description=(
+        "Admin-only (LEADS_API_KEY): render deterministic SVG preview "
+        "frames for a scene spec (one per copy segment, safe-zone "
+        "guides, captions). Preview only -- no video, nothing stored "
+        "or published; the safety-gate verdict rides along (held "
+        "scenes are watermarked), publishable is always False and "
+        "human approval is required."
+    ),
+)
+async def render_canvas_preview(
+    request: CanvasValidateRequest,
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    authorization: Optional[str] = Header(default=None),
+):
+    """Return SVG preview frames for one scene; held scenes included."""
+    _require_leads_admin(x_api_key, authorization)
+    return render_preview(
+        request.scene,
+        claim_sources=request.claim_sources,
     )
 
 

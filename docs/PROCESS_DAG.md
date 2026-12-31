@@ -133,7 +133,7 @@ verified HustleHack card progress (Masterlist/XP sync; the
 self-reported capped signal and email-matched return briefs are Live,
 above), automatic Learn / scoring-weight tuning
 from outcomes (the report-only Learn report is Live, above),
-human-review manual/nurture branches beyond quarantine approve/reject, canvas renderer/publish adapters (spec/validator/gate/admin validate are Live; publishable stays false), and direct Sheets lead logging verification (401 above).
+human-review manual/nurture branches beyond quarantine approve/reject, canvas video renderer/publish adapters (spec/validator/gate/admin validate + SVG preview renderer in code; publishable stays false), and direct Sheets lead logging verification (401 above).
 (The counts-only admin summary reading Neon-backed leads moved to
 Live above.) (The proposal draft
 approve/revise/reject loop moved to Live above; outbound sending
