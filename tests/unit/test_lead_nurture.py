@@ -20,11 +20,8 @@ for candidate in (str(REPO_ROOT), str(REPO_ROOT / "backend")):
         sys.path.insert(0, candidate)
 
 from backend.app import app  # noqa: E402
-from backend.lead_nurture import (  # noqa: E402
-    apply_nurture_decision,
-    branch_for_score,
-    build_nurture_queue,
-)
+from backend.lead_nurture import apply_nurture_decision  # noqa: E402
+from backend.lead_nurture import branch_for_score, build_nurture_queue
 from backend.routes import v1  # noqa: E402
 
 client = TestClient(app)
@@ -104,9 +101,7 @@ def test_decision_approve_marks_only_and_reject_closes():
             {**record, **fields}, "reject", None, NOW.isoformat(), NOW
         )
     with pytest.raises(ValueError):
-        apply_nurture_decision(
-            _record(score=40), "approve", None, NOW.isoformat(), NOW
-        )
+        apply_nurture_decision(_record(score=40), "approve", None, NOW.isoformat(), NOW)
 
 
 def _seed(record):

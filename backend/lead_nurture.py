@@ -104,8 +104,7 @@ def _draft_body(record: Dict[str, Any], branch: str) -> str:
         "",
         "-- Jesse (Juice), ejesse.com",
         "",
-        "[DRAFT -- not sent. Human approval required before any "
-        "outbound send.]",
+        "[DRAFT -- not sent. Human approval required before any " "outbound send.]",
     ]
     return "\n".join(lines)
 

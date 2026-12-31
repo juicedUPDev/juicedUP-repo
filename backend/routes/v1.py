@@ -55,12 +55,7 @@ except ImportError:  # pragma: no cover - flat backend/ import layout
         draft_eligible,
         draft_fields,
     )
-    from lead_scoring import (
-        LeadSignals,
-        normalize_card_ids,
-        score_lead,
-        scoring_rules,
-    )
+    from lead_scoring import LeadSignals, normalize_card_ids, score_lead, scoring_rules
     from lead_sheets_log import append_lead_to_sheet
     from lead_sheets_log import idempotency_key as sheets_idempotency_key
     from lead_sheets_log import initial_status as sheets_initial_status
@@ -2153,7 +2148,9 @@ async def list_nurture_queue(
     _require_leads_admin(x_api_key, authorization)
     records = await asyncio.to_thread(_list_consultations, skip=0, limit=1000)
     now = datetime.now(timezone.utc)
-    return build_nurture_queue(records, now=now, generated_at=_utc_now_iso(), limit=limit)
+    return build_nurture_queue(
+        records, now=now, generated_at=_utc_now_iso(), limit=limit
+    )
 
 
 @v1_router.post(
