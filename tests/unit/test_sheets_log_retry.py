@@ -34,6 +34,7 @@ def _admin_key_and_memory(monkeypatch):
 
 def _seed_lead(sheets_status: str, attempts: int = 1) -> str:
     lead_id = f"c_retry{uuid4().hex[:8]}"
+    error = "RuntimeError: Sheets webhook HTTP 401" if sheets_status == "failed" else None
     v1.CONSULTATIONS[lead_id] = {
         "id": lead_id,
         "created_at": "2026-12-31T12:00:00+00:00",
@@ -46,9 +47,7 @@ def _seed_lead(sheets_status: str, attempts: int = 1) -> str:
         "mode": "reference-memory",
         "alert_status": "queued",
         "sheets_log_status": sheets_status,
-        "sheets_log_error": "RuntimeError: Sheets webhook HTTP 401"
-        if sheets_status == "failed"
-        else None,
+        "sheets_log_error": error,
         "sheets_log_attempts": attempts,
         "sheets_log_attempted_at": "2026-12-31T12:01:00+00:00",
         "sheets_log_idempotency_key": f"sheets-log:{lead_id}",
@@ -58,11 +57,10 @@ def _seed_lead(sheets_status: str, attempts: int = 1) -> str:
 
 def _fake_outcome(status):
     def fake(record):
+        error = None if status == "sent" else "RuntimeError: Sheets webhook HTTP 401"
         return {
             "sheets_log_status": status,
-            "sheets_log_error": None
-            if status == "sent"
-            else "RuntimeError: Sheets webhook HTTP 401",
+            "sheets_log_error": error,
             "sheets_log_attempts": int(record.get("sheets_log_attempts") or 0) + 1,
             "sheets_log_attempted_at": "2026-12-31T12:05:00+00:00",
             "sheets_log_idempotency_key": f"sheets-log:{record['id']}",
