@@ -13,6 +13,11 @@ from typing import Any, Dict, List
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.openapi.docs import (
+    get_redoc_html,
+    get_swagger_ui_html,
+    get_swagger_ui_oauth2_redirect_html,
+)
 from fastapi.responses import (
     HTMLResponse,
     JSONResponse,
@@ -48,7 +53,58 @@ MAX_CSP_DIRECTIVE_BUCKETS = 64
 _CSP_VIOLATION_SUMMARY: Dict[str, int] = {}
 
 
-def _build_csp_policy(nonce: str) -> str:
+def _build_csp_policy(nonce: str, path: str = "") -> str:
+    """Enforcing CSP, tailored per surface (no report-only exemptions).
+
+    - Site pages: nonce + strict-dynamic scripts, nonced styles.
+    - /docs, /redoc (+ oauth2 redirect): FastAPI's generated HTML is served
+      by our own routes below with the per-request nonce injected into every
+      script tag, so scripts stay nonce + strict-dynamic (the jsDelivr CDN
+      bundle is trusted via its nonce). Styles keep 'unsafe-inline' scoped
+      to these two pages only: Swagger UI/ReDoc inject <style> elements and
+      style attributes at runtime without nonces, and a style nonce would
+      make browsers ignore 'unsafe-inline' and break the docs UI.
+    - /static/agentic/*: all scripts are external same-origin files (the
+      boot script was extracted from index.html), so script-src 'self'
+      suffices. connect-src allows https: because the bundle is a
+      bring-your-own-key/router prototype: the user configures their own
+      model router base URL (default api.otari.ai) in the page, and the
+      browser must be able to call it. That widening is scoped to this
+      prefix only; scripts/styles/frames stay locked down.
+    """
+    if path in {"/docs", "/redoc", "/docs/oauth2-redirect"}:
+        return (
+            "default-src 'self'; "
+            f"script-src 'self' 'nonce-{nonce}' 'strict-dynamic' 'report-sample'; "
+            "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net "
+            "https://fonts.googleapis.com; "
+            "font-src 'self' data: https://fonts.gstatic.com; "
+            "img-src 'self' data: https://fastapi.tiangolo.com; "
+            "connect-src 'self'; "
+            "worker-src 'self' blob:; "
+            "manifest-src 'self'; "
+            "object-src 'none'; "
+            "base-uri 'none'; "
+            "form-action 'self'; "
+            "frame-ancestors 'none'; "
+            "report-to default"
+        )
+    if path.startswith("/static/agentic/"):
+        return (
+            "default-src 'self'; "
+            "script-src 'self' 'report-sample'; "
+            "style-src 'self'; "
+            "font-src 'self'; "
+            "img-src 'self' data:; "
+            "connect-src 'self' https:; "
+            "worker-src 'self'; "
+            "manifest-src 'self'; "
+            "object-src 'none'; "
+            "base-uri 'none'; "
+            "form-action 'self'; "
+            "frame-ancestors 'none'; "
+            "report-to default"
+        )
     return (
         "default-src 'self'; "
         f"script-src 'self' 'nonce-{nonce}' 'strict-dynamic' 'report-sample'; "
@@ -64,6 +120,11 @@ def _build_csp_policy(nonce: str) -> str:
         "frame-ancestors 'none'; "
         "report-to default"
     )
+
+
+def _nonce_docs_html(html: str, nonce: str) -> str:
+    """Inject the per-request CSP nonce into FastAPI docs <script> tags."""
+    return html.replace("<script", f'<script nonce="{nonce}"')
 
 
 _FAVICON_SVG = (
@@ -346,8 +407,8 @@ app = FastAPI(
         "ejesse.com, juicedUP, and HustleHack."
     ),
     version=_RELEASE["version"],
-    docs_url="/docs" if _SHOW_DOCS else None,
-    redoc_url="/redoc" if _SHOW_DOCS else None,
+    docs_url=None,
+    redoc_url=None,
     openapi_url="/openapi.json" if _SHOW_DOCS else None,
 )
 
@@ -360,6 +421,33 @@ app.add_middleware(
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-API-Key", "X-Request-ID"],
 )
+
+
+if _SHOW_DOCS:
+
+    @app.get("/docs", include_in_schema=False)
+    async def swagger_docs(request: Request) -> HTMLResponse:
+        """Swagger UI with CSP nonce injected (see _build_csp_policy)."""
+        html = get_swagger_ui_html(
+            openapi_url="/openapi.json",
+            title=f"{app.title} - Swagger UI",
+            oauth2_redirect_url="/docs/oauth2-redirect",
+        ).body.decode("utf-8")
+        return HTMLResponse(_nonce_docs_html(html, request.state.csp_nonce))
+
+    @app.get("/docs/oauth2-redirect", include_in_schema=False)
+    async def swagger_oauth2_redirect(request: Request) -> HTMLResponse:
+        html = get_swagger_ui_oauth2_redirect_html().body.decode("utf-8")
+        return HTMLResponse(_nonce_docs_html(html, request.state.csp_nonce))
+
+    @app.get("/redoc", include_in_schema=False)
+    async def redoc_docs(request: Request) -> HTMLResponse:
+        """ReDoc with CSP nonce injected (see _build_csp_policy)."""
+        html = get_redoc_html(
+            openapi_url="/openapi.json",
+            title=f"{app.title} - ReDoc",
+        ).body.decode("utf-8")
+        return HTMLResponse(_nonce_docs_html(html, request.state.csp_nonce))
 
 
 _PUBLIC_AGENTIC_PREFIXES = ("/static/agentic/", "/agentic/")
@@ -415,21 +503,12 @@ async def apply_security_headers(request: Request, call_next):
     )
     response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
     response.headers.setdefault("Reporting-Endpoints", 'default="/api/csp-report"')
-    # Enforcing CSP sitewide: every template inline block is nonced.
-    # Exempt only Swagger UI (/docs, /redoc: CDN assets + inline script)
-    # and the static agentic bundle (unnonced inline script), which stay
-    # report-only until they can carry nonces.
-    csp_path = request.url.path
-    csp_report_only = csp_path in {"/docs", "/redoc"} or csp_path.startswith(
-        "/static/agentic/"
-    )
+    # Enforcing CSP sitewide, tailored per surface in _build_csp_policy:
+    # templates and the FastAPI docs routes carry the per-request nonce,
+    # and the static agentic bundle loads external scripts only.
     response.headers.setdefault(
-        (
-            "Content-Security-Policy-Report-Only"
-            if csp_report_only
-            else "Content-Security-Policy"
-        ),
-        _build_csp_policy(nonce),
+        "Content-Security-Policy",
+        _build_csp_policy(nonce, request.url.path),
     )
 
     path = request.url.path
