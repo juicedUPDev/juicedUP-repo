@@ -74,6 +74,18 @@
       "smoke_verified": true,
       "status": "verified-known-good",
       "notes": "Deployed 2026-12-28 to Render production (dep-dcp2rgoae00c73fcrsv0, commit 3832199); /health smoke-verified healthy, version 2.3.0, release_tag v2.3.0-lead-governance, 389 prompts. Lead governance: nurture re-score, card-progress, quarantine/review, outcomes, Learn report, draft approval, admin summary, enforcing CSP, PWA offline, green CI. Sheets logging built, not verified live pending webhook token. Git tag v2.3.0-lead-governance still to be created on deployed commit."
+    },
+    {
+      "version": "2.3.1",
+      "git_sha": "b4326462a1fe6766812a1ec70dacf566388488e5",
+      "git_tag": "v2.3.1-inference-router",
+      "timestamp": "2026-12-31T16:52:00Z",
+      "platform": "render",
+      "vercel_deployment_url": null,
+      "render_deploy_id": "dep-dcr8fou8bjmc73b83pvg",
+      "smoke_verified": true,
+      "status": "verified-known-good",
+      "notes": "Inference router release: router live in public consult chat (#163) and Prompt Finder (#164) with review fixes (#166), Dependabot #149-#153 merged/deployed, httpx CI fix #165; production b432646 healthy 389 prompts, test lead mode postgres. Sheets logging still NOT live: webhook HTTP 401, no row, pending Apps Script new-version redeploy. Canvas renderer/publish and Learn auto-tuning remain Planned. This 2.3.1 metadata ships in the docs PR; git tag v2.3.1-inference-router to be created on its deployed commit."
     }
   ]
 }

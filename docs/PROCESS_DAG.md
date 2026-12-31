@@ -24,12 +24,12 @@ Canon gates, preserved exactly:
 - **Zero-trust:** drafting may be automated, sending never is —
   `approval_required_for_outbound` is always `true`
 
-## Live (verified in production through 2026-12-28)
+## Live (verified in production through 2026-12-31)
 
-Production healthy on the 2026-12-28 deploy train (outcomes, quarantine, Learn report, card-progress, proposal drafts, admin summary, PWA service worker, enforcing CSP), 389 prompts. Durable lead store is Neon
+Production healthy at `b432646` (2026-12-31), 389 prompts. Inference router is live (#163 public consult chat, #164 Prompt Finder signals, #166 review fixes): safety HOLD guards, clarify on low confidence, pricing to the consult desk, matched-term ranking, bounded metrics wait, and unrouted-chat fallback on router failure. Dependabot batch #149-#153 and httpx CI fix #165 are merged and deployed; test lead returned `mode: postgres` on the upgraded psycopg. Durable lead store is Neon
 Postgres via `DATABASE_URL` (test consultation returned `mode: "postgres"`,
 2026-12-26); in-memory is fallback only. Enterprise (>=100) alerts are live
-via Resend (`alerts@ejesse.com`) + IFTTT push (verified 2026-12-27 after IFTTT app sign-in). Sheets lead log is direct-to-Sheets-API code (optional, env-configured; replaces the broken IFTTT Sheets applet) — live only once Juice sets the Render env vars and a test row is verified, see LEAD_SCORING.md. Pricing: Consult $250/hr,
+via Resend (`alerts@ejesse.com`) + IFTTT push (verified 2026-12-27 after IFTTT app sign-in). Sheets lead log is built and both Render webhook vars are set, but test leads still fail with Apps Script webhook HTTP 401 and no row has landed — **not live** until the script is redeployed as a new version (same URL) and a test row is verified, see LEAD_SCORING.md. Pricing: Consult $250/hr,
 Audit/Architecture Sprint $2,500 fixed, Build Sprint from $5,000, Retainer
 $12,500/mo. HustleHack: 138 cards. Nurture re-score is live for
 email-matched return briefs: same `contact_email` within 30 days adds
@@ -133,7 +133,7 @@ verified HustleHack card progress (Masterlist/XP sync; the
 self-reported capped signal and email-matched return briefs are Live,
 above), automatic Learn / scoring-weight tuning
 from outcomes (the report-only Learn report is Live, above),
-human-review manual/nurture branches beyond quarantine approve/reject.
+human-review manual/nurture branches beyond quarantine approve/reject, canvas renderer/publish adapters (spec/validator/gate/admin validate are Live; publishable stays false), and direct Sheets lead logging verification (401 above).
 (The counts-only admin summary reading Neon-backed leads moved to
 Live above.) (The proposal draft
 approve/revise/reject loop moved to Live above; outbound sending

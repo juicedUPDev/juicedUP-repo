@@ -1,12 +1,12 @@
 {
-  "version": "2.3.0",
-  "tag": "v2.3.0-lead-governance",
+  "version": "2.3.1",
+  "tag": "v2.3.1-inference-router",
   "last_known_good_tag": "last-known-good",
   "previous_working_vercel_sha": "1c2fd1d43125fff5c6af0c9a0ab5ebf709855e6b",
   "previous_working_vercel_tag": "last-working-vercel-2026-07-07",
-  "updated_at": "2026-12-28T09:37:07Z",
-  "notes": "Lead governance release: /process Live/Planned page, homepage business/builders doors, nurture re-score, card-progress signal (cap 15), quarantine + human review, outcome tracking, Learn feedback report (report-only), proposal draft approval loop (zero-trust, never auto-sends), admin summary, enforcing CSP, GenAI static CSS, PWA service worker/offline, and first green CI lint + tests + security. Sheets lead logging is built but not verified live pending the webhook token in Render. Deployed 2026-12-28 to Render (dep-dcp2rgoae00c73fcrsv0, commit 3832199); /health smoke-verified healthy, version 2.3.0, release_tag v2.3.0-lead-governance, 389 prompts. Git tag v2.3.0-lead-governance still to be created on the deployed commit (no tag tool in connector).",
-  "render_deploy_id": "dep-dcp2rgoae00c73fcrsv0",
-  "git_sha": "3832199151cbffd5dd797973f0ee8e0f63a43123",
+  "updated_at": "2026-12-31T16:52:00Z",
+  "notes": "Inference router release: router live in public consult chat (#163) and Prompt Finder (#164) with review fixes (#166), Dependabot #149-#153 merged/deployed, httpx CI fix #165; production b432646 healthy 389 prompts, test lead mode postgres. Sheets logging still NOT live: webhook HTTP 401, no row, pending Apps Script new-version redeploy. Canvas renderer/publish and Learn auto-tuning remain Planned. This 2.3.1 metadata ships in the docs PR; git tag v2.3.1-inference-router to be created on its deployed commit.",
+  "render_deploy_id": "dep-dcr8fou8bjmc73b83pvg",
+  "git_sha": "b4326462a1fe6766812a1ec70dacf566388488e5",
   "smoke_verified": true
 }
