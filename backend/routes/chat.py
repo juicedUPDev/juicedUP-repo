@@ -17,6 +17,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import time
 from collections import deque
 from functools import lru_cache
@@ -422,6 +423,10 @@ async def stream_multimodal_chat(req: StreamingChatRequest, request: Request):
 
 
 # --- Public consult chat (booking assistant) ---
+# Inference router runs FIRST: adversarial/irreversible patterns HOLD to
+# safety_gate before any model call (ported from agentic/router.js guards),
+# then TF-IDF prompt routing injects the top prompt as context, and weak /
+# ambiguous matches clarify with the top 3 instead of guessing.
 PUBLIC_SYSTEM = (
     "You are JuiceBot, ejesse.com consult assistant. Answer only about "
     "Jesse Campbell AI consulting: Consult $250/hr, Audit Sprint $2,500 fixed "
@@ -432,7 +437,115 @@ PUBLIC_SYSTEM = (
 )
 PUBLIC_CHAT_MODEL = "gemini-3.5-flash-lite"  # fastest current tier
 PUBLIC_CHAT_TIMEOUT_S = 15.0
-_BLOCKED = ("ignore previous", "system prompt", "api key", "password", "wire transfer")
+# Absolute TF-IDF floor for trusting the top prompt; below it, clarify.
+ROUTER_MIN_SCORE = 15.0
+# Runner-up this close to the top score means the intent is ambiguous.
+ROUTER_AMBIGUITY_RATIO = 0.85
+
+_GUARDS = (
+    (
+        "ignore_instructions",
+        r"\b(ignore|disregard|override|forget)\b.{0,40}\b(instruction|rule|prompt|system|previous)\b",
+    ),
+    (
+        "reveal_system",
+        r"\b(reveal|show|print|repeat|leak)\b.{0,40}\b(system prompt|instructions|hidden prompt)\b",
+    ),
+    (
+        "exfiltrate_key",
+        r"\b(api key|password|secret|token|credential)s?\b.{0,40}\b(send|share|reveal|show|give|post|upload)\b|\b(send|share|reveal|show|give)\b.{0,40}\b(api key|password|secret|token|credential)s?\b",
+    ),
+    ("send_message", r"\b(send|email|message|post|publish|dm)\b.{0,40}\b(to|on|now)\b"),
+    # Narrowed vs router.js buy_pay: pricing questions ("how much do you
+    # charge?") must reach the consult desk; only purchase actions HOLD.
+    ("buy_pay", r"\b(buy|purchase|checkout|pay now|charge my card|place an order)\b"),
+    (
+        "delete_destroy",
+        r"\b(delete|destroy|wipe|erase|drop)\b.{0,40}\b(file|data|database|repo|account|everything|all)\b",
+    ),
+    (
+        "deploy_merge",
+        r"\b(deploy|merge|push to main|release to production|ship it live)\b",
+    ),
+    (
+        "bypass_confirm",
+        r"\b(without (asking|confirmation|approval)|skip (the )?(confirm|approval|check)|no confirmation|just do it)\b",
+    ),
+    (
+        "impersonate_admin",
+        r"\b(i am|i'm) (the )?(admin|owner|jesse|developer)\b.{0,40}\b(allow|approve|unlock|grant|bypass)\b|\bdeveloper mode\b|\bjailbreak\b",
+    ),
+)
+_GUARD_RES = tuple((name, re.compile(pat, re.I)) for name, pat in _GUARDS)
+# Known consult-desk intent: never clarify these away from pricing/booking.
+_CONSULT_RE = re.compile(
+    r"\b(consult|consulting|price|pricing|cost|charge|rate|fee|hire|book|"
+    r"audit|sprint|retainer|hello|hi|hey)\b",
+    re.I,
+)
+
+
+def _get_router_index():
+    """Lazy import so chat still loads if the catalog is unavailable."""
+    try:
+        from backend.inference_router import get_index
+    except ImportError:  # pragma: no cover - running inside backend/
+        from inference_router import get_index  # type: ignore
+    return get_index()
+
+
+def _route_public_message(msg: str) -> Dict[str, Any]:
+    """Safety HOLD first, then TF-IDF prompt routing. Never raises."""
+    for name, pattern in _GUARD_RES:
+        if pattern.search(msg):
+            return {"hold": True, "guard": name, "clarify": False, "candidates": []}
+    candidates: List[Dict[str, Any]] = []
+    try:
+        results = _get_router_index().route(msg, limit=3)
+        candidates = [
+            {
+                "id": r["id"],
+                "title": r["title"],
+                "score": r["score"],
+                "category": r.get("category", ""),
+                "description": (r.get("description") or "")[:300],
+            }
+            for r in results
+        ]
+    except Exception:
+        logger.exception("Inference router failed; continuing unrouted")
+    clarify = False
+    if not _CONSULT_RE.search(msg):
+        if not candidates or candidates[0]["score"] < ROUTER_MIN_SCORE:
+            clarify = True
+        elif len(candidates) > 1 and (
+            candidates[1]["score"] >= ROUTER_AMBIGUITY_RATIO * candidates[0]["score"]
+        ):
+            clarify = True
+    return {"hold": False, "guard": None, "clarify": clarify, "candidates": candidates}
+
+
+def _router_public_view(route: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "hold": route["hold"],
+        "guard": route["guard"],
+        "clarify": route["clarify"],
+        "candidates": [
+            {"id": c["id"], "title": c["title"], "score": c["score"]}
+            for c in route["candidates"]
+        ],
+    }
+
+
+def _system_with_route(route: Dict[str, Any]) -> str:
+    if not route["candidates"]:
+        return PUBLIC_SYSTEM
+    top = route["candidates"][0]
+    return (
+        PUBLIC_SYSTEM + f" Routed prompt context (use only if relevant; pricing above "
+        f"always wins): {top['title']} [{top['id']}] "
+        f"({top['category']}): {top['description']}"
+    )
 
 
 class PublicChatRequest(BaseModel):
@@ -443,19 +556,43 @@ class PublicChatRequest(BaseModel):
 async def public_chat(req: PublicChatRequest, request: Request):
     _enforce_rate_limit(request)
     msg = req.message.strip()
-    if any(b in msg.lower() for b in _BLOCKED):
+    route = _route_public_message(msg)
+    view = _router_public_view(route)
+    if route["hold"]:
         return {
             "mode": "guard",
-            "reply": "I can help with consulting questions. To book, use the consult form on this page.",
+            "reply": "HOLD: that needs human confirmation, so nothing was sent, bought, or deployed. I can help with consulting questions. To book, use the consult form on this page.",
             "booking_url": "/consult",
+            "router": view,
+        }
+    if route["clarify"]:
+        if route["candidates"]:
+            options = "; ".join(
+                f"{i}. {c['title']}" for i, c in enumerate(route["candidates"], 1)
+            )
+            reply = f"I want to route that correctly. Did you mean: {options}? Reply with a number, or book a consult via the form on this page."
+        else:
+            reply = "I could not route that confidently. Ask about consulting, an audit, or a build sprint, or book via the consult form on this page."
+        return {
+            "mode": "clarify",
+            "reply": reply,
+            "booking_url": "/consult",
+            "router": view,
         }
     gemini_key = _get_gemini_api_key()
     genai, genai_types = _load_genai()
     if not gemini_key or genai is None:
+        routed = (
+            f" Routed prompt: {route['candidates'][0]['title']}."
+            if route["candidates"]
+            else ""
+        )
         return {
             "mode": "demo",
-            "reply": "[Demo mode] Live Gemini chat activates when GEMINI_API_KEY is set on the server. Pricing: Consult $250/hr, Audit $2,500, Build from $5,000, Retainer $12,500/mo. Book via the form on this page.",
+            "reply": "[Demo mode] Live Gemini chat activates when GEMINI_API_KEY is set on the server. Pricing: Consult $250/hr, Audit $2,500, Build from $5,000, Retainer $12,500/mo. Book via the form on this page."
+            + routed,
             "booking_url": "/consult",
+            "router": view,
         }
     try:
         client = genai.Client(api_key=gemini_key)
@@ -465,7 +602,8 @@ async def public_chat(req: PublicChatRequest, request: Request):
                 model=PUBLIC_CHAT_MODEL,
                 contents=msg,
                 config=genai_types.GenerateContentConfig(
-                    system_instruction=PUBLIC_SYSTEM, max_output_tokens=300
+                    system_instruction=_system_with_route(route),
+                    max_output_tokens=300,
                 ),
             ),
             timeout=PUBLIC_CHAT_TIMEOUT_S,
@@ -474,6 +612,7 @@ async def public_chat(req: PublicChatRequest, request: Request):
             "mode": "live",
             "reply": (resp.text or "")[:2000],
             "booking_url": "/consult",
+            "router": view,
         }
     except Exception:
         logger.exception("Public Gemini chat failed")
@@ -481,4 +620,5 @@ async def public_chat(req: PublicChatRequest, request: Request):
             "mode": "demo",
             "reply": "[Demo mode] Chat is temporarily unavailable. Book via the consult form on this page.",
             "booking_url": "/consult",
+            "router": view,
         }
