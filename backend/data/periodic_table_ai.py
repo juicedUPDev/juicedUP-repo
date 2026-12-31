@@ -1,7 +1,7 @@
 """Canonical AI Periodic Table (03.GENAI / BIB-710.PT72) data, chemistry & governance engine.
 
 Synchronized from Master Prompt Library SST:
-- 01.ECO-PTH-003 / 03.PROMPT-SYS-280: Martin Keen AI Periodic Table (4 Rows x 5 Families,
+- 01.ECO-AIPT-001 / 03.PROMPT-SYS-310 (replaces legacy colliding slot): Martin Keen AI Periodic Table (4 Rows x 5 Families,
   17 Elements) x HustleHack 138-Card Periodic Table (HH001-HH138) Paradigm Sync Blueprint.
 """
 

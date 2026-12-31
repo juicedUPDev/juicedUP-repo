@@ -29,9 +29,9 @@ def test_prompts_stats_endpoint():
     assert response.status_code == 200
     assert "s-maxage=3600" in response.headers.get("cache-control", "")
     data = response.json()
-    assert data["canonical_prompts"] == 389
-    assert data["total_variables"] == 1339
-    assert data["total_evals"] == 1076
+    assert data["canonical_prompts"] == 446
+    assert data["total_variables"] == 1518
+    assert data["total_evals"] == 1338
     assert data["avg_quality_score"] == 100.0
     assert data["bundle_sha256"]
     assert "Coding" in data["categories"]

@@ -1,0 +1,1911 @@
+{
+  "version": "2026.12.28-DAG-RAG-SKILL-SYNC",
+  "governed_node_count": 37,
+  "blueprint_count": 8,
+  "nodes": {
+    "antigravity-workspace-mesh": {
+      "tier": 1,
+      "wave": 1,
+      "status": "DEPLOYED",
+      "block": "s-Block",
+      "worker": "He (BA-01 \u00b7 Fast Recon & Ops)",
+      "aipt_family": "PR",
+      "accepts": [
+        "RAW_INTENT"
+      ],
+      "emits": [
+        "RECON_DOSSIER"
+      ],
+      "title": "Antigravity Workspace & GitHub Read-First Mesh"
+    },
+    "juicedup-repos-portfolio": {
+      "tier": 1,
+      "wave": 1,
+      "status": "DEPLOYED",
+      "block": "d-Block",
+      "worker": "C (GA-01 \u00b7 Deterministic Schema & Code)",
+      "aipt_family": "PR",
+      "accepts": [
+        "RAW_INTENT",
+        "RECON_DOSSIER"
+      ],
+      "emits": [
+        "RECON_DOSSIER",
+        "REPO_MAP"
+      ],
+      "title": "juicedUPDev 22-Repo Portfolio Navigator"
+    },
+    "autonomous-growth-inbox": {
+      "tier": 1,
+      "wave": 1,
+      "status": "DEPLOYED",
+      "block": "f-Block",
+      "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)",
+      "aipt_family": "PR",
+      "accepts": [
+        "RAW_INTENT",
+        "RECON_DOSSIER"
+      ],
+      "emits": [
+        "INBOX_SPEC",
+        "RECON_DOSSIER"
+      ],
+      "title": "MPL Autonomous Growth Inbox"
+    },
+    "readme": {
+      "tier": 1,
+      "wave": 1,
+      "status": "DEPLOYED",
+      "block": "f-Block",
+      "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)",
+      "aipt_family": "PR",
+      "accepts": [
+        "RAW_INTENT"
+      ],
+      "emits": [
+        "INBOX_SPEC"
+      ],
+      "title": "Master Prompt Library Inbox Spec Loader"
+    },
+    "studio-hustlehack-hq-orchestrator": {
+      "tier": 1,
+      "wave": 1,
+      "status": "DEPLOYED",
+      "block": "s-Block",
+      "worker": "He (BA-01 \u00b7 Fast Recon & Ops)",
+      "aipt_family": "PR",
+      "accepts": [
+        "RAW_INTENT"
+      ],
+      "emits": [
+        "RECON_DOSSIER"
+      ],
+      "title": "Studio HustleHack HQ Control-Plane Orchestrator"
+    },
+    "studio-appsheet-discovery-triage": {
+      "tier": 1,
+      "wave": 1,
+      "status": "DEPLOYED",
+      "block": "s-Block",
+      "worker": "He (BA-01 \u00b7 Fast Recon & Ops)",
+      "aipt_family": "PR",
+      "accepts": [
+        "RAW_INTENT",
+        "RECON_DOSSIER"
+      ],
+      "emits": [
+        "RECON_DOSSIER",
+        "LEAD_SCORE"
+      ],
+      "title": "Studio AppSheet Discovery Triage"
+    },
+    "mpl-rag-vault-custodian": {
+      "tier": 1,
+      "wave": 2,
+      "status": "DEPLOYED",
+      "block": "f-Block",
+      "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)",
+      "aipt_family": "RG",
+      "accepts": [
+        "RAW_INTENT",
+        "RECON_DOSSIER",
+        "INBOX_SPEC",
+        "PROMPT_YAML",
+        "SKILL_PACKAGE",
+        "LEAD_SCORE"
+      ],
+      "emits": [
+        "RAG_CONTEXT",
+        "RECON_DOSSIER"
+      ],
+      "title": "Vector RAG & pgvector(768) RRF Vault Custodian"
+    },
+    "studio-intelligent-document-review": {
+      "tier": 2,
+      "wave": 2,
+      "status": "DEPLOYED",
+      "block": "s-Block",
+      "worker": "He (BA-01 \u00b7 Fast Recon & Ops)",
+      "aipt_family": "RG",
+      "accepts": [
+        "RAW_INTENT",
+        "RECON_DOSSIER",
+        "RAG_CONTEXT"
+      ],
+      "emits": [
+        "RAG_CONTEXT",
+        "SAFETY_ATTESTATION"
+      ],
+      "title": "Studio Intelligent Document Review"
+    },
+    "ejesse-deal-underwriter": {
+      "tier": 2,
+      "wave": 2,
+      "status": "DEPLOYED",
+      "block": "p-Block",
+      "worker": "Ti (SA-01 \u00b7 Commercial & Distribution)",
+      "aipt_family": "AG",
+      "accepts": [
+        "RAW_INTENT",
+        "RECON_DOSSIER",
+        "RAG_CONTEXT"
+      ],
+      "emits": [
+        "LEAD_SCORE",
+        "RAG_CONTEXT"
+      ],
+      "title": "B2B Deal Underwriter & Loadout LD-01 Router"
+    },
+    "omega-card-pipeline": {
+      "tier": 2,
+      "wave": 2,
+      "status": "DEPLOYED",
+      "block": "d-Block",
+      "worker": "C (GA-01 \u00b7 Deterministic Schema & Code)",
+      "aipt_family": "EV",
+      "accepts": [
+        "RAW_INTENT",
+        "RECON_DOSSIER",
+        "RAG_CONTEXT"
+      ],
+      "emits": [
+        "CARD_SCHEMA"
+      ],
+      "title": "Omega OS 138-Card Periodic Table Pipeline"
+    },
+    "studio-masterlist-schema-monitor": {
+      "tier": 2,
+      "wave": 2,
+      "status": "DEPLOYED",
+      "block": "d-Block",
+      "worker": "C (GA-01 \u00b7 Deterministic Schema & Code)",
+      "aipt_family": "EV",
+      "accepts": [
+        "RAW_INTENT",
+        "RECON_DOSSIER",
+        "CARD_SCHEMA"
+      ],
+      "emits": [
+        "CARD_SCHEMA"
+      ],
+      "title": "Studio 138-Card Masterlist Schema Monitor"
+    },
+    "studio-hustlehack-sprint-optimizer": {
+      "tier": 2,
+      "wave": 2,
+      "status": "DEPLOYED",
+      "block": "p-Block",
+      "worker": "Ti (SA-01 \u00b7 Commercial & Distribution)",
+      "aipt_family": "AG",
+      "accepts": [
+        "RAW_INTENT",
+        "RECON_DOSSIER",
+        "CARD_SCHEMA"
+      ],
+      "emits": [
+        "CARD_SCHEMA",
+        "PROMPT_YAML"
+      ],
+      "title": "Studio HustleHack Mode A Sprint Optimizer"
+    },
+    "mpl-prompt-architect": {
+      "tier": 0,
+      "wave": 3,
+      "status": "DEPLOYED",
+      "block": "f-Block",
+      "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)",
+      "aipt_family": "PR",
+      "accepts": [
+        "RAW_INTENT",
+        "RECON_DOSSIER",
+        "INBOX_SPEC",
+        "RAG_CONTEXT"
+      ],
+      "emits": [
+        "PROMPT_YAML"
+      ],
+      "title": "Zero-Trust XML Prompt & Gem Architect"
+    },
+    "workspace-gem-migrator": {
+      "tier": 3,
+      "wave": 3,
+      "status": "DEPLOYED",
+      "block": "s-Block",
+      "worker": "He (BA-01 \u00b7 Fast Recon & Ops)",
+      "aipt_family": "PR",
+      "accepts": [
+        "RAW_INTENT",
+        "RECON_DOSSIER",
+        "INBOX_SPEC"
+      ],
+      "emits": [
+        "INBOX_SPEC",
+        "PROMPT_YAML"
+      ],
+      "title": "Workspace Studio Gem-to-Skill Migrator"
+    },
+    "csa01-gem-skill-architect": {
+      "tier": 3,
+      "wave": 3,
+      "status": "DEPLOYED",
+      "block": "f-Block",
+      "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)",
+      "aipt_family": "PR",
+      "accepts": [
+        "RAW_INTENT",
+        "RECON_DOSSIER",
+        "INBOX_SPEC",
+        "PROMPT_YAML"
+      ],
+      "emits": [
+        "SKILL_PACKAGE"
+      ],
+      "title": "CSA-01 Autonomous Gem & OpenClaw Skill Architect"
+    },
+    "mpl-skill-forge": {
+      "tier": 4,
+      "wave": 3,
+      "status": "DEPLOYED",
+      "block": "f-Block",
+      "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)",
+      "aipt_family": "AG",
+      "accepts": [
+        "RAW_INTENT",
+        "INBOX_SPEC",
+        "PROMPT_YAML",
+        "RAG_CONTEXT",
+        "SKILL_PACKAGE"
+      ],
+      "emits": [
+        "SKILL_PACKAGE",
+        "PROMPT_YAML"
+      ],
+      "title": "Master Prompt Library Skill Forge"
+    },
+    "ejesse-mpl-dag-rag-builder": {
+      "tier": 4,
+      "wave": 3,
+      "status": "DEPLOYED",
+      "block": "f-Block",
+      "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)",
+      "aipt_family": "MA",
+      "accepts": [
+        "RAW_INTENT",
+        "RECON_DOSSIER",
+        "RAG_CONTEXT",
+        "PROMPT_YAML",
+        "SKILL_PACKAGE"
+      ],
+      "emits": [
+        "SKILL_PACKAGE",
+        "RAG_CONTEXT",
+        "PROMPT_YAML"
+      ],
+      "title": "ejesse.com Master Prompt Library DAG + RAG + SKILL.md Builder"
+    },
+    "mpl-perpetual-evolution": {
+      "tier": 4,
+      "wave": 3,
+      "status": "DEPLOYED",
+      "block": "f-Block",
+      "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)",
+      "aipt_family": "MA",
+      "accepts": [
+        "RAW_INTENT",
+        "RECON_DOSSIER",
+        "RAG_CONTEXT"
+      ],
+      "emits": [
+        "PROMPT_YAML",
+        "SKILL_PACKAGE"
+      ],
+      "title": "MPL Closed-Loop Perpetual Evolution"
+    },
+    "gemini-api-dev": {
+      "tier": 2,
+      "wave": 3,
+      "status": "DEPLOYED",
+      "block": "d-Block",
+      "worker": "C (GA-01 \u00b7 Deterministic Schema & Code)",
+      "aipt_family": "AG",
+      "accepts": [
+        "RAW_INTENT",
+        "RECON_DOSSIER",
+        "REPO_MAP",
+        "RAG_CONTEXT"
+      ],
+      "emits": [
+        "CODE_PATCH"
+      ],
+      "title": "Gemini API & FastAPI SDK Architect"
+    },
+    "mpl-business-playbook": {
+      "tier": 2,
+      "wave": 3,
+      "status": "DEPLOYED",
+      "block": "p-Block",
+      "worker": "Ti (SA-01 \u00b7 Commercial & Distribution)",
+      "aipt_family": "PR",
+      "accepts": [
+        "RAW_INTENT",
+        "RAG_CONTEXT",
+        "LEAD_SCORE",
+        "RECON_DOSSIER"
+      ],
+      "emits": [
+        "CONTENT_DRAFT",
+        "PROMPT_YAML"
+      ],
+      "title": "MPL Canonical Business Playbook"
+    },
+    "mpl-creative-playbook": {
+      "tier": 2,
+      "wave": 3,
+      "status": "DEPLOYED",
+      "block": "p-Block",
+      "worker": "Ti (SA-01 \u00b7 Commercial & Distribution)",
+      "aipt_family": "PR",
+      "accepts": [
+        "RAW_INTENT",
+        "CARD_SCHEMA",
+        "RAG_CONTEXT"
+      ],
+      "emits": [
+        "CONTENT_DRAFT",
+        "CARD_SCHEMA"
+      ],
+      "title": "MPL Canonical Creative Playbook"
+    },
+    "mpl-learning-playbook": {
+      "tier": 2,
+      "wave": 3,
+      "status": "DEPLOYED",
+      "block": "p-Block",
+      "worker": "Ti (SA-01 \u00b7 Commercial & Distribution)",
+      "aipt_family": "PR",
+      "accepts": [
+        "RAW_INTENT",
+        "RAG_CONTEXT"
+      ],
+      "emits": [
+        "CONTENT_DRAFT"
+      ],
+      "title": "MPL Canonical Learning & Socratic Playbook"
+    },
+    "mpl-writing-playbook": {
+      "tier": 2,
+      "wave": 3,
+      "status": "DEPLOYED",
+      "block": "p-Block",
+      "worker": "Ti (SA-01 \u00b7 Commercial & Distribution)",
+      "aipt_family": "PR",
+      "accepts": [
+        "RAW_INTENT",
+        "RAG_CONTEXT",
+        "CONTENT_DRAFT"
+      ],
+      "emits": [
+        "CONTENT_DRAFT"
+      ],
+      "title": "MPL Canonical Writing Playbook"
+    },
+    "aipt-paradigm-architect": {
+      "tier": 2,
+      "wave": 4,
+      "status": "DEPLOYED",
+      "block": "d-Block",
+      "worker": "C (GA-01 \u00b7 Deterministic Schema & Code)",
+      "aipt_family": "EV",
+      "accepts": [
+        "PROMPT_YAML",
+        "SKILL_PACKAGE",
+        "CODE_PATCH",
+        "RAG_CONTEXT",
+        "RAW_INTENT"
+      ],
+      "emits": [
+        "GATE_VERDICT",
+        "SKILL_PACKAGE"
+      ],
+      "title": "AI Periodic Table 17-Element & 5-Wave Architect"
+    },
+    "skill-chain-verifier": {
+      "tier": 3,
+      "wave": 4,
+      "status": "DEPLOYED",
+      "block": "f-Block",
+      "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)",
+      "aipt_family": "EV",
+      "accepts": [
+        "SKILL_PACKAGE",
+        "PROMPT_YAML",
+        "CODE_PATCH",
+        "GATE_VERDICT"
+      ],
+      "emits": [
+        "GATE_VERDICT",
+        "CODE_PATCH",
+        "SKILL_PACKAGE"
+      ],
+      "title": "Skill Chain Seam & Recursion Verifier"
+    },
+    "ejesse-audit-gate-operator": {
+      "tier": 3,
+      "wave": 4,
+      "status": "DEPLOYED",
+      "block": "d-Block",
+      "worker": "C (GA-01 \u00b7 Deterministic Schema & Code)",
+      "aipt_family": "RT",
+      "accepts": [
+        "RECON_DOSSIER",
+        "PROMPT_YAML",
+        "SKILL_PACKAGE",
+        "CODE_PATCH",
+        "GATE_VERDICT"
+      ],
+      "emits": [
+        "GATE_VERDICT",
+        "CARD_SCHEMA",
+        "SAFETY_ATTESTATION"
+      ],
+      "title": "ejesse.com 5-Gate & Dimension-11 Hazard Operator"
+    },
+    "bento-os-design-guardian": {
+      "tier": 0,
+      "wave": 4,
+      "status": "DEPLOYED",
+      "block": "d-Block",
+      "worker": "C (GA-01 \u00b7 Deterministic Schema & Code)",
+      "aipt_family": "EV",
+      "accepts": [
+        "CARD_SCHEMA",
+        "CODE_PATCH",
+        "CONTENT_DRAFT",
+        "GATE_VERDICT"
+      ],
+      "emits": [
+        "CARD_SCHEMA",
+        "GATE_VERDICT",
+        "CODE_PATCH"
+      ],
+      "title": "Bento OS Dark-First Token & WCAG AA Guardian"
+    },
+    "iso42001-safety-sentinel": {
+      "tier": 0,
+      "wave": 4,
+      "status": "DEPLOYED",
+      "block": "s-Block",
+      "worker": "He (BA-01 \u00b7 Fast Recon & Ops)",
+      "aipt_family": "GR",
+      "accepts": [
+        "RAW_INTENT",
+        "PROMPT_YAML",
+        "SKILL_PACKAGE",
+        "CONTENT_DRAFT",
+        "CODE_PATCH",
+        "CARD_SCHEMA",
+        "GATE_VERDICT",
+        "LEAD_SCORE",
+        "RAG_CONTEXT"
+      ],
+      "emits": [
+        "SAFETY_ATTESTATION",
+        "GATE_VERDICT",
+        "CONTENT_DRAFT"
+      ],
+      "title": "ISO/IEC 42001, EU AI Act Art. 50 & ZEMT-1 Safety Sentinel"
+    },
+    "mpl-tri-surface-sync": {
+      "tier": 3,
+      "wave": 5,
+      "status": "DEPLOYED",
+      "block": "f-Block",
+      "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)",
+      "aipt_family": "SY",
+      "accepts": [
+        "SAFETY_ATTESTATION",
+        "GATE_VERDICT",
+        "SKILL_PACKAGE",
+        "PROMPT_YAML"
+      ],
+      "emits": [
+        "SYNC_MANIFEST",
+        "RELEASE_BUNDLE"
+      ],
+      "title": "Tri-Surface GitHub / Sheets / Docs / ejesse.com Synchronizer"
+    },
+    "juiceflow-appsheet-ops": {
+      "tier": 3,
+      "wave": 5,
+      "status": "DEPLOYED",
+      "block": "s-Block",
+      "worker": "He (BA-01 \u00b7 Fast Recon & Ops)",
+      "aipt_family": "SY",
+      "accepts": [
+        "SAFETY_ATTESTATION",
+        "GATE_VERDICT",
+        "SKILL_PACKAGE",
+        "LEAD_SCORE"
+      ],
+      "emits": [
+        "SYNC_MANIFEST"
+      ],
+      "title": "JuiceFlow & AppSheet 5-Table Operations Sync"
+    },
+    "juicedup-dam-ops": {
+      "tier": 2,
+      "wave": 5,
+      "status": "DEPLOYED",
+      "block": "d-Block",
+      "worker": "C (GA-01 \u00b7 Deterministic Schema & Code)",
+      "aipt_family": "SY",
+      "accepts": [
+        "CARD_SCHEMA",
+        "GATE_VERDICT",
+        "SAFETY_ATTESTATION"
+      ],
+      "emits": [
+        "DAM_ASSET",
+        "CONTENT_DRAFT"
+      ],
+      "title": "JuicedUP DAM & Tier 4 SHA-256 Asset Pipeline"
+    },
+    "juicebot2-swarm-orchestrator": {
+      "tier": 4,
+      "wave": 5,
+      "status": "DEPLOYED",
+      "block": "f-Block",
+      "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)",
+      "aipt_family": "MA",
+      "accepts": [
+        "SAFETY_ATTESTATION",
+        "GATE_VERDICT"
+      ],
+      "emits": [
+        "RELEASE_BUNDLE"
+      ],
+      "title": "JuiceBot2 v3.0.0 Vertex AI Swarm Release Orchestrator"
+    },
+    "release-notes-style": {
+      "tier": 2,
+      "wave": 5,
+      "status": "DEPLOYED",
+      "block": "p-Block",
+      "worker": "Ti (SA-01 \u00b7 Commercial & Distribution)",
+      "aipt_family": "SY",
+      "accepts": [
+        "CODE_PATCH",
+        "GATE_VERDICT",
+        "SAFETY_ATTESTATION",
+        "RELEASE_BUNDLE"
+      ],
+      "emits": [
+        "CONTENT_DRAFT"
+      ],
+      "title": "House-Voice Release Notes & Changelog Drafter"
+    },
+    "blog-style": {
+      "tier": 2,
+      "wave": 5,
+      "status": "DEPLOYED",
+      "block": "p-Block",
+      "worker": "Ti (SA-01 \u00b7 Commercial & Distribution)",
+      "aipt_family": "SY",
+      "accepts": [
+        "CONTENT_DRAFT",
+        "RAG_CONTEXT",
+        "SAFETY_ATTESTATION"
+      ],
+      "emits": [
+        "CONTENT_DRAFT"
+      ],
+      "title": "House-Voice Long-Form Technical Blog Drafter"
+    },
+    "linkedin-style": {
+      "tier": 2,
+      "wave": 5,
+      "status": "DEPLOYED",
+      "block": "p-Block",
+      "worker": "Ti (SA-01 \u00b7 Commercial & Distribution)",
+      "aipt_family": "SY",
+      "accepts": [
+        "CONTENT_DRAFT",
+        "SAFETY_ATTESTATION"
+      ],
+      "emits": [
+        "CONTENT_DRAFT"
+      ],
+      "title": "House-Voice B2B LinkedIn Post Drafter"
+    },
+    "x-style": {
+      "tier": 2,
+      "wave": 5,
+      "status": "DEPLOYED",
+      "block": "p-Block",
+      "worker": "Ti (SA-01 \u00b7 Commercial & Distribution)",
+      "aipt_family": "SY",
+      "accepts": [
+        "DAM_ASSET",
+        "CARD_SCHEMA",
+        "CONTENT_DRAFT",
+        "SAFETY_ATTESTATION"
+      ],
+      "emits": [
+        "CONTENT_DRAFT"
+      ],
+      "title": "House-Voice X Thread Drafter"
+    },
+    "newsletter-style": {
+      "tier": 2,
+      "wave": 5,
+      "status": "DEPLOYED",
+      "block": "p-Block",
+      "worker": "Ti (SA-01 \u00b7 Commercial & Distribution)",
+      "aipt_family": "SY",
+      "accepts": [
+        "CONTENT_DRAFT",
+        "DAM_ASSET",
+        "SAFETY_ATTESTATION"
+      ],
+      "emits": [
+        "CONTENT_DRAFT"
+      ],
+      "title": "House-Voice Email Newsletter Drafter"
+    }
+  },
+  "blueprints": [
+    {
+      "id": "dag-mpl-rag-skill-build",
+      "title": "ejesse.com Master Prompt Library Build (Skills + DAG + RAG + SKILL.md)",
+      "mutation_scope": "external_write",
+      "hops_per_step": 2,
+      "steps": [
+        "antigravity-workspace-mesh",
+        "mpl-rag-vault-custodian",
+        "mpl-prompt-architect",
+        "mpl-skill-forge",
+        "aipt-paradigm-architect",
+        "iso42001-safety-sentinel",
+        "mpl-tri-surface-sync"
+      ],
+      "verification": {
+        "status": "PASS",
+        "readiness_score": 100,
+        "is_acyclic": true,
+        "topological_order": [
+          "antigravity-workspace-mesh",
+          "mpl-rag-vault-custodian",
+          "mpl-prompt-architect",
+          "mpl-skill-forge",
+          "aipt-paradigm-architect",
+          "iso42001-safety-sentinel",
+          "mpl-tri-surface-sync"
+        ],
+        "steps": [
+          "antigravity-workspace-mesh",
+          "mpl-rag-vault-custodian",
+          "mpl-prompt-architect",
+          "mpl-skill-forge",
+          "aipt-paradigm-architect",
+          "iso42001-safety-sentinel",
+          "mpl-tri-surface-sync"
+        ],
+        "injected_adapters": [],
+        "edges": [
+          [
+            "antigravity-workspace-mesh",
+            "mpl-rag-vault-custodian"
+          ],
+          [
+            "mpl-rag-vault-custodian",
+            "mpl-prompt-architect"
+          ],
+          [
+            "mpl-prompt-architect",
+            "mpl-skill-forge"
+          ],
+          [
+            "mpl-skill-forge",
+            "aipt-paradigm-architect"
+          ],
+          [
+            "aipt-paradigm-architect",
+            "iso42001-safety-sentinel"
+          ],
+          [
+            "iso42001-safety-sentinel",
+            "mpl-tri-surface-sync"
+          ]
+        ],
+        "waves": {
+          "1": {
+            "label": "Wave 1 \u00b7 Read-Only Reconnaissance & Intake",
+            "active": [
+              "antigravity-workspace-mesh"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "2": {
+            "label": "Wave 2 \u00b7 Hybrid RAG Grounding & Domain Synthesis",
+            "active": [
+              "mpl-rag-vault-custodian"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "3": {
+            "label": "Wave 3 \u00b7 Zero-Trust Authoring & SKILL.md Forge",
+            "active": [
+              "mpl-prompt-architect",
+              "mpl-skill-forge"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "4": {
+            "label": "Wave 4 \u00b7 AIPT GA-01 Guardrails, Red-Team & Gate Audit",
+            "active": [
+              "aipt-paradigm-architect",
+              "iso42001-safety-sentinel"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "5": {
+            "label": "Wave 5 \u00b7 Tier 1 HITL Tri-Surface Sync & Release",
+            "active": [
+              "mpl-tri-surface-sync"
+            ],
+            "waitlist_next_sprint": []
+          }
+        },
+        "worker_assignments": [
+          {
+            "skill_id": "antigravity-workspace-mesh",
+            "worker": "He (BA-01 \u00b7 Fast Recon & Ops)"
+          },
+          {
+            "skill_id": "mpl-rag-vault-custodian",
+            "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)"
+          },
+          {
+            "skill_id": "mpl-prompt-architect",
+            "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)"
+          },
+          {
+            "skill_id": "mpl-skill-forge",
+            "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)"
+          },
+          {
+            "skill_id": "aipt-paradigm-architect",
+            "worker": "C (GA-01 \u00b7 Deterministic Schema & Code)"
+          },
+          {
+            "skill_id": "iso42001-safety-sentinel",
+            "worker": "He (BA-01 \u00b7 Fast Recon & Ops)"
+          },
+          {
+            "skill_id": "mpl-tri-surface-sync",
+            "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)"
+          }
+        ],
+        "aipt_check": {
+          "active_families": [
+            "AG",
+            "EV",
+            "GR",
+            "PR",
+            "RG",
+            "SY"
+          ],
+          "ga01_status": "PASS",
+          "trinity_mosaic": {
+            "C": 8,
+            "A": 8,
+            "P": 8,
+            "sum": 24,
+            "valid": true
+          },
+          "synergy_gate_bps": 45000
+        },
+        "hitl_check": {
+          "required": true,
+          "satisfied": true,
+          "gate_skills_present": [
+            "iso42001-safety-sentinel"
+          ]
+        },
+        "recursion_budget": {
+          "b_steps": 18,
+          "max_b_steps": 22,
+          "r_limit": 27,
+          "max_r_limit": 33,
+          "g_pregel": 7,
+          "within_bounds": true,
+          "checkpoint_subchains": []
+        },
+        "mermaid_dag": "flowchart LR\n  subgraph W1[\"Wave 1 \u00b7 Read-Only Reconnaissance & Intake\"]\n    antigravity_workspace_mesh[\"antigravity-workspace-mesh<br/>[He]\"]\n  end\n  subgraph W2[\"Wave 2 \u00b7 Hybrid RAG Grounding & Domain Synthesis\"]\n    mpl_rag_vault_custodian[\"mpl-rag-vault-custodian<br/>[Ne]\"]\n  end\n  subgraph W3[\"Wave 3 \u00b7 Zero-Trust Authoring & SKILL.md Forge\"]\n    mpl_prompt_architect[\"mpl-prompt-architect<br/>[Ne]\"]\n    mpl_skill_forge[\"mpl-skill-forge<br/>[Ne]\"]\n  end\n  subgraph W4[\"Wave 4 \u00b7 AIPT GA-01 Guardrails, Red-Team & Gate Audit\"]\n    aipt_paradigm_architect[\"aipt-paradigm-architect<br/>[C]\"]\n    iso42001_safety_sentinel[\"iso42001-safety-sentinel<br/>[He]\"]\n  end\n  subgraph W5[\"Wave 5 \u00b7 Tier 1 HITL Tri-Surface Sync & Release\"]\n    mpl_tri_surface_sync[\"mpl-tri-surface-sync<br/>[Ne]\"]\n  end\n  antigravity_workspace_mesh --> mpl_rag_vault_custodian\n  mpl_rag_vault_custodian --> mpl_prompt_architect\n  mpl_prompt_architect --> mpl_skill_forge\n  mpl_skill_forge --> aipt_paradigm_architect\n  aipt_paradigm_architect --> iso42001_safety_sentinel\n  iso42001_safety_sentinel --> mpl_tri_surface_sync",
+        "errors": [],
+        "warnings": [],
+        "manifest_sha256": "b31cf864df121a522621473da3fb8caab7cccf47995d64bb3575b0b56df43e8c"
+      }
+    },
+    {
+      "id": "chain-gap-to-skill",
+      "title": "Gap SOP to Certified Enterprise SKILL.md & SST Sync",
+      "mutation_scope": "external_write",
+      "hops_per_step": 3,
+      "steps": [
+        "autonomous-growth-inbox",
+        "mpl-prompt-architect",
+        "mpl-skill-forge",
+        "iso42001-safety-sentinel",
+        "mpl-tri-surface-sync"
+      ],
+      "verification": {
+        "status": "PASS",
+        "readiness_score": 100,
+        "is_acyclic": true,
+        "topological_order": [
+          "autonomous-growth-inbox",
+          "mpl-prompt-architect",
+          "mpl-skill-forge",
+          "iso42001-safety-sentinel",
+          "mpl-tri-surface-sync"
+        ],
+        "steps": [
+          "autonomous-growth-inbox",
+          "mpl-prompt-architect",
+          "mpl-skill-forge",
+          "iso42001-safety-sentinel",
+          "mpl-tri-surface-sync"
+        ],
+        "injected_adapters": [],
+        "edges": [
+          [
+            "autonomous-growth-inbox",
+            "mpl-prompt-architect"
+          ],
+          [
+            "mpl-prompt-architect",
+            "mpl-skill-forge"
+          ],
+          [
+            "mpl-skill-forge",
+            "iso42001-safety-sentinel"
+          ],
+          [
+            "iso42001-safety-sentinel",
+            "mpl-tri-surface-sync"
+          ]
+        ],
+        "waves": {
+          "1": {
+            "label": "Wave 1 \u00b7 Read-Only Reconnaissance & Intake",
+            "active": [
+              "autonomous-growth-inbox"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "2": {
+            "label": "Wave 2 \u00b7 Hybrid RAG Grounding & Domain Synthesis",
+            "active": [],
+            "waitlist_next_sprint": []
+          },
+          "3": {
+            "label": "Wave 3 \u00b7 Zero-Trust Authoring & SKILL.md Forge",
+            "active": [
+              "mpl-prompt-architect",
+              "mpl-skill-forge"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "4": {
+            "label": "Wave 4 \u00b7 AIPT GA-01 Guardrails, Red-Team & Gate Audit",
+            "active": [
+              "iso42001-safety-sentinel"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "5": {
+            "label": "Wave 5 \u00b7 Tier 1 HITL Tri-Surface Sync & Release",
+            "active": [
+              "mpl-tri-surface-sync"
+            ],
+            "waitlist_next_sprint": []
+          }
+        },
+        "worker_assignments": [
+          {
+            "skill_id": "autonomous-growth-inbox",
+            "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)"
+          },
+          {
+            "skill_id": "mpl-prompt-architect",
+            "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)"
+          },
+          {
+            "skill_id": "mpl-skill-forge",
+            "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)"
+          },
+          {
+            "skill_id": "iso42001-safety-sentinel",
+            "worker": "He (BA-01 \u00b7 Fast Recon & Ops)"
+          },
+          {
+            "skill_id": "mpl-tri-surface-sync",
+            "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)"
+          }
+        ],
+        "aipt_check": {
+          "active_families": [
+            "AG",
+            "GR",
+            "PR",
+            "SY"
+          ],
+          "ga01_status": "PASS",
+          "trinity_mosaic": {
+            "C": 8,
+            "A": 8,
+            "P": 8,
+            "sum": 24,
+            "valid": true
+          },
+          "synergy_gate_bps": 45000
+        },
+        "hitl_check": {
+          "required": true,
+          "satisfied": true,
+          "gate_skills_present": [
+            "iso42001-safety-sentinel"
+          ]
+        },
+        "recursion_budget": {
+          "b_steps": 19,
+          "max_b_steps": 22,
+          "r_limit": 28,
+          "max_r_limit": 33,
+          "g_pregel": 7,
+          "within_bounds": true,
+          "checkpoint_subchains": []
+        },
+        "mermaid_dag": "flowchart LR\n  subgraph W1[\"Wave 1 \u00b7 Read-Only Reconnaissance & Intake\"]\n    autonomous_growth_inbox[\"autonomous-growth-inbox<br/>[Ne]\"]\n  end\n  subgraph W3[\"Wave 3 \u00b7 Zero-Trust Authoring & SKILL.md Forge\"]\n    mpl_prompt_architect[\"mpl-prompt-architect<br/>[Ne]\"]\n    mpl_skill_forge[\"mpl-skill-forge<br/>[Ne]\"]\n  end\n  subgraph W4[\"Wave 4 \u00b7 AIPT GA-01 Guardrails, Red-Team & Gate Audit\"]\n    iso42001_safety_sentinel[\"iso42001-safety-sentinel<br/>[He]\"]\n  end\n  subgraph W5[\"Wave 5 \u00b7 Tier 1 HITL Tri-Surface Sync & Release\"]\n    mpl_tri_surface_sync[\"mpl-tri-surface-sync<br/>[Ne]\"]\n  end\n  autonomous_growth_inbox --> mpl_prompt_architect\n  mpl_prompt_architect --> mpl_skill_forge\n  mpl_skill_forge --> iso42001_safety_sentinel\n  iso42001_safety_sentinel --> mpl_tri_surface_sync",
+        "errors": [],
+        "warnings": [],
+        "manifest_sha256": "f31f5ddde580c60c5f6a91957fb5278c1d6cee44c5226795afe8cc8612119fff"
+      }
+    },
+    {
+      "id": "chain-b2b-lead-engine",
+      "title": "ejesse.com B2B Inbound Lead Underwriting & HITL Proposal",
+      "mutation_scope": "draft",
+      "hops_per_step": 3,
+      "steps": [
+        "antigravity-workspace-mesh",
+        "ejesse-deal-underwriter",
+        "mpl-rag-vault-custodian",
+        "mpl-business-playbook",
+        "iso42001-safety-sentinel"
+      ],
+      "verification": {
+        "status": "PASS",
+        "readiness_score": 100,
+        "is_acyclic": true,
+        "topological_order": [
+          "antigravity-workspace-mesh",
+          "ejesse-deal-underwriter",
+          "mpl-rag-vault-custodian",
+          "mpl-business-playbook",
+          "iso42001-safety-sentinel"
+        ],
+        "steps": [
+          "antigravity-workspace-mesh",
+          "ejesse-deal-underwriter",
+          "mpl-rag-vault-custodian",
+          "mpl-business-playbook",
+          "iso42001-safety-sentinel"
+        ],
+        "injected_adapters": [],
+        "edges": [
+          [
+            "antigravity-workspace-mesh",
+            "ejesse-deal-underwriter"
+          ],
+          [
+            "ejesse-deal-underwriter",
+            "mpl-rag-vault-custodian"
+          ],
+          [
+            "mpl-rag-vault-custodian",
+            "mpl-business-playbook"
+          ],
+          [
+            "mpl-business-playbook",
+            "iso42001-safety-sentinel"
+          ]
+        ],
+        "waves": {
+          "1": {
+            "label": "Wave 1 \u00b7 Read-Only Reconnaissance & Intake",
+            "active": [
+              "antigravity-workspace-mesh"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "2": {
+            "label": "Wave 2 \u00b7 Hybrid RAG Grounding & Domain Synthesis",
+            "active": [
+              "ejesse-deal-underwriter",
+              "mpl-rag-vault-custodian"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "3": {
+            "label": "Wave 3 \u00b7 Zero-Trust Authoring & SKILL.md Forge",
+            "active": [
+              "mpl-business-playbook"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "4": {
+            "label": "Wave 4 \u00b7 AIPT GA-01 Guardrails, Red-Team & Gate Audit",
+            "active": [
+              "iso42001-safety-sentinel"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "5": {
+            "label": "Wave 5 \u00b7 Tier 1 HITL Tri-Surface Sync & Release",
+            "active": [],
+            "waitlist_next_sprint": []
+          }
+        },
+        "worker_assignments": [
+          {
+            "skill_id": "antigravity-workspace-mesh",
+            "worker": "He (BA-01 \u00b7 Fast Recon & Ops)"
+          },
+          {
+            "skill_id": "ejesse-deal-underwriter",
+            "worker": "Ti (SA-01 \u00b7 Commercial & Distribution)"
+          },
+          {
+            "skill_id": "mpl-rag-vault-custodian",
+            "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)"
+          },
+          {
+            "skill_id": "mpl-business-playbook",
+            "worker": "Ti (SA-01 \u00b7 Commercial & Distribution)"
+          },
+          {
+            "skill_id": "iso42001-safety-sentinel",
+            "worker": "He (BA-01 \u00b7 Fast Recon & Ops)"
+          }
+        ],
+        "aipt_check": {
+          "active_families": [
+            "AG",
+            "GR",
+            "PR",
+            "RG"
+          ],
+          "ga01_status": "PASS",
+          "trinity_mosaic": {
+            "C": 8,
+            "A": 8,
+            "P": 8,
+            "sum": 24,
+            "valid": true
+          },
+          "synergy_gate_bps": 45000
+        },
+        "hitl_check": {
+          "required": false,
+          "satisfied": true,
+          "gate_skills_present": [
+            "iso42001-safety-sentinel"
+          ]
+        },
+        "recursion_budget": {
+          "b_steps": 19,
+          "max_b_steps": 22,
+          "r_limit": 28,
+          "max_r_limit": 33,
+          "g_pregel": 7,
+          "within_bounds": true,
+          "checkpoint_subchains": []
+        },
+        "mermaid_dag": "flowchart LR\n  subgraph W1[\"Wave 1 \u00b7 Read-Only Reconnaissance & Intake\"]\n    antigravity_workspace_mesh[\"antigravity-workspace-mesh<br/>[He]\"]\n  end\n  subgraph W2[\"Wave 2 \u00b7 Hybrid RAG Grounding & Domain Synthesis\"]\n    ejesse_deal_underwriter[\"ejesse-deal-underwriter<br/>[Ti]\"]\n    mpl_rag_vault_custodian[\"mpl-rag-vault-custodian<br/>[Ne]\"]\n  end\n  subgraph W3[\"Wave 3 \u00b7 Zero-Trust Authoring & SKILL.md Forge\"]\n    mpl_business_playbook[\"mpl-business-playbook<br/>[Ti]\"]\n  end\n  subgraph W4[\"Wave 4 \u00b7 AIPT GA-01 Guardrails, Red-Team & Gate Audit\"]\n    iso42001_safety_sentinel[\"iso42001-safety-sentinel<br/>[He]\"]\n  end\n  antigravity_workspace_mesh --> ejesse_deal_underwriter\n  ejesse_deal_underwriter --> mpl_rag_vault_custodian\n  mpl_rag_vault_custodian --> mpl_business_playbook\n  mpl_business_playbook --> iso42001_safety_sentinel",
+        "errors": [],
+        "warnings": [],
+        "manifest_sha256": "e3d969e4b83fcabe8d86d039b1fb2f3701177e78ad2258f677b1e0937547deaf"
+      }
+    },
+    {
+      "id": "chain-pblock-sprint-pack",
+      "title": "HustleHack Mode A p-Block Card Sprint & Multi-Channel Drop",
+      "mutation_scope": "draft",
+      "hops_per_step": 3,
+      "steps": [
+        "omega-card-pipeline",
+        "mpl-creative-playbook",
+        "bento-os-design-guardian",
+        "juicedup-dam-ops",
+        "x-style",
+        "newsletter-style"
+      ],
+      "verification": {
+        "status": "PASS",
+        "readiness_score": 100,
+        "is_acyclic": true,
+        "topological_order": [
+          "omega-card-pipeline",
+          "mpl-creative-playbook",
+          "bento-os-design-guardian",
+          "juicedup-dam-ops",
+          "x-style",
+          "newsletter-style"
+        ],
+        "steps": [
+          "omega-card-pipeline",
+          "mpl-creative-playbook",
+          "bento-os-design-guardian",
+          "juicedup-dam-ops",
+          "x-style",
+          "newsletter-style"
+        ],
+        "injected_adapters": [],
+        "edges": [
+          [
+            "omega-card-pipeline",
+            "mpl-creative-playbook"
+          ],
+          [
+            "mpl-creative-playbook",
+            "bento-os-design-guardian"
+          ],
+          [
+            "bento-os-design-guardian",
+            "juicedup-dam-ops"
+          ],
+          [
+            "juicedup-dam-ops",
+            "x-style"
+          ],
+          [
+            "x-style",
+            "newsletter-style"
+          ]
+        ],
+        "waves": {
+          "1": {
+            "label": "Wave 1 \u00b7 Read-Only Reconnaissance & Intake",
+            "active": [],
+            "waitlist_next_sprint": []
+          },
+          "2": {
+            "label": "Wave 2 \u00b7 Hybrid RAG Grounding & Domain Synthesis",
+            "active": [
+              "omega-card-pipeline"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "3": {
+            "label": "Wave 3 \u00b7 Zero-Trust Authoring & SKILL.md Forge",
+            "active": [
+              "mpl-creative-playbook"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "4": {
+            "label": "Wave 4 \u00b7 AIPT GA-01 Guardrails, Red-Team & Gate Audit",
+            "active": [
+              "bento-os-design-guardian"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "5": {
+            "label": "Wave 5 \u00b7 Tier 1 HITL Tri-Surface Sync & Release",
+            "active": [
+              "juicedup-dam-ops",
+              "x-style",
+              "newsletter-style"
+            ],
+            "waitlist_next_sprint": []
+          }
+        },
+        "worker_assignments": [
+          {
+            "skill_id": "omega-card-pipeline",
+            "worker": "C (GA-01 \u00b7 Deterministic Schema & Code)"
+          },
+          {
+            "skill_id": "mpl-creative-playbook",
+            "worker": "Ti (SA-01 \u00b7 Commercial & Distribution)"
+          },
+          {
+            "skill_id": "bento-os-design-guardian",
+            "worker": "C (GA-01 \u00b7 Deterministic Schema & Code)"
+          },
+          {
+            "skill_id": "juicedup-dam-ops",
+            "worker": "C (GA-01 \u00b7 Deterministic Schema & Code)"
+          },
+          {
+            "skill_id": "x-style",
+            "worker": "Ti (SA-01 \u00b7 Commercial & Distribution)"
+          },
+          {
+            "skill_id": "newsletter-style",
+            "worker": "Ti (SA-01 \u00b7 Commercial & Distribution)"
+          }
+        ],
+        "aipt_check": {
+          "active_families": [
+            "EV",
+            "PR",
+            "SY"
+          ],
+          "ga01_status": "PASS",
+          "trinity_mosaic": {
+            "C": 8,
+            "A": 8,
+            "P": 8,
+            "sum": 24,
+            "valid": true
+          },
+          "synergy_gate_bps": 45000
+        },
+        "hitl_check": {
+          "required": false,
+          "satisfied": true,
+          "gate_skills_present": []
+        },
+        "recursion_budget": {
+          "b_steps": 22,
+          "max_b_steps": 22,
+          "r_limit": 33,
+          "max_r_limit": 33,
+          "g_pregel": 7,
+          "within_bounds": true,
+          "checkpoint_subchains": []
+        },
+        "mermaid_dag": "flowchart LR\n  subgraph W2[\"Wave 2 \u00b7 Hybrid RAG Grounding & Domain Synthesis\"]\n    omega_card_pipeline[\"omega-card-pipeline<br/>[C]\"]\n  end\n  subgraph W3[\"Wave 3 \u00b7 Zero-Trust Authoring & SKILL.md Forge\"]\n    mpl_creative_playbook[\"mpl-creative-playbook<br/>[Ti]\"]\n  end\n  subgraph W4[\"Wave 4 \u00b7 AIPT GA-01 Guardrails, Red-Team & Gate Audit\"]\n    bento_os_design_guardian[\"bento-os-design-guardian<br/>[C]\"]\n  end\n  subgraph W5[\"Wave 5 \u00b7 Tier 1 HITL Tri-Surface Sync & Release\"]\n    juicedup_dam_ops[\"juicedup-dam-ops<br/>[C]\"]\n    x_style[\"x-style<br/>[Ti]\"]\n    newsletter_style[\"newsletter-style<br/>[Ti]\"]\n  end\n  omega_card_pipeline --> mpl_creative_playbook\n  mpl_creative_playbook --> bento_os_design_guardian\n  bento_os_design_guardian --> juicedup_dam_ops\n  juicedup_dam_ops --> x_style\n  x_style --> newsletter_style",
+        "errors": [],
+        "warnings": [],
+        "manifest_sha256": "b0ef19a61280acc61ac39bcfc59ec0ae29425ef0506473ac0a21b698398eb69b"
+      }
+    },
+    {
+      "id": "chain-repo-ship-announce",
+      "title": "juicedUPDev Feature PR Verification & Release Announcement",
+      "mutation_scope": "draft",
+      "hops_per_step": 3,
+      "steps": [
+        "juicedup-repos-portfolio",
+        "gemini-api-dev",
+        "skill-chain-verifier",
+        "release-notes-style",
+        "linkedin-style"
+      ],
+      "verification": {
+        "status": "PASS",
+        "readiness_score": 100,
+        "is_acyclic": true,
+        "topological_order": [
+          "juicedup-repos-portfolio",
+          "gemini-api-dev",
+          "skill-chain-verifier",
+          "iso42001-safety-sentinel",
+          "release-notes-style",
+          "linkedin-style"
+        ],
+        "steps": [
+          "juicedup-repos-portfolio",
+          "gemini-api-dev",
+          "skill-chain-verifier",
+          "iso42001-safety-sentinel",
+          "release-notes-style",
+          "linkedin-style"
+        ],
+        "injected_adapters": [
+          "iso42001-safety-sentinel"
+        ],
+        "edges": [
+          [
+            "juicedup-repos-portfolio",
+            "gemini-api-dev"
+          ],
+          [
+            "gemini-api-dev",
+            "skill-chain-verifier"
+          ],
+          [
+            "skill-chain-verifier",
+            "iso42001-safety-sentinel"
+          ],
+          [
+            "iso42001-safety-sentinel",
+            "release-notes-style"
+          ],
+          [
+            "release-notes-style",
+            "linkedin-style"
+          ]
+        ],
+        "waves": {
+          "1": {
+            "label": "Wave 1 \u00b7 Read-Only Reconnaissance & Intake",
+            "active": [
+              "juicedup-repos-portfolio"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "2": {
+            "label": "Wave 2 \u00b7 Hybrid RAG Grounding & Domain Synthesis",
+            "active": [],
+            "waitlist_next_sprint": []
+          },
+          "3": {
+            "label": "Wave 3 \u00b7 Zero-Trust Authoring & SKILL.md Forge",
+            "active": [
+              "gemini-api-dev"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "4": {
+            "label": "Wave 4 \u00b7 AIPT GA-01 Guardrails, Red-Team & Gate Audit",
+            "active": [
+              "skill-chain-verifier",
+              "iso42001-safety-sentinel"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "5": {
+            "label": "Wave 5 \u00b7 Tier 1 HITL Tri-Surface Sync & Release",
+            "active": [
+              "release-notes-style",
+              "linkedin-style"
+            ],
+            "waitlist_next_sprint": []
+          }
+        },
+        "worker_assignments": [
+          {
+            "skill_id": "juicedup-repos-portfolio",
+            "worker": "C (GA-01 \u00b7 Deterministic Schema & Code)"
+          },
+          {
+            "skill_id": "gemini-api-dev",
+            "worker": "C (GA-01 \u00b7 Deterministic Schema & Code)"
+          },
+          {
+            "skill_id": "skill-chain-verifier",
+            "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)"
+          },
+          {
+            "skill_id": "iso42001-safety-sentinel",
+            "worker": "He (BA-01 \u00b7 Fast Recon & Ops)"
+          },
+          {
+            "skill_id": "release-notes-style",
+            "worker": "Ti (SA-01 \u00b7 Commercial & Distribution)"
+          },
+          {
+            "skill_id": "linkedin-style",
+            "worker": "Ti (SA-01 \u00b7 Commercial & Distribution)"
+          }
+        ],
+        "aipt_check": {
+          "active_families": [
+            "AG",
+            "EV",
+            "GR",
+            "PR",
+            "SY"
+          ],
+          "ga01_status": "PASS",
+          "trinity_mosaic": {
+            "C": 8,
+            "A": 8,
+            "P": 8,
+            "sum": 24,
+            "valid": true
+          },
+          "synergy_gate_bps": 45000
+        },
+        "hitl_check": {
+          "required": false,
+          "satisfied": true,
+          "gate_skills_present": [
+            "iso42001-safety-sentinel"
+          ]
+        },
+        "recursion_budget": {
+          "b_steps": 22,
+          "max_b_steps": 22,
+          "r_limit": 33,
+          "max_r_limit": 33,
+          "g_pregel": 7,
+          "within_bounds": true,
+          "checkpoint_subchains": []
+        },
+        "mermaid_dag": "flowchart LR\n  subgraph W1[\"Wave 1 \u00b7 Read-Only Reconnaissance & Intake\"]\n    juicedup_repos_portfolio[\"juicedup-repos-portfolio<br/>[C]\"]\n  end\n  subgraph W3[\"Wave 3 \u00b7 Zero-Trust Authoring & SKILL.md Forge\"]\n    gemini_api_dev[\"gemini-api-dev<br/>[C]\"]\n  end\n  subgraph W4[\"Wave 4 \u00b7 AIPT GA-01 Guardrails, Red-Team & Gate Audit\"]\n    skill_chain_verifier[\"skill-chain-verifier<br/>[Ne]\"]\n    iso42001_safety_sentinel[\"iso42001-safety-sentinel<br/>[He]\"]\n  end\n  subgraph W5[\"Wave 5 \u00b7 Tier 1 HITL Tri-Surface Sync & Release\"]\n    release_notes_style[\"release-notes-style<br/>[Ti]\"]\n    linkedin_style[\"linkedin-style<br/>[Ti]\"]\n  end\n  juicedup_repos_portfolio --> gemini_api_dev\n  gemini_api_dev --> skill_chain_verifier\n  skill_chain_verifier --> iso42001_safety_sentinel\n  iso42001_safety_sentinel --> release_notes_style\n  release_notes_style --> linkedin_style",
+        "errors": [],
+        "warnings": [],
+        "manifest_sha256": "5000636ae058cab3eaf192ee136f999e28a35765bcef8f36b7ece24b8424959c"
+      }
+    },
+    {
+      "id": "chain-march2027-migration",
+      "title": "Workspace Studio Gem-to-Skill Pre-March 2027 Migration",
+      "mutation_scope": "external_write",
+      "hops_per_step": 3,
+      "steps": [
+        "antigravity-workspace-mesh",
+        "workspace-gem-migrator",
+        "mpl-skill-forge",
+        "iso42001-safety-sentinel",
+        "juiceflow-appsheet-ops"
+      ],
+      "verification": {
+        "status": "PASS",
+        "readiness_score": 100,
+        "is_acyclic": true,
+        "topological_order": [
+          "antigravity-workspace-mesh",
+          "workspace-gem-migrator",
+          "mpl-skill-forge",
+          "iso42001-safety-sentinel",
+          "juiceflow-appsheet-ops"
+        ],
+        "steps": [
+          "antigravity-workspace-mesh",
+          "workspace-gem-migrator",
+          "mpl-skill-forge",
+          "iso42001-safety-sentinel",
+          "juiceflow-appsheet-ops"
+        ],
+        "injected_adapters": [],
+        "edges": [
+          [
+            "antigravity-workspace-mesh",
+            "workspace-gem-migrator"
+          ],
+          [
+            "workspace-gem-migrator",
+            "mpl-skill-forge"
+          ],
+          [
+            "mpl-skill-forge",
+            "iso42001-safety-sentinel"
+          ],
+          [
+            "iso42001-safety-sentinel",
+            "juiceflow-appsheet-ops"
+          ]
+        ],
+        "waves": {
+          "1": {
+            "label": "Wave 1 \u00b7 Read-Only Reconnaissance & Intake",
+            "active": [
+              "antigravity-workspace-mesh"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "2": {
+            "label": "Wave 2 \u00b7 Hybrid RAG Grounding & Domain Synthesis",
+            "active": [],
+            "waitlist_next_sprint": []
+          },
+          "3": {
+            "label": "Wave 3 \u00b7 Zero-Trust Authoring & SKILL.md Forge",
+            "active": [
+              "workspace-gem-migrator",
+              "mpl-skill-forge"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "4": {
+            "label": "Wave 4 \u00b7 AIPT GA-01 Guardrails, Red-Team & Gate Audit",
+            "active": [
+              "iso42001-safety-sentinel"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "5": {
+            "label": "Wave 5 \u00b7 Tier 1 HITL Tri-Surface Sync & Release",
+            "active": [
+              "juiceflow-appsheet-ops"
+            ],
+            "waitlist_next_sprint": []
+          }
+        },
+        "worker_assignments": [
+          {
+            "skill_id": "antigravity-workspace-mesh",
+            "worker": "He (BA-01 \u00b7 Fast Recon & Ops)"
+          },
+          {
+            "skill_id": "workspace-gem-migrator",
+            "worker": "He (BA-01 \u00b7 Fast Recon & Ops)"
+          },
+          {
+            "skill_id": "mpl-skill-forge",
+            "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)"
+          },
+          {
+            "skill_id": "iso42001-safety-sentinel",
+            "worker": "He (BA-01 \u00b7 Fast Recon & Ops)"
+          },
+          {
+            "skill_id": "juiceflow-appsheet-ops",
+            "worker": "He (BA-01 \u00b7 Fast Recon & Ops)"
+          }
+        ],
+        "aipt_check": {
+          "active_families": [
+            "AG",
+            "GR",
+            "PR",
+            "SY"
+          ],
+          "ga01_status": "PASS",
+          "trinity_mosaic": {
+            "C": 8,
+            "A": 8,
+            "P": 8,
+            "sum": 24,
+            "valid": true
+          },
+          "synergy_gate_bps": 45000
+        },
+        "hitl_check": {
+          "required": true,
+          "satisfied": true,
+          "gate_skills_present": [
+            "iso42001-safety-sentinel"
+          ]
+        },
+        "recursion_budget": {
+          "b_steps": 19,
+          "max_b_steps": 22,
+          "r_limit": 28,
+          "max_r_limit": 33,
+          "g_pregel": 7,
+          "within_bounds": true,
+          "checkpoint_subchains": []
+        },
+        "mermaid_dag": "flowchart LR\n  subgraph W1[\"Wave 1 \u00b7 Read-Only Reconnaissance & Intake\"]\n    antigravity_workspace_mesh[\"antigravity-workspace-mesh<br/>[He]\"]\n  end\n  subgraph W3[\"Wave 3 \u00b7 Zero-Trust Authoring & SKILL.md Forge\"]\n    workspace_gem_migrator[\"workspace-gem-migrator<br/>[He]\"]\n    mpl_skill_forge[\"mpl-skill-forge<br/>[Ne]\"]\n  end\n  subgraph W4[\"Wave 4 \u00b7 AIPT GA-01 Guardrails, Red-Team & Gate Audit\"]\n    iso42001_safety_sentinel[\"iso42001-safety-sentinel<br/>[He]\"]\n  end\n  subgraph W5[\"Wave 5 \u00b7 Tier 1 HITL Tri-Surface Sync & Release\"]\n    juiceflow_appsheet_ops[\"juiceflow-appsheet-ops<br/>[He]\"]\n  end\n  antigravity_workspace_mesh --> workspace_gem_migrator\n  workspace_gem_migrator --> mpl_skill_forge\n  mpl_skill_forge --> iso42001_safety_sentinel\n  iso42001_safety_sentinel --> juiceflow_appsheet_ops",
+        "errors": [],
+        "warnings": [],
+        "manifest_sha256": "0e2e19f2330f2c16495fec31aaa54d432aad60a093ec0886a2587d2a9af60e4b"
+      }
+    },
+    {
+      "id": "chain-perpetual-swarm-heal",
+      "title": "Closed-Loop MPL Perpetual Heal, RAG Re-Chunk & Swarm Stage",
+      "mutation_scope": "deploy",
+      "hops_per_step": 3,
+      "steps": [
+        "mpl-perpetual-evolution",
+        "mpl-rag-vault-custodian",
+        "skill-chain-verifier",
+        "iso42001-safety-sentinel",
+        "juicebot2-swarm-orchestrator"
+      ],
+      "verification": {
+        "status": "PASS",
+        "readiness_score": 100,
+        "is_acyclic": true,
+        "topological_order": [
+          "mpl-perpetual-evolution",
+          "mpl-rag-vault-custodian",
+          "studio-hustlehack-sprint-optimizer",
+          "skill-chain-verifier",
+          "iso42001-safety-sentinel",
+          "juicebot2-swarm-orchestrator"
+        ],
+        "steps": [
+          "mpl-perpetual-evolution",
+          "mpl-rag-vault-custodian",
+          "studio-hustlehack-sprint-optimizer",
+          "skill-chain-verifier",
+          "iso42001-safety-sentinel",
+          "juicebot2-swarm-orchestrator"
+        ],
+        "injected_adapters": [
+          "studio-hustlehack-sprint-optimizer"
+        ],
+        "edges": [
+          [
+            "mpl-perpetual-evolution",
+            "mpl-rag-vault-custodian"
+          ],
+          [
+            "mpl-rag-vault-custodian",
+            "studio-hustlehack-sprint-optimizer"
+          ],
+          [
+            "studio-hustlehack-sprint-optimizer",
+            "skill-chain-verifier"
+          ],
+          [
+            "skill-chain-verifier",
+            "iso42001-safety-sentinel"
+          ],
+          [
+            "iso42001-safety-sentinel",
+            "juicebot2-swarm-orchestrator"
+          ]
+        ],
+        "waves": {
+          "1": {
+            "label": "Wave 1 \u00b7 Read-Only Reconnaissance & Intake",
+            "active": [],
+            "waitlist_next_sprint": []
+          },
+          "2": {
+            "label": "Wave 2 \u00b7 Hybrid RAG Grounding & Domain Synthesis",
+            "active": [
+              "mpl-rag-vault-custodian",
+              "studio-hustlehack-sprint-optimizer"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "3": {
+            "label": "Wave 3 \u00b7 Zero-Trust Authoring & SKILL.md Forge",
+            "active": [
+              "mpl-perpetual-evolution"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "4": {
+            "label": "Wave 4 \u00b7 AIPT GA-01 Guardrails, Red-Team & Gate Audit",
+            "active": [
+              "skill-chain-verifier",
+              "iso42001-safety-sentinel"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "5": {
+            "label": "Wave 5 \u00b7 Tier 1 HITL Tri-Surface Sync & Release",
+            "active": [
+              "juicebot2-swarm-orchestrator"
+            ],
+            "waitlist_next_sprint": []
+          }
+        },
+        "worker_assignments": [
+          {
+            "skill_id": "mpl-perpetual-evolution",
+            "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)"
+          },
+          {
+            "skill_id": "mpl-rag-vault-custodian",
+            "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)"
+          },
+          {
+            "skill_id": "studio-hustlehack-sprint-optimizer",
+            "worker": "Ti (SA-01 \u00b7 Commercial & Distribution)"
+          },
+          {
+            "skill_id": "skill-chain-verifier",
+            "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)"
+          },
+          {
+            "skill_id": "iso42001-safety-sentinel",
+            "worker": "He (BA-01 \u00b7 Fast Recon & Ops)"
+          },
+          {
+            "skill_id": "juicebot2-swarm-orchestrator",
+            "worker": "Ne (AA-01 \u00b7 Vector RAG & Swarm Synthesis)"
+          }
+        ],
+        "aipt_check": {
+          "active_families": [
+            "AG",
+            "EV",
+            "GR",
+            "MA",
+            "RG"
+          ],
+          "ga01_status": "PASS",
+          "trinity_mosaic": {
+            "C": 8,
+            "A": 8,
+            "P": 8,
+            "sum": 24,
+            "valid": true
+          },
+          "synergy_gate_bps": 45000
+        },
+        "hitl_check": {
+          "required": true,
+          "satisfied": true,
+          "gate_skills_present": [
+            "iso42001-safety-sentinel"
+          ]
+        },
+        "recursion_budget": {
+          "b_steps": 22,
+          "max_b_steps": 22,
+          "r_limit": 33,
+          "max_r_limit": 33,
+          "g_pregel": 7,
+          "within_bounds": true,
+          "checkpoint_subchains": []
+        },
+        "mermaid_dag": "flowchart LR\n  subgraph W2[\"Wave 2 \u00b7 Hybrid RAG Grounding & Domain Synthesis\"]\n    mpl_rag_vault_custodian[\"mpl-rag-vault-custodian<br/>[Ne]\"]\n    studio_hustlehack_sprint_optimizer[\"studio-hustlehack-sprint-optimizer<br/>[Ti]\"]\n  end\n  subgraph W3[\"Wave 3 \u00b7 Zero-Trust Authoring & SKILL.md Forge\"]\n    mpl_perpetual_evolution[\"mpl-perpetual-evolution<br/>[Ne]\"]\n  end\n  subgraph W4[\"Wave 4 \u00b7 AIPT GA-01 Guardrails, Red-Team & Gate Audit\"]\n    skill_chain_verifier[\"skill-chain-verifier<br/>[Ne]\"]\n    iso42001_safety_sentinel[\"iso42001-safety-sentinel<br/>[He]\"]\n  end\n  subgraph W5[\"Wave 5 \u00b7 Tier 1 HITL Tri-Surface Sync & Release\"]\n    juicebot2_swarm_orchestrator[\"juicebot2-swarm-orchestrator<br/>[Ne]\"]\n  end\n  mpl_perpetual_evolution --> mpl_rag_vault_custodian\n  mpl_rag_vault_custodian --> studio_hustlehack_sprint_optimizer\n  studio_hustlehack_sprint_optimizer --> skill_chain_verifier\n  skill_chain_verifier --> iso42001_safety_sentinel\n  iso42001_safety_sentinel --> juicebot2_swarm_orchestrator",
+        "errors": [],
+        "warnings": [],
+        "manifest_sha256": "943596afc8cde65ab1206a61bc66601b7f10ff4086f93db3ac04847d680485b5"
+      }
+    },
+    {
+      "id": "chain-audit-gate-closure",
+      "title": "ejesse.com 5 Credibility Gates & Dimension-11 Closure",
+      "mutation_scope": "external_write",
+      "hops_per_step": 3,
+      "steps": [
+        "antigravity-workspace-mesh",
+        "ejesse-audit-gate-operator",
+        "bento-os-design-guardian",
+        "iso42001-safety-sentinel",
+        "juiceflow-appsheet-ops"
+      ],
+      "verification": {
+        "status": "PASS",
+        "readiness_score": 100,
+        "is_acyclic": true,
+        "topological_order": [
+          "antigravity-workspace-mesh",
+          "ejesse-audit-gate-operator",
+          "bento-os-design-guardian",
+          "iso42001-safety-sentinel",
+          "juiceflow-appsheet-ops"
+        ],
+        "steps": [
+          "antigravity-workspace-mesh",
+          "ejesse-audit-gate-operator",
+          "bento-os-design-guardian",
+          "iso42001-safety-sentinel",
+          "juiceflow-appsheet-ops"
+        ],
+        "injected_adapters": [],
+        "edges": [
+          [
+            "antigravity-workspace-mesh",
+            "ejesse-audit-gate-operator"
+          ],
+          [
+            "ejesse-audit-gate-operator",
+            "bento-os-design-guardian"
+          ],
+          [
+            "bento-os-design-guardian",
+            "iso42001-safety-sentinel"
+          ],
+          [
+            "iso42001-safety-sentinel",
+            "juiceflow-appsheet-ops"
+          ]
+        ],
+        "waves": {
+          "1": {
+            "label": "Wave 1 \u00b7 Read-Only Reconnaissance & Intake",
+            "active": [
+              "antigravity-workspace-mesh"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "2": {
+            "label": "Wave 2 \u00b7 Hybrid RAG Grounding & Domain Synthesis",
+            "active": [],
+            "waitlist_next_sprint": []
+          },
+          "3": {
+            "label": "Wave 3 \u00b7 Zero-Trust Authoring & SKILL.md Forge",
+            "active": [],
+            "waitlist_next_sprint": []
+          },
+          "4": {
+            "label": "Wave 4 \u00b7 AIPT GA-01 Guardrails, Red-Team & Gate Audit",
+            "active": [
+              "ejesse-audit-gate-operator",
+              "bento-os-design-guardian",
+              "iso42001-safety-sentinel"
+            ],
+            "waitlist_next_sprint": []
+          },
+          "5": {
+            "label": "Wave 5 \u00b7 Tier 1 HITL Tri-Surface Sync & Release",
+            "active": [
+              "juiceflow-appsheet-ops"
+            ],
+            "waitlist_next_sprint": []
+          }
+        },
+        "worker_assignments": [
+          {
+            "skill_id": "antigravity-workspace-mesh",
+            "worker": "He (BA-01 \u00b7 Fast Recon & Ops)"
+          },
+          {
+            "skill_id": "ejesse-audit-gate-operator",
+            "worker": "C (GA-01 \u00b7 Deterministic Schema & Code)"
+          },
+          {
+            "skill_id": "bento-os-design-guardian",
+            "worker": "C (GA-01 \u00b7 Deterministic Schema & Code)"
+          },
+          {
+            "skill_id": "iso42001-safety-sentinel",
+            "worker": "He (BA-01 \u00b7 Fast Recon & Ops)"
+          },
+          {
+            "skill_id": "juiceflow-appsheet-ops",
+            "worker": "He (BA-01 \u00b7 Fast Recon & Ops)"
+          }
+        ],
+        "aipt_check": {
+          "active_families": [
+            "EV",
+            "GR",
+            "PR",
+            "RT",
+            "SY"
+          ],
+          "ga01_status": "PASS",
+          "trinity_mosaic": {
+            "C": 8,
+            "A": 8,
+            "P": 8,
+            "sum": 24,
+            "valid": true
+          },
+          "synergy_gate_bps": 45000
+        },
+        "hitl_check": {
+          "required": true,
+          "satisfied": true,
+          "gate_skills_present": [
+            "ejesse-audit-gate-operator",
+            "iso42001-safety-sentinel"
+          ]
+        },
+        "recursion_budget": {
+          "b_steps": 19,
+          "max_b_steps": 22,
+          "r_limit": 28,
+          "max_r_limit": 33,
+          "g_pregel": 7,
+          "within_bounds": true,
+          "checkpoint_subchains": []
+        },
+        "mermaid_dag": "flowchart LR\n  subgraph W1[\"Wave 1 \u00b7 Read-Only Reconnaissance & Intake\"]\n    antigravity_workspace_mesh[\"antigravity-workspace-mesh<br/>[He]\"]\n  end\n  subgraph W4[\"Wave 4 \u00b7 AIPT GA-01 Guardrails, Red-Team & Gate Audit\"]\n    ejesse_audit_gate_operator[\"ejesse-audit-gate-operator<br/>[C]\"]\n    bento_os_design_guardian[\"bento-os-design-guardian<br/>[C]\"]\n    iso42001_safety_sentinel[\"iso42001-safety-sentinel<br/>[He]\"]\n  end\n  subgraph W5[\"Wave 5 \u00b7 Tier 1 HITL Tri-Surface Sync & Release\"]\n    juiceflow_appsheet_ops[\"juiceflow-appsheet-ops<br/>[He]\"]\n  end\n  antigravity_workspace_mesh --> ejesse_audit_gate_operator\n  ejesse_audit_gate_operator --> bento_os_design_guardian\n  bento_os_design_guardian --> iso42001_safety_sentinel\n  iso42001_safety_sentinel --> juiceflow_appsheet_ops",
+        "errors": [],
+        "warnings": [],
+        "manifest_sha256": "5c9e75bd4051b738e35c64165cbfc7f55a0daa007f3f2a752c05bd905671e617"
+      }
+    }
+  ]
+}
