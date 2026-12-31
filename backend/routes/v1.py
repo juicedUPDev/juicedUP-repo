@@ -36,7 +36,8 @@ try:
         score_lead,
         scoring_rules,
     )
-    from backend.lead_sheets_log import append_lead_to_sheet, idempotency_key
+    from backend.lead_sheets_log import append_lead_to_sheet
+    from backend.lead_sheets_log import idempotency_key as sheets_idempotency_key
     from backend.lead_sheets_log import initial_status as sheets_initial_status
     from backend.lead_summary import build_lead_summary
 except ImportError:  # pragma: no cover - flat backend/ import layout
@@ -58,7 +59,8 @@ except ImportError:  # pragma: no cover - flat backend/ import layout
         score_lead,
         scoring_rules,
     )
-    from lead_sheets_log import append_lead_to_sheet, idempotency_key
+    from lead_sheets_log import append_lead_to_sheet
+    from lead_sheets_log import idempotency_key as sheets_idempotency_key
     from lead_sheets_log import initial_status as sheets_initial_status
     from lead_summary import build_lead_summary
 
@@ -1454,7 +1456,7 @@ async def create_consultation(
         "sheets_log_error": None,
         "sheets_log_attempts": 0,
         "sheets_log_attempted_at": None,
-        "sheets_log_idempotency_key": idempotency_key({"id": consultation_id}),
+        "sheets_log_idempotency_key": sheets_idempotency_key({"id": consultation_id}),
     }
     # Proposal draft loop: >=100-pt enterprise leads clearing the
     # 4.50x gate get a draft-only record awaiting Juice's
