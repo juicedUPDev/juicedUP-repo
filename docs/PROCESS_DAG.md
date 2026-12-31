@@ -140,7 +140,7 @@ verified HustleHack card progress issuance (Masterlist/XP sync; the
 self-reported capped signal is Live and the HMAC proof-verification
 layer is built in code, partial -- no issuer, no sheet sync live), automatic Learn / scoring-weight tuning
 from outcomes (the report-only Learn report is Live, above),
-automated nurture sending/sequencing (the manual warm-lead nurture queue with draft-only messages and approve/reject is built in code, partial; outbound sending stays manual), manual proposal branches beyond the draft loop, canvas video renderer/publish adapters (spec/validator/gate/admin validate + SVG preview renderer in code; publishable stays false), and direct Sheets lead logging verification (401 above).
+automated nurture sending/sequencing (the manual warm-lead nurture queue with draft-only messages and approve/reject is built in code, partial; outbound sending stays manual), manual proposal branches beyond the draft loop, canvas video renderer/publish adapters (spec/validator/gate/admin validate + SVG preview renderer in code; publishable stays false), direct Sheets lead logging verification (401 above), and the full MCP surface beyond the public read-only proof endpoint (`POST /mcp`, built in code, partial: stateless JSON-RPC `initialize`/`ping`/`tools/list`/`tools/call` over prompt search/count, public scoring rules, and Live/Planned status; no writes, no PII, per-IP rate limited; no SSE/sessions, resources, prompts primitives, or auth yet).
 (The counts-only admin summary reading Neon-backed leads moved to
 Live above.) (The proposal draft
 approve/revise/reject loop moved to Live above; outbound sending
