@@ -26,6 +26,8 @@ Canon gates, preserved exactly:
 
 ## Live (verified in production through 2026-12-31)
 
+Admin console summary (`GET /api/v1/admin/console-summary`, counts-only, `LEADS_API_KEY` fail-closed) is built in code in its PR and is not live until merged and deployed; it aggregates quarantine, nurture-due, proposal-draft, Learn-proposal, and Sheets-log queues with canvas-gate and MCP status, no PII.
+
 Production healthy at `5d616bb` (2026-12-31, release 2.4.0 / v2.4.0-governed-systems metadata in the consolidation PR), 389 prompts. Since 2.3.1, live in production: CSP enforcing on `/docs`, `/redoc`, `/static/agentic/*` (#168); canvas deterministic SVG preview renderer, admin-only, publishable always false (#169); Sheets-log outcome persistence, admin retry, and idempotency (#170) — Sheets logging itself still **not live** (401, below); Learn tuning proposals, report-only (#171); manual warm-lead nurture queue, draft-only (#172); CubeUI durable operator snapshots in Neon, selection-restore only, not true rollback (#174); card-progress HMAC proof verification (#175); public read-only MCP proof `POST /mcp` (#176, partial). Inference router is live (#163 public consult chat, #164 Prompt Finder signals, #166 review fixes): safety HOLD guards, clarify on low confidence, pricing to the consult desk, matched-term ranking, bounded metrics wait, and unrouted-chat fallback on router failure. Dependabot batch #149-#153 and httpx CI fix #165 are merged and deployed; test lead returned `mode: postgres` on the upgraded psycopg. Durable lead store is Neon
 Postgres via `DATABASE_URL` (test consultation returned `mode: "postgres"`,
 2026-12-26); in-memory is fallback only. Enterprise (>=100) alerts are live

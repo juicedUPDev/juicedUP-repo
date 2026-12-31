@@ -284,3 +284,18 @@ verifies the canon constants in `backend/lead_scoring.py`.
    message is sent by this code; Juice sends manually. Either
    decision removes the lead from the queue. Automated nurture
    sending/sequencing remains Planned (not built).
+
+9. **Admin console summary (built in code, this PR):**
+   `GET /api/v1/admin/console-summary` (admin, `LEADS_API_KEY`,
+   fail-closed: 401 without the key, 503 until configured)
+   aggregates the governed systems in one counts-only read:
+   quarantine-review count, manual nurture due, proposal drafts
+   pending, Learn tuning proposals pending, Sheets-log
+   failed/queued/retryable counts, canvas gate posture
+   (`publishable` always false, video/publish Planned), and public
+   MCP read-only status/tool list, plus windows/outcomes/delivery
+   from the admin summary and concrete next actions for non-empty
+   queues. No PII is included; it applies and sends nothing.
+   Sheets logging itself remains not verified live (webhook HTTP
+   401, no row) -- the console reports `logging_verified_live:
+   false` until a row lands.
