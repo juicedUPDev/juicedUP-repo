@@ -29,6 +29,7 @@ import os
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Mapping, Optional
 
 logger = logging.getLogger(__name__)
@@ -92,6 +93,44 @@ def configured(env: Optional[Mapping[str, str]] = None) -> bool:
 
 def initial_status(env: Optional[Mapping[str, str]] = None) -> str:
     return "queued" if configured(env) else "not_configured"
+
+
+def idempotency_key(record: Mapping[str, Any]) -> str:
+    """Stable per-lead key: retries of one lead carry the same key.
+
+    The Apps Script receiver dedupes on it (docs/LEAD_SCORING.md), so
+    an admin retry after a timeout/401 cannot append a second row for
+    a lead whose first append actually landed.
+    """
+    return f"sheets-log:{record.get('id') or 'unknown'}"
+
+
+def _attempts(record: Mapping[str, Any]) -> int:
+    try:
+        return max(0, int(record.get("sheets_log_attempts") or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _outcome(
+    record: Mapping[str, Any], status: str, error: Optional[str] = None
+) -> Dict[str, Any]:
+    """Persistable outcome: status + sanitized error + attempt count."""
+    return {
+        "sheets_log_status": status,
+        "sheets_log_error": error,
+        "sheets_log_attempts": _attempts(record) + 1,
+        "sheets_log_attempted_at": datetime.now(timezone.utc).isoformat(),
+        "sheets_log_idempotency_key": idempotency_key(record),
+    }
+
+
+def _safe_error(exc: Exception, secret: str = "") -> str:
+    """Error text safe to persist/log: no secret, no PII, bounded."""
+    text = f"{type(exc).__name__}: {exc}"
+    if secret:
+        text = text.replace(secret, "[redacted]")
+    return text[:300]
 
 
 def build_row(record: Mapping[str, Any]) -> List[Any]:
@@ -163,17 +202,23 @@ def append_lead_to_sheet(
         try:
             # Apps Script cannot read custom headers, so the shared
             # secret travels in the JSON body; header sent as well.
-            body = json.dumps({"token": token, "row": build_row(record)}).encode(
-                "utf-8"
-            )
+            body = json.dumps(
+                {
+                    "token": token,
+                    "row": build_row(record),
+                    "lead_id": record.get("id"),
+                    "idempotency_key": idempotency_key(record),
+                }
+            ).encode("utf-8")
             headers = {
                 "Content-Type": "application/json",
                 "User-Agent": _USER_AGENT,
                 "X-Lead-Log-Token": token,
+                "X-Idempotency-Key": idempotency_key(record),
             }
             status = (http_post or _http_post)(url, body, headers)
             if 200 <= status < 300:
-                return {"sheets_log_status": "sent"}
+                return _outcome(record, "sent")
             raise RuntimeError(f"Sheets webhook HTTP {status}")
         except Exception as exc:  # logged, never raised into intake
             logger.warning(
@@ -182,11 +227,17 @@ def append_lead_to_sheet(
                 type(exc).__name__,
                 str(exc)[:300],
             )
-            return {"sheets_log_status": "failed"}
+            return _outcome(record, "failed", _safe_error(exc, token))
     sheet_id = (env.get("GOOGLE_SHEETS_LEAD_LOG_ID") or "").strip()
     info = _credentials_info(env)
     if not sheet_id or not info:
-        return {"sheets_log_status": "not_configured"}
+        return {
+            "sheets_log_status": "not_configured",
+            "sheets_log_error": None,
+            "sheets_log_attempts": _attempts(record),
+            "sheets_log_attempted_at": record.get("sheets_log_attempted_at"),
+            "sheets_log_idempotency_key": idempotency_key(record),
+        }
     try:
         token = (token_provider or _access_token)(info)
         range_name = (env.get("GOOGLE_SHEETS_LEAD_LOG_RANGE") or _DEFAULT_RANGE).strip()
@@ -207,10 +258,11 @@ def append_lead_to_sheet(
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/json",
             "User-Agent": _USER_AGENT,
+            "X-Idempotency-Key": idempotency_key(record),
         }
         status = (http_post or _http_post)(url, body, headers)
         if 200 <= status < 300:
-            return {"sheets_log_status": "sent"}
+            return _outcome(record, "sent")
         raise RuntimeError(f"Sheets API HTTP {status}")
     except Exception as exc:  # logged, never raised into intake
         logger.warning(
@@ -219,4 +271,4 @@ def append_lead_to_sheet(
             type(exc).__name__,
             str(exc)[:300],
         )
-        return {"sheets_log_status": "failed"}
+        return _outcome(record, "failed", _safe_error(exc))

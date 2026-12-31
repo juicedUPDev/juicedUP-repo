@@ -127,7 +127,16 @@ verifies the canon constants in `backend/lead_scoring.py`.
    only and never fail intake. This replaces the IFTTT "Log new
    ejesse things to Google Sheets" applet, whose custom ejesse
    trigger endpoint fails IFTTT's hourly polling; retire that applet
-   after a test lead row is verified in the sheet.
+   after a test lead row is verified in the sheet. Every attempt
+   persists `sheets_log_status` / `sheets_log_error` (sanitized) /
+   `sheets_log_attempts` / `sheets_log_attempted_at` /
+   `sheets_log_idempotency_key` (`sheets-log:<lead_id>`, stable
+   across retries) on the lead record. Admin
+   `POST /api/v1/lead-scoring/sheets-log/retry` (`LEADS_API_KEY`,
+   optional `lead_id`, `limit` <= 50) re-appends failed/queued
+   leads only and skips already-sent ones. This is resilience
+   only: Sheets logging is **not live** until the Apps Script is
+   redeployed as a new version and a test row is verified.
 
    **Preferred setup — Apps Script webhook (no key file):** in the
    "ejesse Leads Log" sheet, Extensions → Apps Script, replace the
@@ -152,7 +161,21 @@ verifies the canon constants in `backend/lead_scoring.py`.
      }
      const sheet = SpreadsheetApp.getActiveSpreadsheet()
        .getSheetByName('Leads');
-     sheet.appendRow(data.row);
+     // Idempotency: retries carry the same lead id; never append a
+     // second row for a lead already in the sheet (id is column B).
+     const lock = LockService.getScriptLock();
+     lock.waitLock(10000);
+     try {
+       const ids = sheet.getRange('B2:B').getValues().flat();
+       if (data.lead_id && ids.indexOf(data.lead_id) !== -1) {
+         return ContentService.createTextOutput(
+           JSON.stringify({ok: true, duplicate: true}))
+           .setMimeType(ContentService.MimeType.JSON);
+       }
+       sheet.appendRow(data.row);
+     } finally {
+       lock.releaseLock();
+     }
      return ContentService.createTextOutput(
        JSON.stringify({ok: true}))
        .setMimeType(ContentService.MimeType.JSON);
