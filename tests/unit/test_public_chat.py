@@ -105,7 +105,8 @@ def test_clarify_top3_on_low_confidence(monkeypatch):
         "Code Review",
         "Other",
     ]
-    assert "1. Code Review" in body["reply"]
+    assert "Code Review" in body["reply"]
+    assert "Reply with a number" not in body["reply"]
 
 
 def test_top_prompt_injected_into_live_system(monkeypatch):
