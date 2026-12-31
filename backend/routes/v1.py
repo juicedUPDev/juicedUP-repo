@@ -24,6 +24,7 @@ try:
     from backend.config import FirestoreService
     from backend.lead_alerts import configured_channels, dispatch_alert
     from backend.lead_learn import build_learn_report, build_tuning_proposals
+    from backend.lead_nurture import apply_nurture_decision, build_nurture_queue
     from backend.lead_proposals import (
         apply_draft_decision,
         build_proposal_draft,
@@ -47,18 +48,14 @@ except ImportError:  # pragma: no cover - flat backend/ import layout
     from config import FirestoreService
     from lead_alerts import configured_channels, dispatch_alert
     from lead_learn import build_learn_report, build_tuning_proposals
+    from lead_nurture import apply_nurture_decision, build_nurture_queue
     from lead_proposals import (
         apply_draft_decision,
         build_proposal_draft,
         draft_eligible,
         draft_fields,
     )
-    from lead_scoring import (
-        LeadSignals,
-        normalize_card_ids,
-        score_lead,
-        scoring_rules,
-    )
+    from lead_scoring import LeadSignals, normalize_card_ids, score_lead, scoring_rules
     from lead_sheets_log import append_lead_to_sheet
     from lead_sheets_log import idempotency_key as sheets_idempotency_key
     from lead_sheets_log import initial_status as sheets_initial_status
@@ -418,6 +415,48 @@ class ProposalDraftResponse(BaseModel):
     proposal_draft: Dict[str, Any]
     proposal_draft_status: str
     proposal_draft_version: int
+    outbound_sent: bool = False
+    persisted_to: List[str] = Field(default_factory=list)
+
+
+NURTURE_DECISIONS = frozenset({"approve", "reject"})
+
+
+class NurtureDecisionRequest(BaseModel):
+    """Juice's call on a warm-lead nurture draft (admin-only).
+
+    ``approve`` only marks the draft ``approved_to_send`` --
+    nothing is sent outbound; Juice sends manually. ``reject``
+    closes the draft. Either removes the lead from the queue.
+    """
+
+    decision: str
+    note: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("decision")
+    @classmethod
+    def validate_decision(cls, value: str) -> str:
+        cleaned = (value or "").strip().lower()
+        if cleaned not in NURTURE_DECISIONS:
+            raise ValueError("decision must be one of: approve, reject")
+        return cleaned
+
+    @field_validator("note")
+    @classmethod
+    def validate_note(cls, value: Optional[str]) -> Optional[str]:
+        cleaned = (value or "").strip()
+        return cleaned or None
+
+
+class NurtureDecisionResponse(BaseModel):
+    """Nurture decision result; ``outbound_sent`` is always False."""
+
+    lead_id: str
+    nurture_status: str
+    nurture_decision: str
+    nurture_note: Optional[str] = None
+    nurture_decided_at: str
+    nurture_draft: Dict[str, Any]
     outbound_sent: bool = False
     persisted_to: List[str] = Field(default_factory=list)
 
@@ -827,6 +866,13 @@ _PROPOSAL_KEYS = (
     "proposal_draft_version",
     "proposal_draft_updated_at",
 )
+_NURTURE_KEYS = (
+    "nurture_status",
+    "nurture_decision",
+    "nurture_note",
+    "nurture_decided_at",
+    "nurture_draft",
+)
 _SHEETS_LOG_KEYS = (
     "sheets_log_status",
     "sheets_log_error",
@@ -855,6 +901,7 @@ def _merge_consultation_copies(copies: List[Dict[str, Any]]) -> Dict[str, Any]:
     latest_review: Dict[str, Any] = {}
     latest_proposal: Dict[str, Any] = {}
     latest_sheets: Dict[str, Any] = {}
+    latest_nurture: Dict[str, Any] = {}
     for copy in copies:
         if not copy:
             continue
@@ -886,11 +933,18 @@ def _merge_consultation_copies(copies: List[Dict[str, Any]]) -> Dict[str, Any]:
             latest_sheets.get("sheets_log_attempted_at") or ""
         ):
             latest_sheets = {key: copy[key] for key in _SHEETS_LOG_KEYS if key in copy}
+        # Newest nurture decision wins, so a stale undecided copy
+        # cannot re-queue a lead Juice already approved/rejected.
+        if str(copy.get("nurture_decided_at") or "") > str(
+            latest_nurture.get("nurture_decided_at") or ""
+        ):
+            latest_nurture = {key: copy[key] for key in _NURTURE_KEYS if key in copy}
     merged.update(terminal)
     merged.update(latest_outcome)
     merged.update(latest_review)
     merged.update(latest_proposal)
     merged.update(latest_sheets)
+    merged.update(latest_nurture)
     return merged
 
 
@@ -2069,6 +2123,87 @@ async def decide_proposal_draft(
         "proposal_draft": updated,
         "proposal_draft_status": updated["status"],
         "proposal_draft_version": updated["version"],
+        "outbound_sent": False,
+        "persisted_to": persisted,
+    }
+
+
+@v1_router.get(
+    "/lead-scoring/nurture-queue",
+    status_code=status.HTTP_200_OK,
+    summary="Manual nurture queue (admin, draft-only)",
+    description=(
+        "Admin-only (LEADS_API_KEY): warm 60-99 leads due manual "
+        "follow-up (48h after brief, no won/lost outcome, outside "
+        "quarantine, newest brief per email), each with a "
+        "draft-only message and suggested branch. Nothing is sent."
+    ),
+)
+async def list_nurture_queue(
+    limit: int = Query(50, ge=1, le=100, description="Max leads to return"),
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    authorization: Optional[str] = Header(default=None),
+):
+    """Warm leads awaiting Juice's manual nurture call."""
+    _require_leads_admin(x_api_key, authorization)
+    records = await asyncio.to_thread(_list_consultations, skip=0, limit=1000)
+    now = datetime.now(timezone.utc)
+    return build_nurture_queue(
+        records, now=now, generated_at=_utc_now_iso(), limit=limit
+    )
+
+
+@v1_router.post(
+    "/leads/{lead_id}/nurture-decision",
+    status_code=status.HTTP_200_OK,
+    response_model=NurtureDecisionResponse,
+    summary="Approve/reject nurture draft (admin, draft-only)",
+    description=(
+        "Admin-only (LEADS_API_KEY), zero-trust: approve only marks "
+        "the nurture draft approved_to_send for Juice to send "
+        "manually -- no outbound send happens here. Reject closes "
+        "it. Non-warm, not-yet-due, quarantined, outcome-decided, "
+        "or already-decided leads return 409."
+    ),
+)
+async def decide_nurture_draft(
+    lead_id: str,
+    request: NurtureDecisionRequest,
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    authorization: Optional[str] = Header(default=None),
+):
+    """Record Juice's approve/reject call on one nurture draft."""
+    _require_leads_admin(x_api_key, authorization)
+    if not lead_id.startswith("c_"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid lead ID format",
+        )
+    record = await asyncio.to_thread(_get_consultation_by_id, lead_id)
+    if record is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Lead '{lead_id}' not found",
+        )
+    decided_at = _utc_now_iso()
+    try:
+        fields = apply_nurture_decision(
+            record,
+            request.decision,
+            request.note,
+            decided_at,
+            datetime.now(timezone.utc),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    persisted = await asyncio.to_thread(_persist_lead_fields, record, fields)
+    return {
+        "lead_id": lead_id,
+        "nurture_status": fields["nurture_status"],
+        "nurture_decision": fields["nurture_decision"],
+        "nurture_note": fields["nurture_note"],
+        "nurture_decided_at": fields["nurture_decided_at"],
+        "nurture_draft": fields["nurture_draft"],
         "outbound_sent": False,
         "persisted_to": persisted,
     }
