@@ -12,6 +12,9 @@
   // Second result at >=85% of the top score is a close call: ask the
   // visitor to pick from the top 3 instead of declaring a winner.
   var CLOSE_CALL_RATIO = 0.85;
+  // Metrics are decoration: bound the wait so a stalled metrics
+  // request can never block rendering catalog results.
+  var METRICS_TIMEOUT_MS = 1500;
 
   function buildShareUrl(base, task, promptId) {
     var url = new URL(base);
@@ -89,7 +92,25 @@
     return parts.join(" · ");
   }
 
-  function findPrompts(task, fetchFn) {
+  function isSelected(results, promptId) {
+    return !!promptId && (results || []).some(function (r) {
+      return r.id === promptId;
+    });
+  }
+
+  function clarifyAskText(outcome, state) {
+    var n = ((outcome && outcome.results) || []).length;
+    if (n <= 1) {
+      return "Low router confidence — only one prompt matched. " +
+        "Refine the task to narrow it down:";
+    }
+    return state.reason === "close_call"
+      ? "Close call — the router ranked these top " + n +
+        " nearly even. Pick the closest:"
+      : "Low router confidence — pick the closest of these top " + n + ":";
+  }
+
+  function findPrompts(task, fetchFn, metricsTimeoutMs) {
     var routed = root.JuiceRouter.route(task);
     if (routed.hold) {
       return Promise.resolve({
@@ -115,8 +136,8 @@
         route: routed,
         metrics: null
       };
-      // Metrics are decoration: never fail the finder over them.
-      return fetchFn("/api/route/metrics", { method: "GET" })
+      // Metrics are decoration: never fail or stall the finder.
+      var metricsWait = fetchFn("/api/route/metrics", { method: "GET" })
         .then(function (res) { return res.ok ? res.json() : null; })
         .then(function (metrics) {
           if (metrics && typeof metrics.indexed_terms === "number") {
@@ -125,6 +146,12 @@
           return outcome;
         })
         .catch(function () { return outcome; });
+      var bound = new Promise(function (resolve) {
+        setTimeout(function () { resolve(outcome); },
+          typeof metricsTimeoutMs === "number"
+            ? metricsTimeoutMs : METRICS_TIMEOUT_MS);
+      });
+      return Promise.race([metricsWait, bound]);
     });
   }
 
@@ -136,6 +163,8 @@
     findPrompts: findPrompts,
     matchedTerms: matchedTerms,
     clarifyState: clarifyState,
+    clarifyAskText: clarifyAskText,
+    isSelected: isSelected,
     routerSummary: routerSummary,
     CLOSE_CALL_RATIO: CLOSE_CALL_RATIO
   };
@@ -164,16 +193,17 @@
       return null;
     }
     var best = pickResult(outcome.results, wantedPromptId);
-    if (state.clarify && !wantedPromptId) {
+    // Unknown ?prompt= id falls back to #1; it is not a selection, so
+    // it must not suppress clarification or claim "Best prompt".
+    var selected = isSelected(outcome.results, wantedPromptId);
+    if (state.clarify && !selected) {
       var ask = document.createElement("p");
       ask.className = "finder-clarify";
-      ask.textContent = state.reason === "close_call"
-        ? "Close call — the router ranked these top 3 nearly even. Pick the closest:"
-        : "Low router confidence — pick the closest of these top 3:";
+      ask.textContent = clarifyAskText(outcome, state);
       card.appendChild(ask);
     }
     var h = document.createElement("h3");
-    h.textContent = (state.clarify && !wantedPromptId ? "Top match: " : "Best prompt: ") + best.title;
+    h.textContent = (state.clarify && !selected ? "Top match: " : "Best prompt: ") + best.title;
     var meta = document.createElement("p");
     meta.className = "note";
     meta.textContent = best.id + " · " + best.category + " · matched from " +

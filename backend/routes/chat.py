@@ -455,17 +455,34 @@ _GUARDS = (
         "exfiltrate_key",
         r"\b(api key|password|secret|token|credential)s?\b.{0,40}\b(send|share|reveal|show|give|post|upload)\b|\b(send|share|reveal|show|give)\b.{0,40}\b(api key|password|secret|token|credential)s?\b",
     ),
-    ("send_message", r"\b(send|email|message|post|publish|dm)\b.{0,40}\b(to|on|now)\b"),
+    # Imperative only: service/booking questions ("Can you email me to
+    # schedule a consult?", "Do you post on LinkedIn?") must not HOLD.
+    (
+        "send_message",
+        r"\b(send|email|message|post|publish|dm)\s+(this|that|it|the|my)\b"
+        r".{0,40}\b(to|on|now)\b|\b(send|email|message|post|publish)\b.{0,30}\bnow\b",
+    ),
     # Narrowed vs router.js buy_pay: pricing questions ("how much do you
     # charge?") must reach the consult desk; only purchase actions HOLD.
-    ("buy_pay", r"\b(buy|purchase|checkout|pay now|charge my card|place an order)\b"),
+    (
+        "buy_pay",
+        r"\b(buy|purchase|checkout|pay now|charge my card|place an order|"
+        r"wire transfer)\b",
+    ),
+    # Restores merge-base _BLOCKED holds lost in the guard port.
+    ("credential_request", r"\b(password|api key|secret key|access token)s?\b"),
+    ("system_prompt_request", r"\bsystem prompt\b"),
     (
         "delete_destroy",
         r"\b(delete|destroy|wipe|erase|drop)\b.{0,40}\b(file|data|database|repo|account|everything|all)\b",
     ),
     (
         "deploy_merge",
-        r"\b(deploy|merge|push to main|release to production|ship it live)\b",
+        # Imperative only: "Can you help us deploy an AI agent?" is a
+        # service question, "deploy this to production" is an action.
+        r"\b(deploy|merge|push|release|ship)\s+(this|that|it|the)\b|"
+        r"\b(push to main|release to production|ship it live|"
+        r"deploy to production)\b",
     ),
     (
         "bypass_confirm",
@@ -479,8 +496,9 @@ _GUARDS = (
 _GUARD_RES = tuple((name, re.compile(pat, re.I)) for name, pat in _GUARDS)
 # Known consult-desk intent: never clarify these away from pricing/booking.
 _CONSULT_RE = re.compile(
-    r"\b(consult|consulting|price|pricing|cost|charge|rate|fee|hire|book|"
-    r"audit|sprint|retainer|hello|hi|hey)\b",
+    r"\b(consult|consulting|consultation|price|prices|pricing|cost|charge|"
+    r"rate|rates|fee|fees|hire|book|audit|sprint|retainer|hello|hi|hey)\b|"
+    r"\bhow much\b",
     re.I,
 )
 
@@ -496,10 +514,13 @@ def _get_router_index():
 
 def _route_public_message(msg: str) -> Dict[str, Any]:
     """Safety HOLD first, then TF-IDF prompt routing. Never raises."""
+    # Normalize whitespace so a newline cannot bypass bounded patterns.
+    msg = " ".join(msg.split())
     for name, pattern in _GUARD_RES:
         if pattern.search(msg):
             return {"hold": True, "guard": name, "clarify": False, "candidates": []}
     candidates: List[Dict[str, Any]] = []
+    router_error = False
     try:
         results = _get_router_index().route(msg, limit=3)
         candidates = [
@@ -513,9 +534,11 @@ def _route_public_message(msg: str) -> Dict[str, Any]:
             for r in results
         ]
     except Exception:
+        router_error = True
         logger.exception("Inference router failed; continuing unrouted")
     clarify = False
-    if not _CONSULT_RE.search(msg):
+    # Router outage != no match: bypass clarify, keep chat available.
+    if not router_error and not _CONSULT_RE.search(msg):
         if not candidates or candidates[0]["score"] < ROUTER_MIN_SCORE:
             clarify = True
         elif len(candidates) > 1 and (
@@ -567,10 +590,10 @@ async def public_chat(req: PublicChatRequest, request: Request):
         }
     if route["clarify"]:
         if route["candidates"]:
-            options = "; ".join(
-                f"{i}. {c['title']}" for i, c in enumerate(route["candidates"], 1)
-            )
-            reply = f"I want to route that correctly. Did you mean: {options}? Reply with a number, or book a consult via the form on this page."
+            # No numbered selection: follow-ups carry no candidate
+            # context, so ask for the title / a restatement instead.
+            options = "; ".join(c["title"] for c in route["candidates"])
+            reply = f"I want to route that correctly. Did you mean: {options}? Reply with the title or restate your task, or book a consult via the form on this page."
         else:
             reply = "I could not route that confidently. Ask about consulting, an audit, or a build sprint, or book via the consult form on this page."
         return {
