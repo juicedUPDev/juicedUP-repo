@@ -143,3 +143,36 @@ def test_index_wires_finder_no_account():
     assert 'src="prompt-finder.js"' in html
     assert "no account, no key" in html
     assert "[Pending Update]" in html
+
+
+def test_stalled_metrics_do_not_block_results():
+    script = (
+        f"global.JuiceRouter=require({json.dumps(str(ROUTER))});"
+        f"const f=require({json.dumps(str(FINDER))});"
+        "const fake=(url)=>url==='/api/route/metrics'"
+        "?new Promise(()=>{})"
+        ":Promise.resolve({ok:true,json:()=>Promise.resolve({"
+        "catalog_prompts:389,results:[{id:'a.x',title:'A'}]})});"
+        "f.findPrompts('write a launch email',fake,10)"
+        ".then(r=>console.log(JSON.stringify({n:r.results.length,"
+        "metrics:r.metrics})));"
+    )
+    got = _node(script)
+    assert got == {"n": 1, "metrics": None}
+
+
+def test_unknown_prompt_id_is_not_a_selection():
+    script = (
+        f"const f=require({json.dumps(str(FINDER))});"
+        "const results=[{id:'a.x'},{id:'b.y'}];"
+        "console.log(JSON.stringify({"
+        "missing:f.isSelected(results,'missing'),"
+        "known:f.isSelected(results,'b.y'),"
+        "one:f.clarifyAskText({results:[results[0]]},{reason:'low_confidence'}),"
+        "two:f.clarifyAskText({results},{reason:'close_call'})}));"
+    )
+    got = _node(script)
+    assert got["missing"] is False
+    assert got["known"] is True
+    assert "only one prompt matched" in got["one"]
+    assert "top 2" in got["two"]
