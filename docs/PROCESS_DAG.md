@@ -44,7 +44,10 @@ recording is live in production: Juice manually records
 `lead_outcomes` with latest fields on the lead record. Learn feedback v1 is live in production: admin
 `GET /api/v1/lead-scoring/learn-report` aggregates outcomes by
 tier / score band / route with override rate and report-only
-weight suggestions; automatic tuning from outcomes is still
+weight suggestions. Tuning proposals are built in code (partial):
+admin `GET /api/v1/lead-scoring/learn-proposals` proposes capped
+per-rule deltas with evidence and confidence for human approval
+and applies nothing; automatic tuning from outcomes is still
 Planned. Quarantine / human review is live in production: disposable email, missing organization
 and role, or repeat spam velocity (3+ priors/24h) holds a lead in
 the `quarantine` tier with alerts suppressed; admin approve restores
@@ -147,6 +150,6 @@ flowchart LR
   Nurture -- planned signal --> E[Score lead]
   Review[Human review] --> Manual[Manual proposal]
   Review --> Nurture
-  Outcome[Recorded outcomes<br/>won / lost / override - Live] --> Learn[Learn auto-tuning<br/>report-only report is Live]
+  Outcome[Recorded outcomes<br/>won / lost / override - Live] --> Learn[Learn auto-tuning<br/>report + proposals partial]
   Learn -.-> E
 ```
