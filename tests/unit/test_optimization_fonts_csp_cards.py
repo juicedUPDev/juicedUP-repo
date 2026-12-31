@@ -58,12 +58,40 @@ def test_csp_enforcing_and_nonce_matches_page():
             assert "__CSP_NONCE_PLACEHOLDER__" not in response.text
 
 
-def test_swagger_docs_stay_report_only():
+def test_docs_and_agentic_csp_enforcing():
+    """Docs/ReDoc/agentic left report-only: tailored enforcing policies."""
     with TestClient(app) as client:
-        response = client.get("/docs")
-        if response.status_code == 200:
-            assert "content-security-policy-report-only" in response.headers
-            assert "content-security-policy" not in response.headers
+        for page in ("/docs", "/redoc", "/docs/oauth2-redirect"):
+            response = client.get(page)
+            if response.status_code != 200:
+                continue
+            assert "content-security-policy-report-only" not in response.headers
+            policy = response.headers["content-security-policy"]
+            nonce = re.search(r"'nonce-([^']+)'", policy).group(1)
+            # Every script tag (CDN bundle + inline init) carries the nonce,
+            # so nonce + strict-dynamic lets the docs UI load.
+            scripts = re.findall(r"<script\b[^>]*>", response.text)
+            assert scripts, page
+            for tag in scripts:
+                assert f'nonce="{nonce}"' in tag, (page, tag)
+            assert "'unsafe-inline'" not in policy.split("style-src")[0], page
+            # Runtime-injected docs styles need scoped unsafe-inline styles.
+            assert "style-src 'self' 'unsafe-inline'" in policy, page
+            assert "https://cdn.jsdelivr.net" in policy, page
+        agentic = client.get("/static/agentic/index.html")
+        assert agentic.status_code == 200
+        assert "content-security-policy-report-only" not in agentic.headers
+        policy = agentic.headers["content-security-policy"]
+        assert "script-src 'self'" in policy
+        assert "'unsafe-inline'" not in policy
+        # BYO-router connect widening is scoped to the agentic bundle.
+        assert "connect-src 'self' https:;" in policy
+        # No inline script left to block: boot wiring is an external file.
+        assert "<script>" not in agentic.text
+        assert '<script src="boot.js"></script>' in agentic.text
+        boot = client.get("/static/agentic/boot.js")
+        assert boot.status_code == 200
+        assert "content-security-policy" in boot.headers
 
 
 def test_cards_html_cached_with_per_request_nonce():

@@ -15,7 +15,7 @@ We aim to acknowledge reports within 48 hours and publish a fix or mitigation pr
   - Strict Pydantic payload limits and a per-IP sliding-window rate limiter (`CHAT_RATE_LIMIT_PER_MINUTE`) prevent denial-of-wallet abuse.
 - **CORS & Response Headers**:
   - Explicit origin allowlist (`https://ejesse.com`, `https://www.ejesse.com`, `https://prompts.ejesse.com`, local dev, and optional `CORS_ALLOW_ORIGINS` / `RENDER_EXTERNAL_URL`).
-  - Defence-in-depth headers applied both at the FastAPI middleware layer and in `vercel.json`: `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `Content-Security-Policy-Report-Only`.
+  - Defence-in-depth headers applied both at the FastAPI middleware layer and in `vercel.json`: `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and an enforcing `Content-Security-Policy` (nonce + strict-dynamic sitewide and on the FastAPI docs routes; tailored script/connect rules for the static agentic bundle).
 - **Container & CI Hygiene**:
   - The Docker image executes as non-root `appuser` (UID `10001`).
   - CI enforces strict `black`, `isort`, `flake8`, `pytest`, and `bandit -ll` gates with zero `|| true` bypasses.

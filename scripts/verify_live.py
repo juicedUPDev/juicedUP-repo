@@ -74,7 +74,7 @@ def run_smoke_suite(
         "x-frame-options",
         "referrer-policy",
         "permissions-policy",
-        "content-security-policy-report-only",
+        "content-security-policy",
     ]
     missing_hdrs = [h for h in required_headers if h not in headers]
     home_ok = (

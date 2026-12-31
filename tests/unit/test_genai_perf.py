@@ -42,5 +42,5 @@ def test_genai_static_immutable_cache_and_csp_style_nonce():
     assert 'path.startswith("/static/genai/")' in APP
     assert "max-age=31536000, immutable" in APP
     assert "style-src 'self' 'nonce-{nonce}'" in APP
-    # Still report-only: enforcing needs unnonced templates fixed first.
-    assert "Content-Security-Policy-Report-Only" in APP
+    # Enforcing sitewide, docs/agentic included (tailored policies).
+    assert "Content-Security-Policy-Report-Only" not in APP
