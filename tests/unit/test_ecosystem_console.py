@@ -290,3 +290,89 @@ def test_element_limit_aligned_at_72():
     )
     assert res.status_code == 200
     assert len(res.json()["snapshot"]["staged_elements"]) == 72
+
+
+def test_admin_durable_snapshots(monkeypatch):
+    from backend.routes import ecosystem_console as console
+
+    store = {}
+
+    def fake_save(record, bucket, owner_hash="", keep=16):
+        stored = {**record, "storage": "postgres", "durable": True}
+        store[record["id"]] = stored
+        return stored
+
+    monkeypatch.setattr(console.snapshot_store, "configured", lambda: True)
+    monkeypatch.setattr(console.snapshot_store, "save_snapshot", fake_save)
+    monkeypatch.setattr(
+        console.snapshot_store,
+        "list_snapshots",
+        lambda bucket, limit=16: list(store.values()),
+    )
+    monkeypatch.setattr(
+        console.snapshot_store, "get_snapshot", lambda sid: store.get(sid)
+    )
+    monkeypatch.setenv("ROLLBACK_API_KEY", "rb-admin-secret")
+    monkeypatch.setenv("SYNC_API_KEY", "sync-secret")
+
+    denied = client.post("/api/v1/console/snapshots/admin", json={"label": "X"})
+    assert denied.status_code == 401
+    sync_only = client.post(
+        "/api/v1/console/snapshots/admin",
+        json={"label": "X"},
+        headers={"X-API-Key": "sync-secret"},
+    )
+    assert sync_only.status_code == 401
+
+    admin = {"X-API-Key": "rb-admin-secret"}
+    created = client.post(
+        "/api/v1/console/snapshots/admin",
+        json={"label": "Durable Op", "staged_elements": [1, 6, 42]},
+        headers=admin,
+    )
+    assert created.status_code == 200
+    body = created.json()
+    assert body["durable"] is True and body["storage"] == "postgres"
+    assert body["true_rollback"] is False
+    snap_id = body["snapshot"]["id"]
+    assert snap_id in store
+
+    listed = client.get("/api/v1/console/snapshots/admin", headers=admin)
+    assert listed.status_code == 200
+    assert any(s["id"] == snap_id for s in listed.json()["snapshots"])
+
+    # Simulate restart: drop in-process copy, durable record still restores
+    console._AIRGAP_SNAPSHOTS[:] = [
+        s for s in console._AIRGAP_SNAPSHOTS if s["id"] != snap_id
+    ]
+    restored = client.post(
+        f"/api/v1/console/snapshots/admin/{snap_id}/restore-selection",
+        headers=admin,
+    )
+    assert restored.status_code == 200
+    assert restored.json()["status"] == "SNAPSHOT_SELECTION_RESTORED"
+    assert restored.json()["true_rollback"] is False
+    assert restored.json()["restored_snapshot"]["durable"] is True
+
+    missing = client.post(
+        "/api/v1/console/snapshots/admin/SNAP-NOPE/restore-selection",
+        headers=admin,
+    )
+    assert missing.status_code == 404
+
+
+def test_admin_snapshot_memory_fallback_labeled(monkeypatch):
+    from backend.routes import ecosystem_console as console
+
+    monkeypatch.setattr(console.snapshot_store, "configured", lambda: False)
+    monkeypatch.setenv("ROLLBACK_API_KEY", "rb-admin-secret")
+    monkeypatch.delenv("SYNC_API_KEY", raising=False)
+    monkeypatch.delenv("CARDS_SYNC_API_KEY", raising=False)
+    res = client.post(
+        "/api/v1/console/snapshots/admin",
+        json={"label": "Memory Op"},
+        headers={"X-API-Key": "rb-admin-secret"},
+    )
+    assert res.status_code == 200
+    assert res.json()["durable"] is False
+    assert res.json()["storage"] == "memory"
