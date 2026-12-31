@@ -208,8 +208,13 @@ verifies the canon constants in `backend/lead_scoring.py`.
    and suggested scoring-weight adjustments gated on minimum
    samples (5 decided per segment, 10 overall). It is report-only:
    `auto_tuning` is always false and no suggestion is ever
-   auto-applied; Juice decides and edits weights by hand. Automatic
-   tuning remains Planned. Re-score is free (pure function).
+   auto-applied; Juice decides and edits weights by hand. Tuning
+   proposals (partial): `GET /api/v1/lead-scoring/learn-proposals`
+   (admin) turns per-rule won/lost evidence into capped (+/-5)
+   weight proposals with counts, effect, and confidence; gates
+   100/60/4.50x and caps are never proposed for change, human
+   approval is required, and the endpoint applies nothing.
+   Automatic tuning remains Planned. Re-score is free (pure function).
 4. **Proposal draft approval loop (live in production):** >=100-pt enterprise leads clearing the 4.50x multiplier
    gate (outside quarantine; a quarantine-approved enterprise lead
    gets its draft at review time) receive a deterministic,

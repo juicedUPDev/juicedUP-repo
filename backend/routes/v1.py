@@ -23,7 +23,7 @@ try:
     from backend.canvas_render import render_preview
     from backend.config import FirestoreService
     from backend.lead_alerts import configured_channels, dispatch_alert
-    from backend.lead_learn import build_learn_report
+    from backend.lead_learn import build_learn_report, build_tuning_proposals
     from backend.lead_proposals import (
         apply_draft_decision,
         build_proposal_draft,
@@ -46,7 +46,7 @@ except ImportError:  # pragma: no cover - flat backend/ import layout
     from canvas_render import render_preview
     from config import FirestoreService
     from lead_alerts import configured_channels, dispatch_alert
-    from lead_learn import build_learn_report
+    from lead_learn import build_learn_report, build_tuning_proposals
     from lead_proposals import (
         apply_draft_decision,
         build_proposal_draft,
@@ -1761,6 +1761,28 @@ async def lead_learn_report(
     _require_leads_admin(x_api_key, authorization)
     records = await asyncio.to_thread(_list_consultations, skip=0, limit=1000)
     return build_learn_report(records, generated_at=_utc_now_iso())
+
+
+@v1_router.get(
+    "/lead-scoring/learn-proposals",
+    status_code=status.HTTP_200_OK,
+    summary="Learn tuning proposals (admin, report-only)",
+    description=(
+        "Admin-only (LEADS_API_KEY): per-rule scoring-weight "
+        "proposals from won/lost evidence, with counts, effect, "
+        "and confidence. Report only -- gates 100/60/4.50x and "
+        "caps are unchanged, human approval is required, and "
+        "nothing is applied."
+    ),
+)
+async def lead_learn_proposals(
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    authorization: Optional[str] = Header(default=None),
+):
+    """Tuning proposals for Juice to approve by hand; applies none."""
+    _require_leads_admin(x_api_key, authorization)
+    records = await asyncio.to_thread(_list_consultations, skip=0, limit=1000)
+    return build_tuning_proposals(records, generated_at=_utc_now_iso())
 
 
 @v1_router.get(

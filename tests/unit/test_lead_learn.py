@@ -161,3 +161,63 @@ def test_learn_report_reflects_recorded_outcome():
     body = client.get("/api/v1/lead-scoring/learn-report", headers=ADMIN).json()
     assert body["totals"]["won"] >= 1
     assert body["totals"]["won_value_usd"] >= 2500
+
+
+def _rule_record(outcome, rules):
+    record = _record(80, "team-growth", "warm", outcome)
+    record["score_breakdown"] = [
+        {"rule_id": rule_id, "points": points} for rule_id, points in rules
+    ]
+    return record
+
+
+def test_tuning_proposals_evidence_confidence_guardrails():
+    from backend.lead_learn import build_tuning_proposals
+
+    records = []
+    # Senior role: 8/10 won with, 2/10 won without -> +5 proposal.
+    records += [_rule_record("won", [("fit.senior_role", 20)]) for _ in range(8)]
+    records += [_rule_record("lost", [("fit.senior_role", 20)]) for _ in range(2)]
+    records += [_rule_record("won", []) for _ in range(2)]
+    records += [_rule_record("lost", []) for _ in range(8)]
+    body = build_tuning_proposals(records)
+    assert body["mode"] == "report_only"
+    assert body["auto_tuning"] is False
+    assert body["applies_nothing"] is True
+    assert body["human_approval_required"] is True
+    assert body["guardrails"]["enterprise_gate"] == 100
+    assert body["guardrails"]["warm_gate"] == 60
+    assert body["guardrails"]["proposal_multiplier_gate"] == 4.5
+    assert body["guardrails"]["gates_unchanged"] is True
+    assert len(body["proposals"]) == 1
+    proposal = body["proposals"][0]
+    assert proposal["rule_id"] == "fit.senior_role"
+    assert proposal["delta_points"] == 5
+    assert proposal["proposed_points"] == 25
+    assert proposal["evidence"]["decided_with_rule"] == 10
+    assert proposal["evidence"]["win_rate_with_rule"] == 0.8
+    assert proposal["evidence"]["win_rate_without_rule"] == 0.2
+    assert proposal["confidence"] == "medium"
+    assert proposal["status"] == "pending_human_approval"
+    assert proposal["auto_applied"] is False
+    assert proposal["applied"] is False
+
+
+def test_tuning_proposals_need_minimum_samples():
+    from backend.lead_learn import build_tuning_proposals
+
+    records = [_rule_record("won", [("fit.senior_role", 20)]) for _ in range(4)]
+    records += [_rule_record("lost", []) for _ in range(4)]
+    assert build_tuning_proposals(records)["proposals"] == []
+    assert build_tuning_proposals([])["proposals"] == []
+
+
+def test_learn_proposals_endpoint_requires_admin():
+    denied = client.get("/api/v1/lead-scoring/learn-proposals")
+    assert denied.status_code == 401
+    ok = client.get("/api/v1/lead-scoring/learn-proposals", headers=ADMIN)
+    assert ok.status_code == 200
+    body = ok.json()
+    assert body["applies_nothing"] is True
+    assert body["guardrails"]["gates_unchanged"] is True
+    assert isinstance(body["proposals"], list)
