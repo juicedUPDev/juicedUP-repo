@@ -74,9 +74,7 @@ def test_prompt_count_matches_catalog():
 
 
 def test_prompt_search_returns_summaries_only():
-    result = _call(
-        "prompt_search", {"query": "lead", "limit": 3}
-    ).json()["result"]
+    result = _call("prompt_search", {"query": "lead", "limit": 3}).json()["result"]
     payload = result["structuredContent"]
     assert payload["total"] >= len(payload["prompts"]) >= 1
     assert len(payload["prompts"]) <= 3
@@ -86,9 +84,7 @@ def test_prompt_search_returns_summaries_only():
 
 
 def test_lead_scoring_rules_gates_no_pii():
-    payload = _call("lead_scoring_rules").json()["result"][
-        "structuredContent"
-    ]
+    payload = _call("lead_scoring_rules").json()["result"]["structuredContent"]
     assert payload["enterprise_threshold"] == 100
     assert payload["warm_threshold"] == 60
     assert payload["multiplier_gate_threshold"] == 4.50

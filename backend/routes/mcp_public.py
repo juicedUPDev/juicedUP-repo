@@ -204,9 +204,7 @@ def _error(
 
 
 def _result(request_id: Any, result: Dict[str, Any]) -> JSONResponse:
-    return JSONResponse(
-        content={"jsonrpc": "2.0", "id": request_id, "result": result}
-    )
+    return JSONResponse(content={"jsonrpc": "2.0", "id": request_id, "result": result})
 
 
 def _prompt_search(arguments: Dict[str, Any]) -> Dict[str, Any]:
@@ -290,9 +288,8 @@ async def mcp_get() -> Response:
     )
 
 
-@router.post("/mcp")
-async def mcp_endpoint(request: Request) -> Response:
-    """Stateless MCP-compatible JSON-RPC, read-only tools only."""
+def _preflight(request: Request) -> Optional[Response]:
+    """Origin allowlist + rate limit; return an error response or None."""
     origin = request.headers.get("origin", "").strip()
     if origin and origin not in _ALLOWED_ORIGINS:
         return _error(
@@ -310,9 +307,13 @@ async def mcp_endpoint(request: Request) -> Response:
             http_status=status.HTTP_429_TOO_MANY_REQUESTS,
             headers={"Retry-After": str(retry_after)},
         )
-    body = await request.body()
+    return None
+
+
+def _parse_payload(body: bytes):
+    """Return (payload, error_response); exactly one is not None."""
     if len(body) > MAX_BODY_BYTES:
-        return _error(
+        return None, _error(
             None,
             -32600,
             "Request body too large",
@@ -321,19 +322,17 @@ async def mcp_endpoint(request: Request) -> Response:
     try:
         payload = json.loads(body) if body else None
     except (ValueError, UnicodeDecodeError):
-        return _error(None, -32700, "Parse error")
+        return None, _error(None, -32700, "Parse error")
     if not isinstance(payload, dict) or payload.get("jsonrpc") != "2.0":
-        return _error(None, -32600, "Invalid Request")
-    method = payload.get("method")
-    if not isinstance(method, str):
-        return _error(payload.get("id"), -32600, "Invalid Request")
-    params = payload.get("params") or {}
-    if not isinstance(params, dict):
-        return _error(payload.get("id"), -32602, "Invalid params")
-    # Notifications (no id) get 202 with no body, per MCP transport.
-    if "id" not in payload:
-        return Response(status_code=status.HTTP_202_ACCEPTED)
-    request_id = payload["id"]
+        return None, _error(None, -32600, "Invalid Request")
+    if not isinstance(payload.get("method"), str):
+        return None, _error(payload.get("id"), -32600, "Invalid Request")
+    if not isinstance(payload.get("params") or {}, dict):
+        return None, _error(payload.get("id"), -32602, "Invalid params")
+    return payload, None
+
+
+def _dispatch(method: str, params: Dict[str, Any], request_id: Any) -> Response:
     if method == "initialize":
         return _result(request_id, _initialize(params))
     if method == "ping":
@@ -351,3 +350,18 @@ async def mcp_endpoint(request: Request) -> Response:
         except ValueError as exc:
             return _error(request_id, -32602, str(exc))
     return _error(request_id, -32601, "Method not found")
+
+
+@router.post("/mcp")
+async def mcp_endpoint(request: Request) -> Response:
+    """Stateless MCP-compatible JSON-RPC, read-only tools only."""
+    preflight_error = _preflight(request)
+    if preflight_error is not None:
+        return preflight_error
+    payload, parse_error = _parse_payload(await request.body())
+    if parse_error is not None:
+        return parse_error
+    # Notifications (no id) get 202 with no body, per MCP transport.
+    if "id" not in payload:
+        return Response(status_code=status.HTTP_202_ACCEPTED)
+    return _dispatch(payload["method"], payload.get("params") or {}, payload["id"])
