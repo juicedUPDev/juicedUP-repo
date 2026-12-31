@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field, field_validator
 
 try:
     from backend import lead_store
+    from backend.card_progress_proof import verify_card_progress_proof
     from backend.canvas_bundle import build_render_bundle
     from backend.canvas_render import render_preview
     from backend.config import FirestoreService
@@ -36,6 +37,7 @@ try:
         normalize_card_ids,
         score_lead,
         scoring_rules,
+        validate_card_ids,
     )
     from backend.lead_sheets_log import append_lead_to_sheet
     from backend.lead_sheets_log import idempotency_key as sheets_idempotency_key
@@ -43,6 +45,7 @@ try:
     from backend.lead_summary import build_lead_summary
 except ImportError:  # pragma: no cover - flat backend/ import layout
     import lead_store
+    from card_progress_proof import verify_card_progress_proof
     from canvas_bundle import build_render_bundle
     from canvas_render import render_preview
     from config import FirestoreService
@@ -55,7 +58,13 @@ except ImportError:  # pragma: no cover - flat backend/ import layout
         draft_eligible,
         draft_fields,
     )
-    from lead_scoring import LeadSignals, normalize_card_ids, score_lead, scoring_rules
+    from lead_scoring import (
+        LeadSignals,
+        normalize_card_ids,
+        score_lead,
+        scoring_rules,
+        validate_card_ids,
+    )
     from lead_sheets_log import append_lead_to_sheet
     from lead_sheets_log import idempotency_key as sheets_idempotency_key
     from lead_sheets_log import initial_status as sheets_initial_status
@@ -154,6 +163,12 @@ class ConsultationRequest(BaseModel):
         max_length=138,
         description="Implemented HustleHack card ids, e.g. ['HH001', 'HH050']",
     )
+    card_progress_proof: Optional[str] = Field(
+        default=None,
+        max_length=200,
+        description="Optional HMAC proof of card progress (v1.<hex>); "
+        "verified server-side, earns no extra points",
+    )
 
     @field_validator("cards_implemented", mode="before")
     @classmethod
@@ -173,11 +188,16 @@ class ConsultationRequest(BaseModel):
 
     @field_validator("card_ids")
     @classmethod
-    def validate_card_ids(cls, value: List[str]) -> List[str]:
-        normalized = normalize_card_ids(value)
-        if len(normalized) != len({str(v).strip().upper() for v in value}):
-            raise ValueError("card_ids must be valid HH001-HH138 ids")
-        return normalized
+    def validate_card_ids_field(cls, value: List[str]) -> List[str]:
+        # Strict canon check: unknown or duplicate ids are a 422.
+        return validate_card_ids(value)
+
+    @field_validator("card_progress_proof", mode="before")
+    @classmethod
+    def normalize_blank_proof(cls, value: Any) -> Any:
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return None
+        return value
 
     @field_validator("contact_email")
     @classmethod
@@ -267,6 +287,8 @@ class ConsultationResponse(BaseModel):
     card_ids: List[str] = Field(default_factory=list)
     card_progress_points: int = 0
     card_progress_points_cap: int = 15
+    card_progress_verified: bool = False
+    card_progress_verification_status: str = "self_reported"
     proposal_draft_status: Optional[str] = None
     proposal_draft_version: Optional[int] = None
     review_decision: Optional[str] = None
@@ -633,6 +655,19 @@ def _prior_card_progress(priors: List[Dict[str, Any]]) -> Tuple[int, List[str]]:
     return best, normalize_card_ids(ids)
 
 
+def _prior_verified_card_progress(
+    priors: List[Dict[str, Any]],
+) -> Tuple[int, List[str]]:
+    """Progress covered by a verified claim on prior leads from this email."""
+    best = 0
+    ids: List[str] = []
+    for record in priors:
+        if record.get("card_progress_verified"):
+            best = max(best, int(record.get("cards_implemented") or 0))
+            ids.extend(record.get("card_ids") or [])
+    return best, normalize_card_ids(ids)
+
+
 def _score_consultation_lead(
     req: ConsultationRequest,
     prior_submissions_24h: int = 0,
@@ -641,6 +676,36 @@ def _score_consultation_lead(
 ) -> Dict[str, Any]:
     """Run the explainable lead-scoring router (see backend/lead_scoring.py)."""
     prior_cards, prior_ids = _prior_card_progress(priors or [])
+    effective_cards = max(req.cards_implemented, prior_cards)
+    effective_ids = normalize_card_ids([*req.card_ids, *prior_ids])
+    proof = verify_card_progress_proof(
+        req.contact_email,
+        req.card_ids,
+        req.cards_implemented,
+        req.card_progress_proof,
+    )
+    verified_cards, verified_ids = _prior_verified_card_progress(priors or [])
+    if proof["verified"]:
+        verified_cards = max(verified_cards, req.cards_implemented, len(req.card_ids))
+        verified_ids = normalize_card_ids([*verified_ids, *req.card_ids])
+    # Verified only while a verified claim covers the effective
+    # progress; a larger unverified claim on top demotes the label
+    # (points are capped the same either way).
+    effective = max(effective_cards, len(effective_ids))
+    verified = (
+        effective > 0
+        and verified_cards >= effective
+        and set(effective_ids).issubset(set(verified_ids))
+    )
+    )
+    if verified:
+        verification_status = "verified"
+    elif proof["status"] in ("invalid_proof", "not_configured"):
+        verification_status = proof["status"]
+    elif verified_cards or verified_ids:
+        verification_status = "partially_verified"
+    else:
+        verification_status = "self_reported"
     return score_lead(
         LeadSignals(
             query=req.query,
@@ -658,8 +723,10 @@ def _score_consultation_lead(
             prior_submissions_30d=prior_submissions_30d,
             estimated_value_usd=req.estimated_value_usd,
             estimated_delivery_cost_usd=req.estimated_delivery_cost_usd,
-            cards_implemented=max(req.cards_implemented, prior_cards),
-            card_ids=tuple(normalize_card_ids([*req.card_ids, *prior_ids])),
+            cards_implemented=effective_cards,
+            card_ids=tuple(effective_ids),
+            card_progress_verified=verified,
+            card_progress_verification_status=verification_status,
         )
     )
 

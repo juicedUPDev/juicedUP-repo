@@ -67,13 +67,24 @@ Canon preserved exactly:
   unchanged.
 - **Card-progress signal (live in production):** intake
   accepts optional `cards_implemented` (0-138) and `card_ids`
-  (validated/deduped `HH001`-`HH138`, invalid ids 422). Effective
-  progress is the larger of the claimed count and distinct valid ids,
-  worth `intent.card_progress` 5 pts at 1+ cards, 10 at 5+, 15 at 15+,
-  hard-capped at 15. It is self-reported: no trust beyond the capped
-  points, and verified Masterlist/XP sync remains Planned. Best prior
-  progress (max count, union of ids) carries into email-matched
-  nurture re-scores, so progress reported once is not lost.
+  (strict canon check: unknown or duplicate `HH001`-`HH138` ids 422).
+  Effective progress is the larger of the claimed count and distinct
+  valid ids, worth `intent.card_progress` 5 pts at 1+ cards, 10 at
+  5+, 15 at 15+, hard-capped at 15. Best prior progress (max count,
+  union of ids) carries into email-matched nurture re-scores, so
+  progress reported once is not lost.
+- **Card-progress proof (partial, built in code):** intake also
+  accepts `card_progress_proof` (`v1.<hex>`), an HMAC-SHA256
+  signature over `email + card_ids + cards_implemented` under
+  `CARD_PROGRESS_PROOF_SECRET` (env name only; value never in repo
+  or chat). A valid signature sets `card_progress_verified: true`;
+  secret unset (`not_configured`), proof missing, or signature wrong
+  all fail closed to self-reported. Verified earns **no extra
+  points** -- same 15-pt cap -- and a larger unverified claim on top
+  of verified progress demotes the label to `partially_verified`.
+  The Masterlist/XP sync that would issue proofs is **not wired**:
+  no sheet sync is live, and until an issuer exists and the secret
+  is configured, nothing verifies in production.
 
 ## Calibration (measured against the shipped rules)
 

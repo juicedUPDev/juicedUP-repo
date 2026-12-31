@@ -36,8 +36,12 @@ email-matched return briefs: same `contact_email` within 30 days adds
 repeat-brief velocity, appends score history, and alerts once on first
 crossing to >=100. Card-progress signal is live in production: optional self-reported `cards_implemented` / `card_ids`
 (HH001-HH138 validated) adds capped intent points (5/10/15, cap 15)
-and best prior progress carries into nurture re-scores; verified
-Masterlist/XP sync remains Planned. Outcome
+and best prior progress carries into nurture re-scores. A proof
+layer is built in code (partial): an HMAC signature over email +
+card_ids + count under `CARD_PROGRESS_PROOF_SECRET` can mark
+progress verified (same capped points, fail-closed unverified when
+the secret is unset), but the Masterlist/XP sync that would issue
+proofs remains Planned and no sheet sync is live. Outcome
 recording is live in production: Juice manually records
 `won` / `lost` / `override` per lead via admin
 `POST /api/v1/leads/{id}/outcome` (`LEADS_API_KEY`), append-only in Neon
@@ -132,9 +136,9 @@ flowchart LR
 
 These nodes are design intent from the ecosystem blueprint / Phase 2 list in
 [docs/LEAD_SCORING.md](LEAD_SCORING.md). They are **not** in production:
-verified HustleHack card progress (Masterlist/XP sync; the
-self-reported capped signal and email-matched return briefs are Live,
-above), automatic Learn / scoring-weight tuning
+verified HustleHack card progress issuance (Masterlist/XP sync; the
+self-reported capped signal is Live and the HMAC proof-verification
+layer is built in code, partial -- no issuer, no sheet sync live), automatic Learn / scoring-weight tuning
 from outcomes (the report-only Learn report is Live, above),
 automated nurture sending/sequencing (the manual warm-lead nurture queue with draft-only messages and approve/reject is built in code, partial; outbound sending stays manual), manual proposal branches beyond the draft loop, canvas video renderer/publish adapters (spec/validator/gate/admin validate + SVG preview renderer in code; publishable stays false), and direct Sheets lead logging verification (401 above).
 (The counts-only admin summary reading Neon-backed leads moved to
