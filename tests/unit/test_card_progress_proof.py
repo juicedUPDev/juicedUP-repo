@@ -73,9 +73,9 @@ def test_verify_fails_closed_without_secret_or_proof(monkeypatch):
         "a@corp.example", ["HH001"], 1, "v1." + "0" * 64
     ) == {"verified": False, "status": "invalid_proof"}
     # Proof binds email, ids, and count: changing any breaks it.
-    assert not verify_card_progress_proof(
-        "b@corp.example", ["HH001"], 1, proof
-    )["verified"]
+    assert not verify_card_progress_proof("b@corp.example", ["HH001"], 1, proof)[
+        "verified"
+    ]
     assert not verify_card_progress_proof(
         "a@corp.example", ["HH001", "HH002"], 1, proof
     )["verified"]
@@ -123,7 +123,9 @@ def test_intake_unverified_when_secret_unset_or_proof_bad(monkeypatch):
     response = client.post(
         "/api/v1/consultations",
         json=_payload(
-            email, cards_implemented=1, card_ids=["HH001"],
+            email,
+            cards_implemented=1,
+            card_ids=["HH001"],
             card_progress_proof=proof,
         ),
     )

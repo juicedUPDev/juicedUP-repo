@@ -697,7 +697,6 @@ def _score_consultation_lead(
         and verified_cards >= effective
         and set(effective_ids).issubset(set(verified_ids))
     )
-    )
     if verified:
         verification_status = "verified"
     elif proof["status"] in ("invalid_proof", "not_configured"):

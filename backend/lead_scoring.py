@@ -657,8 +657,7 @@ def scoring_rules() -> Dict[str, Any]:
                 "card_ids",
                 "card_progress_proof",
             ],
-            "card_ids": "HH001-HH138 canon; unknown or duplicate ids "
-            "rejected (422)",
+            "card_ids": "HH001-HH138 canon; unknown or duplicate ids " "rejected (422)",
             "points": "5 at 1+ cards, 10 at 5+, 15 at 15+",
             "points_cap": CARD_PROGRESS_POINTS_CAP,
             "trust": "self-reported unless card_progress_proof is a "
