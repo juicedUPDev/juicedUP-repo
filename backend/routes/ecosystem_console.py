@@ -7,6 +7,9 @@ Provides:
   - POST /api/v1/console/sync             : Two-stage One-Button Tri-Layer Extract & Sync (HH/jU/ejesse.com)
   - GET  /api/v1/console/rollback/targets : Layer 1 Air-Gap snapshots + Layer 2 Release Ledger targets
   - POST /api/v1/console/rollback         : Dual-Layer Rollback (snapshot restore or dry-run/authed release)
+  - POST /api/v1/console/snapshots/admin  : Admin durable operator snapshot (ROLLBACK_API_KEY)
+  - GET  /api/v1/console/snapshots/admin  : Admin list durable operator snapshots
+  - POST /api/v1/console/snapshots/admin/{id}/restore-selection : selection-restore only
 """
 
 from __future__ import annotations
@@ -34,6 +37,7 @@ RELEASE_CURRENT_PATH = REPO_ROOT / ".release" / "current.json"
 RELEASE_HISTORY_PATH = REPO_ROOT / ".release" / "history.json"
 
 try:
+    from backend import snapshot_store
     from backend.data.periodic_table_72 import (
         CARBON_ALLOTROPES,
         GEMINI_ELEMENT_REACTORS,
@@ -47,6 +51,7 @@ try:
     from backend.data.periodic_table_ai import compute_catalog_sha256
     from backend.routes.chat import _enforce_rate_limit
 except ImportError:
+    import snapshot_store  # type: ignore
     from data.periodic_table_72 import (
         CARBON_ALLOTROPES,
         GEMINI_ELEMENT_REACTORS,
@@ -64,9 +69,12 @@ logger = logging.getLogger("ejesse.console")
 router = APIRouter(prefix="/api/v1/console", tags=["console", "periodic-table-72"])
 
 MAX_AIRGAP_SNAPSHOTS = 16
-# Process-scoped by design: snapshots are selection-replay records, not durable
-# recovery points. Buckets isolate public owners from operator records so a
-# public capture can never evict or restore an operator pre-sync snapshot.
+# Snapshots are selection-replay records, not data/hosting recovery points.
+# Public/baseline records stay process-scoped; operator records persist to
+# Neon Postgres when DATABASE_URL is configured (snapshot_store), with an
+# honestly labeled in-memory fallback. Buckets isolate public owners from
+# operator records so a public capture can never evict or restore an
+# operator pre-sync snapshot.
 _AIRGAP_SNAPSHOTS: List[Dict[str, Any]] = []
 
 
@@ -124,6 +132,22 @@ def _is_sync_authed(request: Request) -> bool:
     return bool(expected and supplied and hmac.compare_digest(supplied, expected))
 
 
+def _is_rollback_authed(request: Request) -> bool:
+    expected = _operator_rollback_key()
+    supplied = _extract_token(request)
+    return bool(expected and supplied and hmac.compare_digest(supplied, expected))
+
+
+def _verify_admin_snapshot_key(request: Request) -> None:
+    """Admin durable snapshots use the separate ROLLBACK_API_KEY grant."""
+    _verify_operator_key(request, _operator_rollback_key(), "admin snapshots")
+    if _operator_rollback_key() == _operator_sync_key() and _operator_sync_key():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="ROLLBACK_API_KEY must differ from the card-sync credential.",
+        )
+
+
 def _snapshot_owner(request: Request) -> str:
     """Hash the caller-supplied owner token; never store it raw."""
     token = request.headers.get("x-snapshot-owner", "").strip()
@@ -136,20 +160,42 @@ def _public_snapshot(snap: Dict[str, Any]) -> Dict[str, Any]:
     return {k: v for k, v in snap.items() if not k.startswith("_")}
 
 
+def _durable_operator_snapshots() -> List[Dict[str, Any]]:
+    """Durable operator records from Postgres; [] on fallback/failure."""
+    if not snapshot_store.configured():
+        return []
+    try:
+        return snapshot_store.list_snapshots("operator", MAX_AIRGAP_SNAPSHOTS)
+    except Exception as exc:  # fallback must be visible, not silent
+        logger.warning("Durable snapshot list failed, memory only: %s", exc)
+        return []
+
+
 def _visible_snapshots(request: Request) -> List[Dict[str, Any]]:
     _ensure_baseline_snapshot()
     owner = _snapshot_owner(request)
-    operator = _is_sync_authed(request)
+    operator = _is_sync_authed(request) or _is_rollback_authed(request)
     visible = []
+    seen = set()
     for snap in _AIRGAP_SNAPSHOTS:
         bucket = snap.get("_bucket", "public")
         if bucket == "baseline":
             visible.append(snap)
+            seen.add(snap["id"])
         elif bucket == "operator" and operator:
             visible.append(snap)
+            seen.add(snap["id"])
         elif bucket == "public" and owner and snap.get("_owner") == owner:
             visible.append(snap)
-    return [_public_snapshot(s) for s in reversed(visible)]
+            seen.add(snap["id"])
+    result = [_public_snapshot(s) for s in reversed(visible)]
+    if operator:
+        # Durable records survive restarts; merge any this process has
+        # not seen (newest first, after in-process records).
+        for snap in _durable_operator_snapshots():
+            if snap.get("id") not in seen:
+                result.append(_public_snapshot(snap))
+    return result
 
 
 def _load_manifests() -> tuple[Dict[str, Any], Dict[str, Any]]:
@@ -220,6 +266,8 @@ def _record_airgap_snapshot(
         "prompts_bundle_sha256": prompts_ov["bundle_sha256"],
         "cards_bundle_sha256": cards_ov["bundle_sha256"],
         "scope": "selection_replay_only",
+        "storage": "memory",
+        "durable": False,
         "_bucket": bucket,
         "_owner": owner,
     }
@@ -233,6 +281,15 @@ def _record_airgap_snapshot(
     ]
     while len(same_bucket) > MAX_AIRGAP_SNAPSHOTS:
         _AIRGAP_SNAPSHOTS.remove(same_bucket.pop(0))
+    if bucket == "operator" and snapshot_store.configured():
+        try:
+            stored = snapshot_store.save_snapshot(
+                snap, bucket=bucket, owner_hash=owner, keep=MAX_AIRGAP_SNAPSHOTS
+            )
+            snap["storage"] = stored.get("storage", "postgres")
+            snap["durable"] = bool(stored.get("durable", True))
+        except Exception as exc:
+            logger.warning("Durable snapshot save failed, memory only: %s", exc)
     return snap
 
 
@@ -459,6 +516,68 @@ async def create_airgap_snapshot(
     return result
 
 
+@router.post("/snapshots/admin")
+async def create_admin_snapshot(
+    request: Request, payload: SnapshotCreateRequest
+) -> Dict[str, Any]:
+    """Admin operator snapshot; durable in Neon when configured.
+
+    Selection-restore only: this records reactor/allotrope/elements and
+    bundle hashes, never data or hosting state.
+    """
+    _verify_admin_snapshot_key(request)
+    snap = _record_airgap_snapshot(
+        label=payload.label,
+        active_reactor=payload.active_reactor,
+        allotrope=payload.allotrope,
+        staged_elements=payload.staged_elements,
+        bucket="operator",
+    )
+    return {
+        "status": "SNAPSHOT_CAPTURED",
+        "snapshot": _public_snapshot(snap),
+        "storage": snap.get("storage", "memory"),
+        "durable": bool(snap.get("durable", False)),
+        "scope": "selection_replay_only",
+        "true_rollback": False,
+    }
+
+
+@router.get("/snapshots/admin")
+async def list_admin_snapshots(request: Request) -> Dict[str, Any]:
+    """Admin list: in-process + durable operator snapshots, deduped."""
+    _verify_admin_snapshot_key(request)
+    merged: Dict[str, Dict[str, Any]] = {}
+    for snap in _durable_operator_snapshots():
+        merged[snap["id"]] = _public_snapshot(snap)
+    for snap in _AIRGAP_SNAPSHOTS:
+        if snap.get("_bucket") == "operator":
+            merged[snap["id"]] = _public_snapshot(snap)
+    snapshots = sorted(
+        merged.values(), key=lambda s: s.get("created_at", ""), reverse=True
+    )[:MAX_AIRGAP_SNAPSHOTS]
+    return {
+        "snapshots": snapshots,
+        "total": len(snapshots),
+        "storage": "postgres" if snapshot_store.configured() else "memory",
+        "durable": snapshot_store.configured(),
+        "scope": "selection_replay_only",
+        "true_rollback": False,
+    }
+
+
+@router.post("/snapshots/admin/{snapshot_id}/restore-selection")
+async def restore_admin_snapshot_selection(
+    request: Request, snapshot_id: str
+) -> Dict[str, Any]:
+    """Restore an operator snapshot selection (not a true rollback)."""
+    _verify_admin_snapshot_key(request)
+    return _airgap_snapshot_rollback(
+        request,
+        RollbackRequest(layer="airgap_snapshot", snapshot_id=snapshot_id),
+    )
+
+
 def _guardian_check() -> Dict[str, Any]:
     return {"status": "PASS", "policy": "9-tier-zero-trust", "mode": "read_only_safe"}
 
@@ -586,13 +705,21 @@ def _airgap_snapshot_rollback(
     target = next(
         (s for s in _AIRGAP_SNAPSHOTS if s["id"] == payload.snapshot_id), None
     )
+    if target is None and snapshot_store.configured():
+        try:
+            target = snapshot_store.get_snapshot(payload.snapshot_id)
+        except Exception as exc:
+            logger.warning("Durable snapshot lookup failed: %s", exc)
     if target is not None:
         bucket = target.get("_bucket", "public")
         owner = _snapshot_owner(request)
         allowed = (
             bucket == "baseline"
             or (bucket == "public" and owner and target.get("_owner") == owner)
-            or (bucket == "operator" and _is_sync_authed(request))
+            or (
+                bucket == "operator"
+                and (_is_sync_authed(request) or _is_rollback_authed(request))
+            )
         )
         if not allowed:
             target = None
@@ -605,6 +732,7 @@ def _airgap_snapshot_rollback(
         "status": "SNAPSHOT_SELECTION_RESTORED",
         "layer": "airgap_snapshot",
         "scope": "selection_replay_only",
+        "true_rollback": False,
         "message": (
             "Console selection replayed in this browser only; synced card "
             "data and shared state were not rolled back."
