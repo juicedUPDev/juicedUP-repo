@@ -336,21 +336,12 @@ def _valid_request_id(value: Any) -> bool:
     return False
 
 
-def _parse_payload(body: bytes):
-    """Return (payload, error_response); exactly one is not None.
+def _nesting_too_deep(body: bytes) -> bool:
+    """True when JSON bracket nesting exceeds a safe bound.
 
-    Payload may be one request object or a JSON-RPC batch list
-    (MCP 2025-03-26 requires receiving batches).
+    Deeply nested JSON can hit RecursionError in json.loads or
+    downstream handling, so bound it before the parser.
     """
-    if len(body) > MAX_BODY_BYTES:
-        return None, _error(
-            None,
-            -32600,
-            "Request body too large",
-            http_status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-        )
-    # Bound nesting before the parser: deeply nested JSON can hit
-    # RecursionError in json.loads or downstream handling.
     depth = 0
     in_string = False
     escaped = False
@@ -369,9 +360,27 @@ def _parse_payload(body: bytes):
         elif char in "[{":
             depth += 1
             if depth > 100:
-                return None, _error(None, -32700, "Parse error")
+                return True
         elif char in "]}":
             depth -= 1
+    return False
+
+
+def _parse_payload(body: bytes):
+    """Return (payload, error_response); exactly one is not None.
+
+    Payload may be one request object or a JSON-RPC batch list
+    (MCP 2025-03-26 requires receiving batches).
+    """
+    if len(body) > MAX_BODY_BYTES:
+        return None, _error(
+            None,
+            -32600,
+            "Request body too large",
+            http_status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+        )
+    if _nesting_too_deep(body):
+        return None, _error(None, -32700, "Parse error")
     try:
         payload = json.loads(body) if body else None
     except (ValueError, UnicodeDecodeError, RecursionError):
