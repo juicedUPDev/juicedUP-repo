@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field, field_validator
 
 try:
     from backend import lead_store
+    from backend.admin_console import build_admin_console_summary
     from backend.canvas_bundle import build_render_bundle
     from backend.canvas_render import render_preview
     from backend.card_progress_proof import verify_card_progress_proof
@@ -45,6 +46,7 @@ try:
     from backend.lead_summary import build_lead_summary
 except ImportError:  # pragma: no cover - flat backend/ import layout
     import lead_store
+    from admin_console import build_admin_console_summary
     from canvas_bundle import build_render_bundle
     from canvas_render import render_preview
     from card_progress_proof import verify_card_progress_proof
@@ -1926,6 +1928,37 @@ async def lead_scoring_summary(
     _require_leads_admin(x_api_key, authorization)
     records = await asyncio.to_thread(_list_consultations, skip=0, limit=1000)
     return build_lead_summary(records, generated_at=_utc_now_iso())
+
+
+@v1_router.get(
+    "/admin/console-summary",
+    status_code=status.HTTP_200_OK,
+    summary="Admin console summary (admin, counts only, no PII)",
+    description=(
+        "Admin-only (LEADS_API_KEY, fail-closed): one counts-only "
+        "aggregate over the governed systems -- quarantine review, "
+        "manual nurture due, proposal drafts pending, Learn tuning "
+        "proposals pending, Sheets-log failed/queued, canvas gate "
+        "posture (publishable always false), and public MCP "
+        "read-only status. No PII; applies and sends nothing."
+    ),
+)
+async def admin_console_summary(
+    x_api_key: Optional[str] = Header(default=None),
+    authorization: Optional[str] = Header(default=None),
+):
+    """Juice's steering numbers in one read: counts, never PII."""
+    _require_leads_admin(x_api_key, authorization)
+    records = await asyncio.to_thread(_list_consultations, skip=0, limit=1000)
+    try:
+        from backend.routes.mcp_public import TOOLS as _mcp_tools
+    except ImportError:  # pragma: no cover - flat layout
+        from routes.mcp_public import TOOLS as _mcp_tools  # type: ignore
+    return build_admin_console_summary(
+        records,
+        generated_at=_utc_now_iso(),
+        mcp_tool_names=[tool["name"] for tool in _mcp_tools],
+    )
 
 
 @v1_router.get(
