@@ -1077,6 +1077,12 @@ async def sitemap_xml():
         "    <priority>0.8</priority>\n"
         "  </url>\n"
         "  <url>\n"
+        f"    <loc>{CANONICAL_ORIGIN}/play</loc>\n"
+        f"    <lastmod>{home_lastmod}</lastmod>\n"
+        "    <changefreq>weekly</changefreq>\n"
+        "    <priority>0.7</priority>\n"
+        "  </url>\n"
+        "  <url>\n"
         f"    <loc>{CANONICAL_ORIGIN}/hustlehack/resources</loc>\n"
         f"    <lastmod>{cards_lastmod}</lastmod>\n"
         "    <changefreq>weekly</changefreq>\n"
@@ -1232,6 +1238,15 @@ try:
     app.include_router(ecosystem_console_router)
 except ImportError as e:
     print(f"Warning: Could not import ecosystem_console router: {e}")
+
+try:
+    try:
+        from backend.routes.ecosystem_graph import router as ecosystem_graph_router
+    except ImportError:
+        from routes.ecosystem_graph import router as ecosystem_graph_router
+    app.include_router(ecosystem_graph_router)
+except ImportError as e:
+    print(f"Warning: Could not import ecosystem_graph router: {e}")
 
 try:
     try:

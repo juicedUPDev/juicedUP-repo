@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PTOAI: Runtime Router — JuiceBot2 6-Element Interactive Game</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Red+Hat+Text:wght@600;700&family=Spline+Sans+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/play/ptoai-game.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <h1>PTOAI: RUNTIME ROUTER — JUICEBOT2 6-ELEMENT CHALLENGE</h1>
+        <div class="brand-meta">COMMIT: v3.10.0-HY-MG-OVERLAY &bull; REGISTRY: S-SYNTHESIS-710 &bull; BIB-710.PT72 &bull; STATUS: VERIFIED_LOCKED_CANON</div>
+      </div>
+      <div class="controls-cluster">
+        <nav class="mode-tabs" role="tablist" aria-label="Game modes">
+          <button class="tab-btn active" role="tab" aria-selected="true" data-mode="overdrive">60s Overdrive</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-mode="ledger">Commit Ledger</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-mode="explorer">10s Element Deck</button>
+        </nav>
+        <button class="util-btn" id="soundToggle" aria-pressed="true" title="Toggle Web Audio Synth">SFX: ON</button>
+        <button class="util-btn" id="voiceToggle" aria-pressed="true" title="Toggle JuiceBot2 Voice">VOICE: ON</button>
+      </div>
+    </header>
+
+    <!-- Live Telemetry Strip -->
+    <section class="telemetry-strip" aria-label="Game telemetry">
+      <div class="stat-card">
+        <span class="stat-label">Mission Score</span>
+        <span class="stat-value blue" id="statScore">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Synergy Multiplier</span>
+        <span class="stat-value purple" id="statCombo">1.00x</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Timer / Wave</span>
+        <span class="stat-value gold" id="statTimer">60.0s</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Accuracy</span>
+        <span class="stat-value green" id="statAcc">100%</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Best Locked Canon</span>
+        <span class="stat-value" id="statHigh">0</span>
+      </div>
+    </section>
+
+    <!-- Main Bento Grid -->
+    <main class="main-grid">
+      <!-- Left Sidebar: JuiceBot2 Host + Commit Ledger -->
+      <aside class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">JuiceBot2 Copilot</h2>
+          <span class="pill verified" id="jb2StatusPill">ONLINE</span>
+        </div>
+
+        <div class="jb2-stage">
+          <div class="jb2-avatar-wrap" aria-hidden="true">
+            <svg class="jb2-svg" viewBox="0 0 160 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <!-- Outer Orbital Ring -->
+              <circle cx="80" cy="80" r="74" stroke="#30363D" stroke-width="1.5" stroke-dasharray="6 5" />
+              <circle id="jb2Aura" cx="80" cy="80" r="66" stroke="#3B82F6" stroke-width="1.5" opacity="0.55" />
+              <!-- Shoulders -->
+              <path d="M36 142 C40 116 56 108 80 108 C104 108 120 116 124 142" fill="#161B22" stroke="#30363D" stroke-width="2" />
+              <path d="M52 142 C56 124 64 118 80 118 C96 118 104 124 108 142" fill="#0D1117" stroke="#8957E5" stroke-width="1.5" />
+              <!-- JB2 Chest Emblem -->
+              <text x="80" y="135" text-anchor="middle" fill="#22D3EE" font-family="Spline Sans Mono, monospace" font-size="11" font-weight="700">JB2</text>
+              <!-- Neck -->
+              <rect x="70" y="96" width="20" height="14" rx="4" fill="#0D1117" stroke="#30363D" stroke-width="1.5" />
+              <!-- Head Shell -->
+              <rect x="38" y="26" width="84" height="72" rx="34" fill="#161B22" stroke="#30363D" stroke-width="2.5" />
+              <!-- Side Ear Nodes -->
+              <rect x="30" y="50" width="8" height="24" rx="4" fill="#0D1117" stroke="#22D3EE" stroke-width="1.5" />
+              <rect x="122" y="50" width="8" height="24" rx="4" fill="#0D1117" stroke="#22D3EE" stroke-width="1.5" />
+              <!-- Dark Glass Visor -->
+              <rect x="48" y="38" width="64" height="48" rx="20" fill="#0A0C10" stroke="#3B82F6" stroke-width="1.5" />
+              <!-- Eyes -->
+              <circle id="eyeL" class="jb2-eye" cx="66" cy="58" r="7.5" fill="#22D3EE" />
+              <circle id="eyeR" class="jb2-eye" cx="94" cy="58" r="7.5" fill="#22D3EE" />
+              <!-- Mouth Equalizer -->
+              <g id="jb2Mouth" fill="#22D3EE">
+                <rect x="64" y="74" width="4" height="4" rx="1" />
+                <rect x="71" y="72" width="4" height="7" rx="1" />
+                <rect x="78" y="71" width="4" height="9" rx="1" />
+                <rect x="85" y="72" width="4" height="7" rx="1" />
+                <rect x="92" y="74" width="4" height="4" rx="1" />
+              </g>
+            </svg>
+          </div>
+
+          <div class="eq-bars" id="eqBars" aria-hidden="true">
+            <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+            <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+            <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+            <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+          </div>
+
+          <div class="jb2-speech" aria-live="polite">
+            <div class="jb2-speech-tag">JUICEBOT2 // VOICE: PUCK</div>
+            <div id="jb2Dialogue">Welcome to the Periodic Table of AI. Press Start to route live runtime packets across all 6 elements—or press keys 1–6!</div>
+          </div>
+
+          <div class="mutex-bar">
+            <span>MUTEX INTEGRITY</span>
+            <div class="hearts" id="mutexHearts" aria-label="Remaining integrity locks">
+              <span class="heart-pip"></span>
+              <span class="heart-pip"></span>
+              <span class="heart-pip"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Master Registry Commit Ledger -->
+        <div class="panel-header" class="csp-mt-16">
+          <h2 class="panel-title">Commit Ledger</h2>
+          <span class="pill" id="ledgerCount">0 / 3 LOCKED</span>
+        </div>
+        <div class="ledger-list" id="ledgerList">
+          <div class="ledger-row" data-ledger="Ne">
+            <div>
+              <div class="ledger-code">#74 &bull; NEO-010</div>
+              <div class="ledger-sub">APEX.ECO-NEO-010 &bull; 03.PROMPT-SYS-113</div>
+            </div>
+            <span class="pill" id="badge-Ne">PENDING</span>
+          </div>
+          <div class="ledger-row" data-ledger="He">
+            <div>
+              <div class="ledger-code">#75 &bull; HEL-002</div>
+              <div class="ledger-sub">BASE.ECO-HEL-002 &bull; 03.PROMPT-SYS-114</div>
+            </div>
+            <span class="pill" id="badge-He">PENDING</span>
+          </div>
+          <div class="ledger-row" data-ledger="Mg">
+            <div>
+              <div class="ledger-code">#76 &bull; SPK-001</div>
+              <div class="ledger-sub">BASE.SKL-SPK-001 &bull; 03.PROMPT-SYS-115</div>
+            </div>
+            <span class="pill" id="badge-Mg">PENDING</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Main Arena -->
+      <section class="arena-stack">
+        <!-- Active Dispatch Bay -->
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title" id="arenaTitle">60-Second Overdrive — Live Packet Dispatch</h2>
+            <span class="pill d-block" id="wavePill">READY // 6 × 10s WAVES</span>
+          </div>
+
+          <div class="dispatch-bay" id="dispatchBay">
+            <div class="dispatch-top">
+              <span class="pill" id="packetIdPill">PACKET #00</span>
+              <span class="pill s-block" id="packetHintPill">KEYS 1–6 OR CLICK ELEMENT</span>
+            </div>
+
+            <div>
+              <div class="dispatch-prompt" id="dispatchPrompt">
+                Route incoming AI runtime workloads to the exact canonical element on the 6-Element Runtime Overlay Axis.
+              </div>
+              <div class="dispatch-clues" id="dispatchClues">
+                <span class="clue-chip">60s Sprint = 6 × 10s Waves</span>
+                <span class="clue-chip">4.50x Synergy = Milestone Gate</span>
+                <span class="clue-chip">SHA-256 Zero-NaN Guardian</span>
+              </div>
+            </div>
+
+            <div class="progress-track" aria-label="Packet timer">
+              <div class="progress-fill" id="packetBar"></div>
+            </div>
+
+            <div class="feedback-banner" id="feedbackBanner">
+              Select a mode above or click Start Mission to begin deterministic routing.
+            </div>
+
+            <div class="cta-row" id="ctaRow">
+              <button class="primary-btn" id="startBtn">Start 60s Overdrive</button>
+              <button class="secondary-btn" id="speakBtn" class="csp-hidden">Play 10s JuiceBot2 Brief</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6-Element Runtime Overlay Axis -->
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">6-Element Runtime Overlay Axis</h2>
+            <span class="pill">KEYBOARD: 1 – 6</span>
+          </div>
+          <div class="elements-grid" id="elementsGrid"></div>
+        </div>
+
+        <!-- 4-Block PTOAI Matrix + 8-Folder Repository Bus -->
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">PTOAI Matrix &amp; Canonical Repository Bus</h2>
+            <span class="pill verified">HH050 &rarr; HH126 GATE</span>
+          </div>
+          <div class="bus-grid" id="blockGrid">
+            <div class="block-box" data-block="s-Block" data-blk="amber">
+              <div class="block-name">s-Block &bull; VALIDATION &amp; GUARDRAILS</div>
+              <div class="block-desc">1 H, 2 He, 12 Mg, GR #07</div>
+            </div>
+            <div class="block-box" data-block="d-Block" data-blk="blue">
+              <div class="block-name">d-Block &bull; PRIMITIVES &amp; COMPOSITION</div>
+              <div class="block-desc">10 Ne, 18 Ar, 6 C, PR #01–RG #06, FT #10</div>
+            </div>
+            <div class="block-box" data-block="p-Block" data-blk="green">
+              <div class="block-name">p-Block &bull; AUTONOMY &amp; DEPLOYMENT</div>
+              <div class="block-desc">AG #09, Autonomous Agents &amp; GPU65</div>
+            </div>
+            <div class="block-box" data-block="f-Block" data-blk="violet">
+              <div class="block-name">f-Block &bull; SCALE &amp; COMPUTE GATEWAY</div>
+              <div class="block-desc">INF #11, GPU65, AGI72, HH050&rarr;HH126</div>
+            </div>
+          </div>
+          <div class="folder-bus" id="folderBus">
+            <div class="folder-node" data-folder="/01_LOGIC">/01_LOGIC</div>
+            <div class="folder-node" data-folder="/02_DATA">/02_DATA</div>
+            <div class="folder-node" data-folder="/03_MODELS">/03_MODELS</div>
+            <div class="folder-node" data-folder="/04_VALIDATION">/04_VALIDATION</div>
+            <div class="folder-node" data-folder="/05_DEPLOY">/05_DEPLOY</div>
+            <div class="folder-node" data-folder="/06_SCALE">/06_SCALE</div>
+            <div class="folder-node" data-folder="/07_GOVERNANCE">/07_GOVERNANCE</div>
+            <div class="folder-node" data-folder="/08_ANCHOR">/08_ANCHOR</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/play/ptoai-game.js" defer></script>
+</body>
+</html>
