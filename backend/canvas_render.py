@@ -67,10 +67,17 @@ def _frame_svg(scene: Dict[str, Any], segment: Dict[str, Any], index: int) -> st
     duration = float(scene["duration_s"])
     progress = min(1.0, float(segment["t_end_s"]) / duration) if duration else 0.0
 
+    # Shrink the font until the wrapped caption fits the safe area
+    # vertically too (16:9 has far less height than 9:16).
     font = max(36, round(width * 0.055))
-    chars = max(12, int(safe_w / (font * 0.52)))
-    lines = _wrap(str(segment["text"]), chars)
-    line_h = round(font * 1.25)
+    while True:
+        chars = max(12, int(safe_w / (font * 0.52)))
+        lines = _wrap(str(segment["text"]), chars)
+        line_h = round(font * 1.25)
+        # Reserve room for the board label above the caption.
+        if line_h * len(lines) <= safe_h - round(font * 1.4) or font <= 18:
+            break
+        font = max(18, round(font * 0.85))
     caption_y = safe_y + safe_h - line_h * len(lines)
     tspans = "".join(
         f'<tspan x="{width // 2}" dy="{0 if i == 0 else line_h}">'
@@ -103,6 +110,34 @@ def _frame_svg(scene: Dict[str, Any], segment: Dict[str, Any], index: int) -> st
     )
 
 
+def _xml_illegal_errors(spec: Any) -> List[str]:
+    """Structured errors for strings XML 1.0 cannot represent."""
+    errors: List[str] = []
+
+    def walk(value: Any, where: str) -> None:
+        if isinstance(value, str):
+            for ch in value:
+                code = ord(ch)
+                if (
+                    code in (0x9, 0xA, 0xD)
+                    or 0x20 <= code <= 0xD7FF
+                    or (0xE000 <= code <= 0xFFFD)
+                    or 0x10000 <= code <= 0x10FFFF
+                ):
+                    continue
+                errors.append(f"{where} contains XML-illegal character U+{code:04X}")
+                return
+        elif isinstance(value, dict):
+            for key, item in value.items():
+                walk(item, f"{where}.{key}")
+        elif isinstance(value, (list, tuple)):
+            for i, item in enumerate(value):
+                walk(item, f"{where}[{i}]")
+
+    walk(spec, "scene")
+    return errors
+
+
 def render_preview(
     spec: Any,
     claim_sources: Optional[Mapping[str, str]] = None,
@@ -115,6 +150,13 @@ def render_preview(
     watermark. Nothing is stored or published.
     """
     verdict = validate_scene(spec)
+    xml_errors = _xml_illegal_errors(spec)
+    if xml_errors:
+        verdict = {
+            **verdict,
+            "valid": False,
+            "errors": list(verdict["errors"]) + xml_errors,
+        }
     gate = evaluate_gate(spec, claim_sources)
     frames: List[Dict[str, Any]] = []
     if verdict["valid"]:

@@ -103,3 +103,31 @@ def test_render_preview_api_admin_only():
     body = response.json()
     assert body["frame_count"] == 2
     assert body["publishable"] is False
+
+
+def test_long_caption_fits_16x9_safe_area():
+    import re
+
+    caption = ("A readable caption with several ordinary words. " * 6)[:280]
+    scene = _scene(
+        aspect="16:9",
+        copy=[{"t_start_s": 0, "t_end_s": 5, "text": caption}],
+        claims=[],
+    )
+    result = render_preview(scene, {})
+    svg = result["frames"][0]["svg"]
+    # Caption text baseline must start inside the safe area (top 12%
+    # of 1080 = 130) -- previously y was negative at 16:9.
+    ys = [int(y) for y in re.findall(r'<text x="960" y="(-?\d+)"', svg)]
+    assert ys and min(ys) >= 130
+
+
+def test_xml_illegal_characters_render_nothing():
+    for bad in ("Readable\x00 caption.", "Lone \ud800 surrogate."):
+        scene = _scene(
+            copy=[{"t_start_s": 0, "t_end_s": 3, "text": bad}],
+            claims=[],
+        )
+        result = render_preview(scene, {})
+        assert result["frame_count"] == 0
+        assert any("XML-illegal" in e for e in result["scene_errors"])

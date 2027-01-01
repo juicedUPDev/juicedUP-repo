@@ -126,3 +126,13 @@ def test_endpoint_fail_closed_without_key(monkeypatch):
     monkeypatch.delenv("LEADS_API_KEY", raising=False)
     resp = client.get("/api/v1/admin/console-summary", headers=ADMIN)
     assert resp.status_code == 503
+
+
+def test_logging_verified_live_is_operator_setting(monkeypatch):
+    monkeypatch.setenv("SHEETS_LOGGING_VERIFIED_LIVE", "true")
+    body = build_admin_console_summary([], now=NOW)
+    assert body["sheets_log"]["logging_verified_live"] is True
+    monkeypatch.delenv("SHEETS_LOGGING_VERIFIED_LIVE")
+    body = build_admin_console_summary([{"sheets_log_status": "sent"}], now=NOW)
+    # A 2xx "sent" alone never flips the flag.
+    assert body["sheets_log"]["logging_verified_live"] is False

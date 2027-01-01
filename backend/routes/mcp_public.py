@@ -156,9 +156,21 @@ def _get_rate_limit() -> int:
 
 
 def _client_key(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-    if forwarded:
-        return forwarded
+    # X-Forwarded-For is caller-controlled unless a trusted proxy
+    # overwrites it; keying on it lets a caller rotate buckets at
+    # will. Only honor it when the operator opts in for a proxy
+    # known to set it (MCP_TRUST_FORWARDED_FOR=true), and then use
+    # the rightmost entry (appended by the nearest proxy).
+    if os.getenv("MCP_TRUST_FORWARDED_FOR", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }:
+        forwarded = request.headers.get("x-forwarded-for", "").split(",")
+        last = forwarded[-1].strip() if forwarded else ""
+        if last:
+            return last
     return request.client.host if request.client else "unknown"
 
 
@@ -310,8 +322,56 @@ def _preflight(request: Request) -> Optional[Response]:
     return None
 
 
+def _valid_request_id(value: Any) -> bool:
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return True
+    if isinstance(value, str):
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError:
+            return False
+        return True
+    return False
+
+
+def _nesting_too_deep(body: bytes) -> bool:
+    """True when JSON bracket nesting exceeds a safe bound.
+
+    Deeply nested JSON can hit RecursionError in json.loads or
+    downstream handling, so bound it before the parser.
+    """
+    depth = 0
+    in_string = False
+    escaped = False
+    for byte in body:
+        char = chr(byte)
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+            continue
+        if char == '"':
+            in_string = True
+        elif char in "[{":
+            depth += 1
+            if depth > 100:
+                return True
+        elif char in "]}":
+            depth -= 1
+    return False
+
+
 def _parse_payload(body: bytes):
-    """Return (payload, error_response); exactly one is not None."""
+    """Return (payload, error_response); exactly one is not None.
+
+    Payload may be one request object or a JSON-RPC batch list
+    (MCP 2025-03-26 requires receiving batches).
+    """
     if len(body) > MAX_BODY_BYTES:
         return None, _error(
             None,
@@ -319,17 +379,35 @@ def _parse_payload(body: bytes):
             "Request body too large",
             http_status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
         )
+    if _nesting_too_deep(body):
+        return None, _error(None, -32700, "Parse error")
     try:
         payload = json.loads(body) if body else None
-    except (ValueError, UnicodeDecodeError):
+    except (ValueError, UnicodeDecodeError, RecursionError):
         return None, _error(None, -32700, "Parse error")
-    if not isinstance(payload, dict) or payload.get("jsonrpc") != "2.0":
+    items = payload if isinstance(payload, list) else [payload]
+    if not items:
         return None, _error(None, -32600, "Invalid Request")
-    if not isinstance(payload.get("method"), str):
-        return None, _error(payload.get("id"), -32600, "Invalid Request")
-    if not isinstance(payload.get("params") or {}, dict):
-        return None, _error(payload.get("id"), -32602, "Invalid params")
+    for item in items:
+        error = _validate_item(item)
+        if error is not None:
+            return None, error
     return payload, None
+
+
+def _validate_item(item: Any) -> Optional[Response]:
+    if not isinstance(item, dict) or item.get("jsonrpc") != "2.0":
+        return _error(None, -32600, "Invalid Request")
+    if "id" in item and not _valid_request_id(item["id"]):
+        return _error(None, -32600, "Invalid Request id")
+    request_id = item.get("id")
+    if not isinstance(item.get("method"), str):
+        return _error(request_id, -32600, "Invalid Request")
+    # params, when supplied, must be an object: falsy non-objects
+    # (false/0/"") are invalid, not an empty object.
+    if "params" in item and not isinstance(item["params"], dict):
+        return _error(request_id, -32602, "Invalid params")
+    return None
 
 
 def _dispatch(method: str, params: Dict[str, Any], request_id: Any) -> Response:
@@ -352,16 +430,57 @@ def _dispatch(method: str, params: Dict[str, Any], request_id: Any) -> Response:
     return _error(request_id, -32601, "Method not found")
 
 
+async def _read_body_limited(request: Request) -> Optional[bytes]:
+    """Stream the body with a hard byte cap; None when over cap."""
+    chunks: List[bytes] = []
+    total = 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > MAX_BODY_BYTES:
+            return None
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 @router.post("/mcp")
 async def mcp_endpoint(request: Request) -> Response:
     """Stateless MCP-compatible JSON-RPC, read-only tools only."""
     preflight_error = _preflight(request)
     if preflight_error is not None:
         return preflight_error
-    payload, parse_error = _parse_payload(await request.body())
+    body = await _read_body_limited(request)
+    if body is None:
+        return _error(
+            None,
+            -32600,
+            "Request body too large",
+            http_status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+        )
+    payload, parse_error = _parse_payload(body)
     if parse_error is not None:
         return parse_error
-    # Notifications (no id) get 202 with no body, per MCP transport.
-    if "id" not in payload:
+    items = payload if isinstance(payload, list) else [payload]
+    # Each contained request counts toward the rate limit (the
+    # preflight already counted the first).
+    for _ in items[1:]:
+        retry_after = _rate_limit_retry_after(request)
+        if retry_after is not None:
+            return _error(
+                None,
+                -32000,
+                "Rate limit exceeded for MCP endpoint. Please retry shortly.",
+                http_status=status.HTTP_429_TOO_MANY_REQUESTS,
+                headers={"Retry-After": str(retry_after)},
+            )
+    responses = []
+    for item in items:
+        # Notifications (no id) get no response entry, per MCP.
+        if "id" not in item:
+            continue
+        result = _dispatch(item["method"], item.get("params") or {}, item["id"])
+        responses.append(json.loads(result.body))
+    if not responses:
         return Response(status_code=status.HTTP_202_ACCEPTED)
-    return _dispatch(payload["method"], payload.get("params") or {}, payload["id"])
+    if isinstance(payload, list):
+        return JSONResponse(content=responses)
+    return JSONResponse(content=responses[0])

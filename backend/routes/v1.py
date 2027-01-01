@@ -2227,6 +2227,42 @@ async def decide_proposal_draft(
     }
 
 
+# Serializes nurture read-check-write so overlapping decisions
+# (double submit, two tabs) cannot both pass the undecided check.
+_NURTURE_DECISION_LOCK = threading.Lock()
+
+
+def _decide_nurture_sync(lead_id, decision, note, decided_at):
+    with _NURTURE_DECISION_LOCK:
+        record = _get_consultation_by_id(lead_id)
+        if record is None:
+            raise LookupError(lead_id)
+        # A newer brief from the same contact supersedes this draft,
+        # matching the queue's newest-per-email selection.
+        email = str(record.get("contact_email") or "").strip().lower()
+        if email:
+            for other in _merged_consultations(20000):
+                if other.get("id") == lead_id:
+                    continue
+                if str(other.get("contact_email") or "").strip().lower() != email:
+                    continue
+                if str(other.get("created_at") or "") > str(
+                    record.get("created_at") or ""
+                ):
+                    raise ValueError(
+                        "nurture draft superseded by a newer brief " "from this contact"
+                    )
+        fields = apply_nurture_decision(
+            record,
+            decision,
+            note,
+            decided_at,
+            datetime.now(timezone.utc),
+        )
+        persisted = _persist_lead_fields(record, fields)
+        return record, fields, persisted
+
+
 @v1_router.get(
     "/lead-scoring/nurture-queue",
     status_code=status.HTTP_200_OK,
@@ -2245,7 +2281,9 @@ async def list_nurture_queue(
 ):
     """Warm leads awaiting Juice's manual nurture call."""
     _require_leads_admin(x_api_key, authorization)
-    records = await asyncio.to_thread(_list_consultations, skip=0, limit=1000)
+    # Scan past the 1,000 newest: due leads are the oldest, so a
+    # newest-first truncation would hide exactly the due queue.
+    records = await asyncio.to_thread(_merged_consultations, 20000)
     now = datetime.now(timezone.utc)
     return build_nurture_queue(
         records, now=now, generated_at=_utc_now_iso(), limit=limit
@@ -2278,24 +2316,22 @@ async def decide_nurture_draft(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid lead ID format",
         )
-    record = await asyncio.to_thread(_get_consultation_by_id, lead_id)
-    if record is None:
+    decided_at = _utc_now_iso()
+    try:
+        record, fields, persisted = await asyncio.to_thread(
+            _decide_nurture_sync,
+            lead_id,
+            request.decision,
+            request.note,
+            decided_at,
+        )
+    except LookupError:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Lead '{lead_id}' not found",
         )
-    decided_at = _utc_now_iso()
-    try:
-        fields = apply_nurture_decision(
-            record,
-            request.decision,
-            request.note,
-            decided_at,
-            datetime.now(timezone.utc),
-        )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
-    persisted = await asyncio.to_thread(_persist_lead_fields, record, fields)
     return {
         "lead_id": lead_id,
         "nurture_status": fields["nurture_status"],

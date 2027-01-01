@@ -113,18 +113,81 @@ def test_notification_gets_202_no_body():
     assert response.content == b""
 
 
-def test_invalid_json_and_batch_rejected():
+def test_invalid_json_rejected_and_batch_accepted():
     response = client.post(
         "/mcp",
         content=b"not json",
         headers={"Content-Type": "application/json"},
     )
     assert response.json()["error"]["code"] == -32700
+    # MCP 2025-03-26 requires receiving JSON-RPC batches.
     batch = client.post(
         "/mcp",
-        json=[{"jsonrpc": "2.0", "id": 1, "method": "ping"}],
+        json=[
+            {"jsonrpc": "2.0", "id": 1, "method": "ping"},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+        ],
     )
-    assert batch.json()["error"]["code"] == -32600
+    assert batch.status_code == 200
+    entries = batch.json()
+    assert [entry["id"] for entry in entries] == [1, 2]
+    assert entries[0]["result"] == {}
+
+
+def test_invalid_params_and_id_rejected():
+    for params in (False, 0, ""):
+        response = client.post(
+            "/mcp",
+            json={"jsonrpc": "2.0", "id": 1, "method": "ping", "params": params},
+        )
+        assert response.json()["error"]["code"] == -32602, params
+    for bad_id in (None, True, [1], {"a": 1}):
+        response = client.post(
+            "/mcp",
+            json={"jsonrpc": "2.0", "id": bad_id, "method": "ping"},
+        )
+        body = response.json()
+        assert body["error"]["code"] == -32600, bad_id
+        assert body["id"] is None
+    nan = client.post(
+        "/mcp",
+        content=b'{"jsonrpc":"2.0","id":NaN,"method":"ping"}',
+        headers={"Content-Type": "application/json"},
+    )
+    assert nan.json()["error"]["code"] == -32600
+
+
+def test_deeply_nested_json_is_parse_error_not_500():
+    nested = (
+        b'{"jsonrpc":"2.0","id":1,"method":"ping","params":{"x":'
+        + (b"[" * 1100)
+        + b"]" * 1100
+        + b"}}"
+    )
+    response = client.post(
+        "/mcp", content=nested, headers={"Content-Type": "application/json"}
+    )
+    assert response.status_code == 200
+    assert response.json()["error"]["code"] == -32700
+
+
+def test_forwarded_for_spoofing_does_not_rotate_bucket(monkeypatch):
+    monkeypatch.setenv("MCP_RATE_LIMIT_PER_MINUTE", "2")
+    reset_rate_limiter()
+    for spoof in ("1.2.3.4", "5.6.7.8"):
+        response = client.post(
+            "/mcp",
+            json={"jsonrpc": "2.0", "id": 1, "method": "ping"},
+            headers={"X-Forwarded-For": spoof},
+        )
+        assert response.status_code == 200
+    limited = client.post(
+        "/mcp",
+        json={"jsonrpc": "2.0", "id": 1, "method": "ping"},
+        headers={"X-Forwarded-For": "9.9.9.9"},
+    )
+    assert limited.status_code == 429
 
 
 def test_get_is_405_and_bad_origin_403():

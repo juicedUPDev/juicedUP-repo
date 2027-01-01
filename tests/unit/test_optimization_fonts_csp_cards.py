@@ -63,8 +63,9 @@ def test_docs_and_agentic_csp_enforcing():
     with TestClient(app) as client:
         for page in ("/docs", "/redoc", "/docs/oauth2-redirect"):
             response = client.get(page)
-            if response.status_code != 200:
-                continue
+            # Docs are enabled by default; a missing route must fail
+            # here, not silently skip every CSP assertion.
+            assert response.status_code == 200, page
             assert "content-security-policy-report-only" not in response.headers
             policy = response.headers["content-security-policy"]
             nonce = re.search(r"'nonce-([^']+)'", policy).group(1)
