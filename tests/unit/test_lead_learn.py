@@ -176,8 +176,14 @@ def test_tuning_proposals_evidence_confidence_guardrails():
 
     records = []
     # Senior role: 8/10 won with, 2/10 won without -> +5 proposal.
-    records += [_rule_record("won", [("fit.senior_role", 20)]) for _ in range(8)]
-    records += [_rule_record("lost", [("fit.senior_role", 20)]) for _ in range(2)]
+    records += [
+        _rule_record("won", [("fit.senior_role", 20), ("intent.brief_submitted", 25)])
+        for _ in range(8)
+    ]
+    records += [
+        _rule_record("lost", [("fit.senior_role", 20), ("intent.brief_submitted", 25)])
+        for _ in range(2)
+    ]
     # Without-rule records still carry scoring evidence (another rule);
     # empty breakdowns are unscored and enter neither group.
     records += [_rule_record("won", [("intent.brief_submitted", 25)]) for _ in range(2)]
@@ -210,7 +216,10 @@ def test_tuning_proposals_evidence_confidence_guardrails():
 def test_tuning_proposals_need_minimum_samples():
     from backend.lead_learn import build_tuning_proposals
 
-    records = [_rule_record("won", [("fit.senior_role", 20)]) for _ in range(4)]
+    records = [
+        _rule_record("won", [("fit.senior_role", 20), ("intent.brief_submitted", 25)])
+        for _ in range(4)
+    ]
     records += [
         _rule_record("lost", [("intent.brief_submitted", 25)]) for _ in range(4)
     ]
