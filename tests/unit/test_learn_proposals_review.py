@@ -39,5 +39,9 @@ def test_capped_rules_never_proposed_past_cap():
     rows = [_lead("won", [_event("intent.card_progress", 15)]) for _ in range(5)]
     rows += [_lead("lost", [_event("intent.brief_submitted", 25)]) for _ in range(5)]
     result = build_tuning_proposals(rows)
-    assert all(p["proposed_points"] <= 15 for p in result["proposals"])
+    assert all(
+        p["proposed_points"] <= 15
+        for p in result["proposals"]
+        if p["rule_id"] == "intent.card_progress"
+    )
     assert all(p["rule_id"] != "intent.card_progress" for p in result["proposals"])

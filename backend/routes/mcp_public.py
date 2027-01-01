@@ -349,6 +349,29 @@ def _parse_payload(body: bytes):
             "Request body too large",
             http_status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
         )
+    # Bound nesting before the parser: deeply nested JSON can hit
+    # RecursionError in json.loads or downstream handling.
+    depth = 0
+    in_string = False
+    escaped = False
+    for byte in body:
+        char = chr(byte)
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+            continue
+        if char == '"':
+            in_string = True
+        elif char in "[{":
+            depth += 1
+            if depth > 100:
+                return None, _error(None, -32700, "Parse error")
+        elif char in "]}":
+            depth -= 1
     try:
         payload = json.loads(body) if body else None
     except (ValueError, UnicodeDecodeError, RecursionError):

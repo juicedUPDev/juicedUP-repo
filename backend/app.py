@@ -74,7 +74,14 @@ def _build_csp_policy(nonce: str, path: str = "", root_path: str = "") -> str:
     """
     root = root_path.rstrip("/")
     if root and path.startswith(root + "/"):
-        path = path[len(root) :]
+        # Only strip a deployment prefix: a StaticFiles mount also
+        # sets root_path (e.g. /static), and stripping that would
+        # lose the agentic prefix this policy keys on.
+        remainder = path[len(root) :]
+        if remainder in {"/docs", "/redoc", "/docs/oauth2-redirect"} or (
+            remainder.startswith("/static/agentic/")
+        ):
+            path = remainder
     if path in {"/docs", "/redoc", "/docs/oauth2-redirect"}:
         return (
             "default-src 'self'; "
