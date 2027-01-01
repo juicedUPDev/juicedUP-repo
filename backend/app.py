@@ -53,7 +53,7 @@ MAX_CSP_DIRECTIVE_BUCKETS = 64
 _CSP_VIOLATION_SUMMARY: Dict[str, int] = {}
 
 
-def _build_csp_policy(nonce: str, path: str = "") -> str:
+def _build_csp_policy(nonce: str, path: str = "", root_path: str = "") -> str:
     """Enforcing CSP, tailored per surface (no report-only exemptions).
 
     - Site pages: nonce + strict-dynamic scripts, nonced styles.
@@ -72,6 +72,9 @@ def _build_csp_policy(nonce: str, path: str = "") -> str:
       browser must be able to call it. That widening is scoped to this
       prefix only; scripts/styles/frames stay locked down.
     """
+    root = root_path.rstrip("/")
+    if root and path.startswith(root + "/"):
+        path = path[len(root) :]
     if path in {"/docs", "/redoc", "/docs/oauth2-redirect"}:
         return (
             "default-src 'self'; "
@@ -428,10 +431,11 @@ if _SHOW_DOCS:
     @app.get("/docs", include_in_schema=False)
     async def swagger_docs(request: Request) -> HTMLResponse:
         """Swagger UI with CSP nonce injected (see _build_csp_policy)."""
+        root = request.scope.get("root_path", "").rstrip("/")
         html = get_swagger_ui_html(
-            openapi_url="/openapi.json",
+            openapi_url=f"{root}/openapi.json",
             title=f"{app.title} - Swagger UI",
-            oauth2_redirect_url="/docs/oauth2-redirect",
+            oauth2_redirect_url=f"{root}/docs/oauth2-redirect",
         ).body.decode("utf-8")
         return HTMLResponse(_nonce_docs_html(html, request.state.csp_nonce))
 
@@ -443,8 +447,9 @@ if _SHOW_DOCS:
     @app.get("/redoc", include_in_schema=False)
     async def redoc_docs(request: Request) -> HTMLResponse:
         """ReDoc with CSP nonce injected (see _build_csp_policy)."""
+        root = request.scope.get("root_path", "").rstrip("/")
         html = get_redoc_html(
-            openapi_url="/openapi.json",
+            openapi_url=f"{root}/openapi.json",
             title=f"{app.title} - ReDoc",
         ).body.decode("utf-8")
         return HTMLResponse(_nonce_docs_html(html, request.state.csp_nonce))
@@ -508,7 +513,7 @@ async def apply_security_headers(request: Request, call_next):
     # and the static agentic bundle loads external scripts only.
     response.headers.setdefault(
         "Content-Security-Policy",
-        _build_csp_policy(nonce, request.url.path),
+        _build_csp_policy(nonce, request.url.path, request.scope.get("root_path", "")),
     )
 
     path = request.url.path

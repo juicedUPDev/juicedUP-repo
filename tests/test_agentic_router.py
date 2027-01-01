@@ -75,7 +75,11 @@ def test_index_wires_router_ui():
     html = INDEX.read_text()
     assert 'src="router.js"' in html
     assert 'id="route-panel"' in html
-    assert "JuiceRouter.route" in html
+    # Boot wiring was extracted for enforcing CSP (#168): the router
+    # call lives in boot.js, which index.html must reference.
+    assert 'src="boot.js"' in html
+    boot = (INDEX.parent / "boot.js").read_text()
+    assert "JuiceRouter.route" in boot
     assert "confidence" in html
 
 

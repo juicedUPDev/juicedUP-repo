@@ -298,4 +298,6 @@ verifies the canon constants in `backend/lead_scoring.py`.
    queues. No PII is included; it applies and sends nothing.
    Sheets logging itself remains not verified live (webhook HTTP
    401, no row) -- the console reports `logging_verified_live:
-   false` until a row lands.
+   false` until Juice confirms a row landed and sets
+   `SHEETS_LOGGING_VERIFIED_LIVE=true` in Render (a 2xx webhook
+   status alone does not prove a row was appended).

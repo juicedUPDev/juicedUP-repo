@@ -11,6 +11,7 @@ State of the Union. It applies nothing and sends nothing.
 
 from __future__ import annotations
 
+import os
 from collections import Counter
 from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, List, Optional
@@ -36,8 +37,14 @@ def _sheets_counts(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         "queued": statuses.get("queued", 0),
         "retryable": sum(statuses.get(s, 0) for s in SHEETS_RETRYABLE),
         # Honesty: retry/idempotency is live, logging itself is not
-        # verified live until a row lands (Apps Script 401).
-        "logging_verified_live": False,
+        # verified live until a row lands (Apps Script 401). A 2xx
+        # "sent" status does not prove a row was appended, so this
+        # is an explicit operator setting Juice turns on only after
+        # confirming a row in the sheet -- never derived from status.
+        "logging_verified_live": os.getenv("SHEETS_LOGGING_VERIFIED_LIVE", "")
+        .strip()
+        .lower()
+        in {"1", "true", "yes", "on"},
         "retry_endpoint": "/api/v1/lead-scoring/sheets-log/retry",
     }
 
