@@ -396,7 +396,7 @@
         <p class="section-sub">
           Query the canonical prompt bundle via REST or bootstrap locally with the MIT-licensed open-core CLI
           (<a href="https://github.com/hockhocking/mpl-starter" target="_blank" rel="noopener"><code>hockhocking/mpl-starter</code></a>).
-          Live Gemini 4 streaming (<code>/api/chat/stream</code>) is auth-gated via <code>CHAT_API_KEY</code> and rate-limited when <code>GEMINI_API_KEY</code> is active.
+          Live Gemini 4 (internal codename) streaming (<code>/api/chat/stream</code>) is auth-gated via <code>CHAT_API_KEY</code> and rate-limited when <code>GEMINI_API_KEY</code> is active.
         </p>
 
         <div class="quickstart-grid">
@@ -447,8 +447,8 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
           bundle manifest (sample: all {{ overview.prompt_count }} catalog prompts; method: manifest quality_score field,
           averaged). It is not an independent benchmark result. Independent eval results from the 30-case JuiceBot
           eval suite (12 happy path / 9 edge / 9 adversarial, safety as a hard gate) are
-          <strong>[Pending Update]</strong> — the suite is designed, results publish here once run.
-          Last catalog verification date: <strong>[Pending Update]</strong>.
+          <strong>not yet published</strong> — the suite is designed, and results will publish here once run. This 30-case JuiceBot suite is separate from the inference-router eval reported in the case study below, so the two results are not interchangeable.
+          Verify the live catalog bundle any time at <a href="/health">/health</a>.
         </p>
       </div>
     </section>
@@ -470,13 +470,12 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
             <p class="section-sub">JuiceBot runs on the OMEGA Master Prompt Library (91 verified canon prompts) with
             human-in-the-loop gates: WIP cap of 3, approval required before external broadcasts, capital moves, or
             production deploys. A 30-case eval suite tied to real HustleHack cards guards releases;
-            results <strong>[Pending Update]</strong>.</p>
+            results are <strong>not yet published</strong>.</p>
           </div>
           <div class="code-card">
             <div class="code-card-head"><span class="code-card-title">This API</span></div>
             <p class="section-sub">Versioned FastAPI service with SHA-256 bundle verification, governed variables,
-            streaming chat, consultation intake, and CI-gated releases. User metrics and testimonials:
-            <strong>[Pending Update]</strong>.</p>
+            streaming chat, consultation intake, and CI-gated releases. No user metrics or client testimonials are claimed here.</p>
           </div>
         </div>
       </div>
@@ -485,7 +484,7 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
     <section id="case-study" class="consult-section" aria-labelledby="case-study-heading">
       <div class="container">
         <h2 id="case-study-heading" class="section-heading">Case Study: JuiceBot2 — ejesse.com, Agentified</h2>
-        <p class="section-sub"><strong>Own-site proof, honestly labeled.</strong> This is not a client testimonial and no client metrics are claimed. It is the same build pattern offered below, running live on this site so you can inspect it before you buy it. Client testimonial: <strong>[Pending Update]</strong>.</p>
+        <p class="section-sub"><strong>Own-site proof, honestly labeled.</strong> This is not a client testimonial and no client metrics are claimed. It is the same build pattern offered below, running live on this site so you can inspect it before you buy it. </p>
         <div class="quickstart-grid">
           <div class="code-card">
             <div class="code-card-head"><span class="code-card-title">The Problem</span></div>
@@ -497,10 +496,10 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
           </div>
           <div class="code-card">
             <div class="code-card-head"><span class="code-card-title">Proof, Not Promises</span></div>
-            <p class="section-sub">Open Agentic Web MVP Profile 0.3 conformance, local Stage-1 mirror: <strong>19 pass / 0 fail</strong> (official checker pending deployed-URL verification: [Pending Update]). Inference eval: <strong>30/30 top-1, adversarial 9/9, gate RELEASE</strong>. Live site health, prompt count, and pricing are verifiable at <a href="/health">/health</a> and <a href="/agentic">/agentic</a> — check them, do not take our word for it.</p>
+            <p class="section-sub">Open Agentic Web MVP Profile 0.3 conformance, local Stage-1 mirror: <strong>19 pass / 0 fail</strong> (official checker verification of the deployed URL is not yet published). Separate inference-router eval — a different suite from the 30-case JuiceBot eval above: <strong>30/30 top-1, adversarial 9/9, gate RELEASE</strong>. Live site health, prompt count, and pricing are verifiable at <a href="/health">/health</a> and <a href="/agentic">/agentic</a> — check them, do not take our word for it.</p>
           </div>
         </div>
-        <p class="consult-note"><strong>Want this pattern on your site?</strong> Consult $250/hr · Audit / Architecture Sprint $2,500 fixed · Build Sprint from $5,000 · Retainer $12,500/mo. <a href="#consult">Book below</a> or email <a href="mailto:jesse@ejesse.com?subject=Case%20study%20%E2%80%94%20agentify%20my%20site">jesse@ejesse.com</a>. Response time: [Pending Update].</p>
+        <p class="consult-note"><strong>Want this pattern on your site?</strong> Consult $250/hr · Audit / Architecture Sprint $2,500 fixed · Build Sprint from $5,000 · Retainer $12,500/mo. <a href="#consult">Book below</a> or email <a href="mailto:jesse@ejesse.com?subject=Case%20study%20%E2%80%94%20agentify%20my%20site">jesse@ejesse.com</a>. No response-time commitment is published.</p>
       </div>
     </section>
 
@@ -510,7 +509,7 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
           <div>
             <h2 class="section-heading">Request an AI Architecture Consultation</h2>
             <p class="section-sub">
-              Need deterministic prompt pipelines, Gemini 4 / Antigravity SDK governance, or private 389-prompt SST deployment for your team?
+              Need deterministic prompt pipelines, Gemini 4 (internal codename) / Antigravity SDK governance, or private 389-prompt SST deployment for your team?
               Submit a brief below to test the live <code>POST /api/v1/consultations</code> intake router and receive an immediate lead-scored recommendation.
             </p>
             <p class="consult-note">
@@ -547,7 +546,7 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
             </div>
             <p class="consult-note">
               <strong>Booking:</strong> email <a href="mailto:jesse@ejesse.com">jesse@ejesse.com</a> with the tier above.
-              <strong>Response time:</strong> [Pending Update].
+              <strong>Response time:</strong> no commitment is published; the intake form returns an immediate lead-scored recommendation.
             </p>
           </div>
 
@@ -682,7 +681,7 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
               <span class="method method-post">POST</span>
               <span class="endpoint-path">/api/chat/stream</span>
             </div>
-            <p class="endpoint-desc">Auth-gated, rate-limited Gemini 4 SSE streaming (<code>google-genai</code>) with strict model allowlist and context cache (<code>/api/chat/cache</code>).</p>
+            <p class="endpoint-desc">Auth-gated, rate-limited Gemini 4 (internal codename) SSE streaming (<code>google-genai</code>) with strict model allowlist and context cache (<code>/api/chat/cache</code>).</p>
           </article>
 
           <article class="endpoint-card">
@@ -730,7 +729,7 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <span>&copy; 2026 ejesse.com · Built by Jesse Campbell · Release v{{ release.version }} (MIT License)</span>
+      <span>&copy; 2027 ejesse.com · Built by Jesse Campbell · Release v{{ release.version }} (MIT License)</span>
       <div class="footer-links">
         <a href="/cards">HustleHack 138-Card Database</a>
         <a href="/periodic-table-ai">AI Periodic Table (03.GENAI / BIB-710.PT72)</a>
