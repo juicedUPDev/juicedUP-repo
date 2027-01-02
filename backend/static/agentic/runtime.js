@@ -4,7 +4,7 @@
 // OpenAI-compatible router (BYOK), dispatches grounded website_* actions,
 // delegates to internal agents, confirms irreversible actions in the browser,
 // and sends the visitor key only to the chosen router. No peer contact:
-// peer_policy is closed in this prototype ([Pending Update] peer demo).
+// peer_policy is closed in this prototype (peer demo not yet enabled).
 (function () {
   "use strict";
   var MAX_STEPS = 12;
@@ -29,7 +29,7 @@
     if (!front.instructions) fail("Front agent has no instructions.");
     network.tools.forEach(function (t) {
       (t.tools || []).forEach(function (ref) {
-        if (typeof ref !== "string") fail("Unsupported tool reference in " + t.name + " (MCP descriptors are [Pending Update]).");
+        if (typeof ref !== "string") fail("Unsupported tool reference in " + t.name + " (MCP descriptors are not yet enabled).");
         if (/^https?:\/\//.test(ref)) fail("Peer/MCP URL not allowed while peer_policy is closed: " + ref);
         if (!names[ref]) fail("Missing tool reference " + ref + " from " + t.name + ".");
       });
