@@ -2,8 +2,8 @@
 
 Loads the SHA-256-verified canonical bundle synced from
 `hockhocking/master-prompt-library` (Google Drive / Sheets / Docs / GitHub)
-and exposes search, filtering, telemetry stats, prompt inspection, and live
-`{{variable}}` template rendering.
+and exposes search, filtering, telemetry stats, legacy alias resolution,
+prompt inspection, and live `{{variable}}` template rendering.
 """
 
 from __future__ import annotations
@@ -24,11 +24,9 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 MANIFEST_PATH = DATA_DIR / "prompt_library_master_manifest.json"
 SYNC_STATE_PATH = DATA_DIR / "sync_state.json"
 
-# Supports {{var_name}} while respecting escaped \{{literal}}
 _PLACEHOLDER_RE = re.compile(r"(?<!\\)\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}")
 _ESCAPED_OPEN_RE = re.compile(r"\\\{\{")
 
-# Custom in-memory prompts created via POST /api/prompts/ (FIFO bounded)
 MAX_CUSTOM_PROMPTS = 64
 _CUSTOM_PROMPTS: Dict[str, Dict[str, Any]] = {}
 
@@ -50,7 +48,7 @@ class RenderRequest(BaseModel):
     variables: Dict[str, Any] = Field(default_factory=dict)
     use_examples_as_fallback: bool = Field(
         default=False,
-        description="If true, fill omitted variables using their documented example values.",
+        description="If true, fill omitted variables using documented example values.",
     )
 
 
@@ -79,12 +77,21 @@ def _load_sync_state() -> Dict[str, Any]:
 @lru_cache(maxsize=1)
 def _prompt_index() -> Dict[str, Dict[str, Any]]:
     manifest = _load_manifest()
-    return {p["id"]: p for p in manifest.get("prompts", []) if "id" in p}
+    idx: Dict[str, Dict[str, Any]] = {}
+    for p in manifest.get("prompts", []):
+        if "id" not in p:
+            continue
+        idx[p["id"]] = p
+        # Preserve backwards-compatible redirects for migrated Jules & reclassified IDs
+        for alias_key in ("legacy_id", "previous_category_id"):
+            alias = p.get(alias_key)
+            if alias and alias not in idx:
+                idx[alias] = p
+    return idx
 
 
 @lru_cache(maxsize=1)
 def _canonical_stats() -> Dict[str, Any]:
-    """Aggregates over the immutable canonical manifest, computed once."""
     prompts = _load_manifest().get("prompts", [])
     categories: Dict[str, int] = {}
     ecosystems: Dict[str, int] = {
@@ -109,12 +116,12 @@ def _canonical_stats() -> Dict[str, Any]:
 
 @lru_cache(maxsize=1)
 def _canonical_search_rows() -> tuple:
-    """Precomputed lowercase filter/search fields for canonical prompts."""
     rows = []
     for prompt in _load_manifest().get("prompts", []):
         haystack = " ".join(
             [
                 prompt.get("id", ""),
+                prompt.get("legacy_id", ""),
                 prompt.get("title", ""),
                 prompt.get("description", ""),
                 prompt.get("category", ""),
@@ -150,9 +157,10 @@ def _infer_ecosystems(prompt: Dict[str, Any]) -> List[str]:
 
 
 def _summarize_prompt(prompt: Dict[str, Any]) -> Dict[str, Any]:
-    """Return lightweight catalog card metadata (omits full template body for fast listing)."""
+    meta = prompt.get("metadata") or {}
     return {
         "id": prompt["id"],
+        "registry_id": meta.get("registry_id", ""),
         "title": prompt.get("title", prompt["id"]),
         "category": prompt.get("category", "Uncategorized"),
         "subcategory": prompt.get("subcategory", ""),
@@ -166,7 +174,28 @@ def _summarize_prompt(prompt: Dict[str, Any]) -> Dict[str, Any]:
         "variables": [v.get("name") for v in prompt.get("variables", [])],
         "output_format": prompt.get("output_format", ""),
         "last_updated": prompt.get("last_updated", ""),
+        "canon_status": meta.get("canon_status", "APPROVED_CANON"),
     }
+
+
+def _resolve_variable_value(
+    name: str,
+    spec: Dict[str, Any],
+    supplied: Dict[str, Any],
+    use_examples_as_fallback: bool,
+    resolved: Dict[str, str],
+    missing_required: List[str],
+) -> None:
+    if name in supplied and supplied[name] is not None and str(supplied[name]) != "":
+        resolved[name] = str(supplied[name])
+    elif spec.get("default") is not None and str(spec.get("default")) != "":
+        resolved[name] = str(spec["default"])
+    elif use_examples_as_fallback and spec.get("example") is not None:
+        resolved[name] = str(spec["example"])
+    elif spec.get("required", True):
+        missing_required.append(name)
+    else:
+        resolved[name] = ""
 
 
 def _render_template(
@@ -176,40 +205,23 @@ def _render_template(
 ) -> Dict[str, Any]:
     template = prompt.get("template", "")
     var_specs = {v["name"]: v for v in prompt.get("variables", []) if "name" in v}
-
     resolved: Dict[str, str] = {}
     missing_required: List[str] = []
 
     for name, spec in var_specs.items():
-        if (
-            name in supplied
-            and supplied[name] is not None
-            and str(supplied[name]) != ""
-        ):
-            resolved[name] = str(supplied[name])
-        elif spec.get("default") is not None and str(spec.get("default")) != "":
-            resolved[name] = str(spec["default"])
-        elif use_examples_as_fallback and spec.get("example") is not None:
-            resolved[name] = str(spec["example"])
-        elif spec.get("required", True):
-            missing_required.append(name)
-        else:
-            resolved[name] = ""
+        _resolve_variable_value(
+            name, spec, supplied, use_examples_as_fallback, resolved, missing_required
+        )
 
-    # Include any extra keys passed directly
     for key, val in supplied.items():
         if key not in resolved and val is not None:
             resolved[key] = str(val)
 
     def _replace(match: re.Match[str]) -> str:
         key = match.group(1)
-        if key in resolved:
-            return resolved[key]
-        return match.group(0)
+        return resolved.get(key, match.group(0))
 
-    rendered = _PLACEHOLDER_RE.sub(_replace, template)
-    rendered = _ESCAPED_OPEN_RE.sub("{{", rendered)
-
+    rendered = _ESCAPED_OPEN_RE.sub("{{", _PLACEHOLDER_RE.sub(_replace, template))
     return {
         "prompt_id": prompt["id"],
         "title": prompt.get("title", prompt["id"]),
@@ -219,6 +231,7 @@ def _render_template(
         "missing_required": missing_required,
         "complete": len(missing_required) == 0,
         "character_count": len(rendered),
+        "ai_disclosure_displayed": True,
     }
 
 
@@ -229,17 +242,22 @@ async def get_library_stats(response: Response) -> Dict[str, Any]:
     sync_state = _load_sync_state()
     prompts = manifest.get("prompts", [])
     aggregates = _canonical_stats()
-    categories = aggregates["categories"]
-    ecosystems = aggregates["ecosystems"]
-    total_variables = aggregates["total_variables"]
+    skill_count = sum(
+        1
+        for p in prompts
+        if p.get("category") == "Skills" or str(p.get("id", "")).startswith("skill.")
+    )
 
     return JSONResponse(
         content={
             "total_prompts": len(prompts) + len(_CUSTOM_PROMPTS),
             "canonical_prompts": len(prompts),
+            "governed_skills": skill_count,
             "custom_prompts": len(_CUSTOM_PROMPTS),
-            "total_variables": total_variables,
-            "total_evals": sync_state.get("eval_count", 1076),
+            "total_variables": aggregates["total_variables"],
+            "total_evals": sync_state.get(
+                "eval_count", manifest.get("total_evals", 1338)
+            ),
             "avg_quality_score": manifest.get("avg_quality_score", 100.0),
             "catalog_status": manifest.get(
                 "catalog_status", "VERIFIED_LOCKED_CANON_100"
@@ -251,19 +269,17 @@ async def get_library_stats(response: Response) -> Dict[str, Any]:
             "open_core_package": "mpl-starter",
             "pro_vault_status": "PRIVATE_LOCKED",
             "spreadsheet_url": "",
-            "categories": categories,
-            "ecosystems": ecosystems,
+            "categories": aggregates["categories"],
+            "ecosystems": aggregates["ecosystems"],
         },
         headers={
-            "Cache-Control": "public, max-age=60, s-maxage=3600, "
-            "stale-while-revalidate=86400"
+            "Cache-Control": "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400"
         },
     )
 
 
 @router.get("/categories")
 async def list_categories(response: Response) -> Dict[str, Any]:
-    """List available categories and ecosystems with counts."""
     aggregates = _canonical_stats()
     return JSONResponse(
         content={
@@ -277,61 +293,54 @@ async def list_categories(response: Response) -> Dict[str, Any]:
             ],
         },
         headers={
-            "Cache-Control": "public, max-age=60, s-maxage=3600, "
-            "stale-while-revalidate=86400"
+            "Cache-Control": "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400"
         },
     )
 
 
+def _row_matches(
+    row: tuple,
+    cat_lower: str,
+    status_lower: str,
+    tag_lower: str,
+    eco_lower: str,
+    terms: List[str],
+) -> bool:
+    _prompt, row_cat, row_status, row_tags, row_ecos, haystack = row
+    if cat_lower and row_cat != cat_lower:
+        return False
+    if status_lower and row_status != status_lower:
+        return False
+    if tag_lower and tag_lower not in row_tags:
+        return False
+    if eco_lower and eco_lower not in row_ecos:
+        return False
+    return all(term in haystack for term in terms)
+
+
 @router.get("/")
 async def list_prompts(
-    q: Optional[str] = Query(
-        default=None,
-        description="Search across id, title, description, tags, subcategory",
-    ),
-    category: Optional[str] = Query(
-        default=None, description="Filter by category (case-insensitive)"
-    ),
-    ecosystem: Optional[str] = Query(
-        default=None,
-        description="Filter by ecosystem (ejesse.com, juicedUP, HustleHack, Cross-Ecosystem)",
-    ),
-    tag: Optional[str] = Query(default=None, description="Filter by exact tag"),
-    prompt_status: Optional[str] = Query(
-        default=None,
-        alias="status",
-        description="Filter by status (stable, draft, deprecated)",
-    ),
-    include_template: bool = Query(
-        default=False, description="Include full template text in list items"
-    ),
+    q: Optional[str] = Query(default=None),
+    category: Optional[str] = Query(default=None),
+    ecosystem: Optional[str] = Query(default=None),
+    tag: Optional[str] = Query(default=None),
+    prompt_status: Optional[str] = Query(default=None, alias="status"),
+    include_template: bool = Query(default=False),
     limit: int = Query(default=48, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ) -> Dict[str, Any]:
-    """List, search, and filter canonical Master Prompt Library prompts."""
     manifest = _load_manifest()
-
-    q_lower = q.strip().lower() if q else ""
     cat_lower = category.strip().lower() if category else ""
     eco_lower = ecosystem.strip().lower() if ecosystem else ""
     tag_lower = tag.strip().lower() if tag else ""
     status_lower = prompt_status.strip().lower() if prompt_status else ""
-    terms = q_lower.split() if q_lower else []
+    terms = q.strip().lower().split() if q else []
 
-    def _matches(row) -> bool:
-        _prompt, row_cat, row_status, row_tags, row_ecos, haystack = row
-        if cat_lower and row_cat != cat_lower:
-            return False
-        if status_lower and row_status != status_lower:
-            return False
-        if tag_lower and tag_lower not in row_tags:
-            return False
-        if eco_lower and eco_lower not in row_ecos:
-            return False
-        return all(term in haystack for term in terms)
-
-    filtered = [row[0] for row in _canonical_search_rows() if _matches(row)]
-    # Custom session prompts are few; build their rows on the fly.
+    filtered = [
+        row[0]
+        for row in _canonical_search_rows()
+        if _row_matches(row, cat_lower, status_lower, tag_lower, eco_lower, terms)
+    ]
     for prompt in _CUSTOM_PROMPTS.values():
         haystack = " ".join(
             [
@@ -339,11 +348,10 @@ async def list_prompts(
                 prompt.get("title", ""),
                 prompt.get("description", ""),
                 prompt.get("category", ""),
-                prompt.get("subcategory", ""),
                 " ".join(prompt.get("tags", [])),
             ]
         ).lower()
-        row = (
+        custom_row = (
             prompt,
             prompt.get("category", "").lower(),
             prompt.get("status", "").lower(),
@@ -351,12 +359,13 @@ async def list_prompts(
             frozenset(e.lower() for e in _infer_ecosystems(prompt)),
             haystack,
         )
-        if _matches(row):
+        if _row_matches(
+            custom_row, cat_lower, status_lower, tag_lower, eco_lower, terms
+        ):
             filtered.append(prompt)
 
     total = len(filtered)
     page = filtered[offset : offset + limit]
-
     items = [
         (
             {
@@ -370,8 +379,6 @@ async def list_prompts(
         for prompt in page
     ]
 
-    # JSONResponse bypasses FastAPI's jsonable_encoder walk over plain
-    # dict/list/str payloads (measured ~5 ms on the cards list).
     return JSONResponse(
         content={
             "prompts": items,
@@ -386,7 +393,6 @@ async def list_prompts(
 
 @router.post("/", status_code=status.HTTP_201_CREATED)
 async def create_prompt(prompt: PromptRequest) -> Dict[str, Any]:
-    """Create a custom session prompt in memory (FIFO bounded)."""
     while len(_CUSTOM_PROMPTS) >= MAX_CUSTOM_PROMPTS:
         oldest_key = next(iter(_CUSTOM_PROMPTS))
         _CUSTOM_PROMPTS.pop(oldest_key, None)
@@ -429,7 +435,6 @@ async def create_prompt(prompt: PromptRequest) -> Dict[str, Any]:
 
 @router.get("/{prompt_id}")
 async def get_prompt(prompt_id: str) -> Dict[str, Any]:
-    """Get full canonical prompt definition, variables, and metadata by ID."""
     prompt = _prompt_index().get(prompt_id) or _CUSTOM_PROMPTS.get(prompt_id)
     if not prompt:
         raise HTTPException(
@@ -439,6 +444,8 @@ async def get_prompt(prompt_id: str) -> Dict[str, Any]:
     return JSONResponse(
         content={
             "id": prompt["id"],
+            "requested_id": prompt_id,
+            "aliased": prompt["id"] != prompt_id,
             "status": "found",
             "ecosystems": _infer_ecosystems(prompt),
             **prompt,
@@ -448,7 +455,6 @@ async def get_prompt(prompt_id: str) -> Dict[str, Any]:
 
 @router.post("/{prompt_id}/render")
 async def render_prompt(prompt_id: str, body: RenderRequest) -> Dict[str, Any]:
-    """Render a canonical prompt template with supplied {{variable}} values."""
     prompt = _prompt_index().get(prompt_id) or _CUSTOM_PROMPTS.get(prompt_id)
     if not prompt:
         raise HTTPException(

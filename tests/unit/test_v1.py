@@ -45,7 +45,7 @@ def test_health_and_favicon_endpoints():
     assert body["version"] == "2.4.0"
     assert body["release_tag"] == "v2.4.0-governed-systems"
     assert body["last_known_good_tag"] == "last-known-good"
-    assert body["prompt_count"] == 389
+    assert body["prompt_count"] == 446
 
     fav = client.get("/favicon.ico")
     assert fav.status_code == 200

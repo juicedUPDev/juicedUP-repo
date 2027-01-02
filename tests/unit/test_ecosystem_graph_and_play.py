@@ -22,6 +22,19 @@ class TestEcosystemGraphAndPlay(unittest.TestCase):
 
         payload = json.loads(resp.body.decode("utf-8"))
         self.assertEqual(payload["@type"], "DataCatalog")
+        self.assertTrue(payload["governance"]["eu_ai_act_article_50"])
+        self.assertEqual(payload["governance"]["human_oversight"], "TIER_1_HITL")
+
+        nodes_by_id = {n["@id"]: n for n in payload["@graph"]}
+        self.assertEqual(nodes_by_id["urn:ecosystem:mpl-catalog"]["size"], 446)
+        self.assertEqual(
+            nodes_by_id["urn:ecosystem:mpl-catalog"]["governedSkillsCount"], 51
+        )
+        self.assertEqual(nodes_by_id["urn:ecosystem:hustlehack-138"]["size"], 138)
+        self.assertEqual(nodes_by_id["urn:ecosystem:aipt-17"]["size"], 17)
+        self.assertEqual(
+            nodes_by_id["urn:ecosystem:dag-blueprints"]["numberOfItems"], 8
+        )
         self.assertEqual(payload["governance"]["sst_prompt_count"], 389)
         self.assertEqual(payload["governance"]["human_oversight"], "TIER_1_HITL")
 

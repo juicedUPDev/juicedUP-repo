@@ -1,12 +1,11 @@
 {
-  "spreadsheet_id": "1Zi28iwPxxbpyb2XHrcUDhlnZ0l9BXus9ThGxwVK9usY",
-  "spreadsheet_url": "https://docs.google.com/spreadsheets/d/1Zi28iwPxxbpyb2XHrcUDhlnZ0l9BXus9ThGxwVK9usY/edit",
-  "drive_folder_id": "1d14bTQXAdSNOFgMyEsPsVhh2r9yrZq0X",
-  "master_index_doc_id": "1xcdwmDXARIjG_pVpfYpMrfnZjojKfS_xn71B2321byM",
-  "last_synced_at": "2026-12-22T11:57:01Z",
-  "sheet_digest_sha256": "9f2e9242e48dea834e275acba4d017493a768963f6a098fff41a9fe8f26b9ca5",
-  "prompt_count": 389,
-  "variable_count": 1339,
-  "eval_count": 1076,
-  "skill_count": 13
+  "version": "2026.12.28-DAG-RAG-SKILL-SYNC",
+  "last_synced_at": "2026-12-28T06:40:00Z",
+  "prompt_count": 446,
+  "skill_count": 51,
+  "variable_count": 1518,
+  "eval_count": 1338,
+  "avg_quality_score": 100.0,
+  "bundle_sha256": "1e7c8a15c1f02350b3de47aea24f82b41a742f1d97823458aaf73e18b5420d86",
+  "bundle_sha256_ascii": "c9f171f8a2e5770a448809e9be7f8d1dbcc48e6da06f311b75a6e6e86a44f7a1"
 }
