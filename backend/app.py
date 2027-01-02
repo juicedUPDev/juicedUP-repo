@@ -1250,9 +1250,9 @@ except ImportError as e:
 
 try:
     try:
-        from backend.routes.aipt_architect import router as aipt_architect_router
+        from backend.routes.aipt_architect import aipt_router as aipt_architect_router
     except ImportError:
-        from routes.aipt_architect import router as aipt_architect_router
+        from routes.aipt_architect import aipt_router as aipt_architect_router
     if aipt_architect_router is not None:
         app.include_router(aipt_architect_router)
 except ImportError as e:
@@ -1260,12 +1260,6 @@ except ImportError as e:
 
 try:
     try:
-        from backend.routes.ecosystem_graph import router as ecosystem_graph_router
-    except ImportError:
-        from routes.ecosystem_graph import router as ecosystem_graph_router
-    app.include_router(ecosystem_graph_router)
-except ImportError as e:
-    print(f"Warning: Could not import ecosystem_graph router: {e}")
         from backend.routes.ecosystem_graph import router as ecosystem_graph_router
     except ImportError:
         from routes.ecosystem_graph import router as ecosystem_graph_router

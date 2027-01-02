@@ -19,11 +19,10 @@ Bridges:
 from __future__ import annotations
 
 import hashlib
-import json
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, Optional, Sequence
 
 try:
     from backend.aipt_paradigm_architect import (
@@ -35,7 +34,6 @@ try:
     )
     from backend.lead_scoring import (
         ENTERPRISE_THRESHOLD,
-        MULTIPLIER_GATE,
         WARM_THRESHOLD,
         LeadSignals,
         score_lead,
@@ -50,7 +48,6 @@ except ImportError:
     )
     from lead_scoring import (  # type: ignore[no-redef]
         ENTERPRISE_THRESHOLD,
-        MULTIPLIER_GATE,
         WARM_THRESHOLD,
         LeadSignals,
         score_lead,

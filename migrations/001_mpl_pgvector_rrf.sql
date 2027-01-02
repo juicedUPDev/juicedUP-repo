@@ -2,7 +2,45 @@
 -- ejesse.com Master Prompt Library — Hybrid pgvector(768) + tsvector RRF Schema
 -- Specification: coding.gem-vec-001 (03.PROMPT-SYS-143) & ISO-ENG-PROMPT-001
 -- Target: Neon PostgreSQL 16+ (DATABASE_URL)
+--
+-- STATUS: Planned / NOT RUN. There is no migration runner in this repo and
+-- pgvector availability on the production Neon project is unverified.
+-- Do not apply this file until an operator has confirmed, on the target
+-- database, that the `vector` extension is available:
+--     SELECT name, default_version FROM pg_available_extensions
+--      WHERE name = 'vector';
+-- and has taken a backup / Neon branch snapshot.
+--
+-- GUARD: the whole migration runs in one transaction and fails loudly
+-- (rolling everything back) if the extension is unavailable, instead of
+-- half-applying tables/indexes. CREATE EXTENSION inside a transaction is
+-- allowed in PostgreSQL; if the target forbids it, install the extension
+-- separately as an operator step first, then re-run this file.
+--
+-- ROLLBACK (manual, operator-run, destructive — back up first):
+--     BEGIN;
+--     DROP FUNCTION IF EXISTS mpl_hybrid_rrf_search(vector, text, text, integer);
+--     DROP TABLE IF EXISTS mpl_dag_runs;
+--     DROP TABLE IF EXISTS mpl_vault_chunks;
+--     -- Only if nothing else uses it: DROP EXTENSION IF EXISTS vector;
+--     COMMIT;
 -- =============================================================================
+
+BEGIN;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_available_extensions WHERE name = 'vector'
+    ) THEN
+        RAISE EXCEPTION
+            'pgvector extension (vector) is not available on this database; '
+            'migration 001 aborted, nothing applied. Verify Neon pgvector '
+            'availability before retrying.';
+    END IF;
+END
+$$;
+
 
 CREATE EXTENSION IF NOT EXISTS vector;
 
@@ -149,3 +187,5 @@ BEGIN
     LIMIT v_capped_k;
 END;
 $$;
+
+COMMIT;

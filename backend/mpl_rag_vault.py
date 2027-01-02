@@ -145,66 +145,87 @@ def scrub_zemt1(text: str) -> Tuple[str, int]:
     return _ZEMT1_RE.subn("[ZEMT-1-REDACTED]", text)
 
 
-def _split_structural_blocks(markdown_text: str) -> List[Tuple[str, str]]:
-    """Split Markdown/XML/SKILL.md into atomic blocks without breaking fences or tables."""
-    blocks: List[Tuple[str, str]] = []
-    current_heading = "Overview"
-    buf: List[str] = []
-    in_fence = False
-    in_xml = False
+def _starts_xml_block(stripped: str) -> bool:
+    return stripped.startswith("<untrusted_input_boundary") or stripped.startswith(
+        "<self_check"
+    )
 
-    def _flush() -> None:
-        if buf:
-            joined = "\n".join(buf).strip()
-            if joined:
-                blocks.append((current_heading, joined))
-            buf.clear()
 
-    for line in markdown_text.splitlines():
+def _ends_xml_block(stripped: str) -> bool:
+    return stripped.startswith("</untrusted_input_boundary") or stripped.startswith(
+        "</self_check"
+    )
+
+
+def _is_blank_flush(stripped: str, buf: List[str]) -> bool:
+    return stripped == "" and bool(buf) and not buf[-1].strip().startswith("|")
+
+
+def _flush_block(blocks: List[Tuple[str, str]], heading: str, buf: List[str]) -> None:
+    if buf:
+        joined = "\n".join(buf).strip()
+        if joined:
+            blocks.append((heading, joined))
+        buf.clear()
+
+
+class _BlockSplitter:
+    """Stateful line splitter; see _split_structural_blocks."""
+
+    def __init__(self) -> None:
+        self.blocks: List[Tuple[str, str]] = []
+        self.current_heading = "Overview"
+        self.buf: List[str] = []
+        self.in_fence = False
+        self.in_xml = False
+
+    def _flush(self) -> None:
+        _flush_block(self.blocks, self.current_heading, self.buf)
+
+    def feed(self, line: str) -> None:
         stripped = line.strip()
         if stripped.startswith("```"):
-            in_fence = not in_fence
-            buf.append(line)
-            if not in_fence:
-                _flush()
-            continue
-
-        if in_fence:
-            buf.append(line)
-            continue
-
-        if stripped.startswith("<untrusted_input_boundary") or stripped.startswith(
-            "<self_check"
-        ):
-            _flush()
-            in_xml = True
-            buf.append(line)
-            continue
-
-        if in_xml:
-            buf.append(line)
-            if stripped.startswith("</untrusted_input_boundary") or stripped.startswith(
-                "</self_check"
-            ):
-                in_xml = False
-                _flush()
-            continue
-
+            self.in_fence = not self.in_fence
+            self.buf.append(line)
+            if not self.in_fence:
+                self._flush()
+            return
+        if self.in_fence:
+            self.buf.append(line)
+            return
+        if _starts_xml_block(stripped):
+            self._flush()
+            self.in_xml = True
+            self.buf.append(line)
+            return
+        if self.in_xml:
+            self.buf.append(line)
+            if _ends_xml_block(stripped):
+                self.in_xml = False
+                self._flush()
+            return
         heading_match = _HEADING_RE.match(stripped)
         if heading_match:
-            _flush()
-            current_heading = heading_match.group(2).strip()
-            buf.append(line)
-            continue
+            self._flush()
+            self.current_heading = heading_match.group(2).strip()
+            self.buf.append(line)
+            return
+        if _is_blank_flush(stripped, self.buf):
+            self._flush()
+            return
+        self.buf.append(line)
 
-        if stripped == "" and buf and not buf[-1].strip().startswith("|"):
-            _flush()
-            continue
+    def finish(self) -> List[Tuple[str, str]]:
+        self._flush()
+        return self.blocks
 
-        buf.append(line)
 
-    _flush()
-    return blocks
+def _split_structural_blocks(markdown_text: str) -> List[Tuple[str, str]]:
+    """Split Markdown/XML/SKILL.md into atomic blocks without breaking fences or tables."""
+    splitter = _BlockSplitter()
+    for line in markdown_text.splitlines():
+        splitter.feed(line)
+    return splitter.finish()
 
 
 def chunk_prompt_entry(prompt: Dict[str, Any]) -> List[VaultChunk]:

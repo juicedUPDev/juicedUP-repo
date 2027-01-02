@@ -645,6 +645,111 @@ def _heal_dag_steps(
     return healed, injected, seam_warnings
 
 
+def _validate_compile_inputs(
+    clean_steps: List[str],
+    mutation_scope: str,
+    trinity_mosaic: Tuple[int, int, int],
+) -> Tuple[List[str], bool, List[str]]:
+    errors: List[str] = []
+    if not clean_steps:
+        errors.append("DAG contains zero skill steps.")
+    if mutation_scope not in MUTATION_SCOPES:
+        errors.append(f"Invalid mutation_scope '{mutation_scope}'.")
+    c_val, a_val, p_val = trinity_mosaic
+    mosaic_ok = all(1 <= x <= 10 for x in (c_val, a_val, p_val)) and (
+        c_val + a_val + p_val <= 24
+    )
+    if not mosaic_ok:
+        errors.append(
+            f"Trinity Mosaic {trinity_mosaic} violates 1<=C,A,P<=10 or C+A+P<=24 (canon:quarantine-alert)."
+        )
+    missing = [step for step in clean_steps if step not in GOVERNED_DAG_NODES]
+    if missing:
+        errors.append(f"Unknown skill IDs not in governed registry: {missing}")
+    return errors, mosaic_ok, missing
+
+
+def _seam_warnings(clean_steps: List[str]) -> List[str]:
+    warnings: List[str] = []
+    for i in range(1, len(clean_steps)):
+        u, v = clean_steps[i - 1], clean_steps[i]
+        if u in GOVERNED_DAG_NODES and v in GOVERNED_DAG_NODES:
+            if not (
+                set(GOVERNED_DAG_NODES[u]["emits"])
+                & set(GOVERNED_DAG_NODES[v]["accepts"])
+            ):
+                warnings.append(f"Contract seam warning: {u} -> {v}.")
+    return warnings
+
+
+def _group_waves(
+    ordered_nodes: List[str],
+) -> Tuple[Dict[int, Dict[str, List[str]]], List[str]]:
+    waves: Dict[int, Dict[str, List[str]]] = {
+        w: {"active": [], "waitlist_next_sprint": []} for w in range(1, 6)
+    }
+    warnings: List[str] = []
+    for nid in ordered_nodes:
+        w_num = GOVERNED_DAG_NODES.get(nid, {}).get("wave", 3)
+        if len(waves[w_num]["active"]) < MAX_WIP_PER_WAVE:
+            waves[w_num]["active"].append(nid)
+        else:
+            waves[w_num]["waitlist_next_sprint"].append(nid)
+            warnings.append(
+                f"Wave {w_num} exceeds WIP <= {MAX_WIP_PER_WAVE}; queued '{nid}' to WAITLIST_NEXT_SPRINT."
+            )
+    return waves, warnings
+
+
+def _hitl_check(
+    clean_steps: List[str], mutation_scope: str
+) -> Tuple[List[str], Any, bool, bool, bool]:
+    families = {
+        GOVERNED_DAG_NODES[step]["aipt_family"]
+        for step in clean_steps
+        if step in GOVERNED_DAG_NODES
+    }
+    requires_hitl = mutation_scope in {"external_write", "deploy"}
+    has_hitl_gate = any(step in HITL_GATE_SKILLS for step in clean_steps)
+    ga01_blocked = bool(families & {"AG", "MA"}) and requires_hitl and not has_hitl_gate
+    errors: List[str] = []
+    if ga01_blocked:
+        errors.append(
+            "GA-01 BLOCK: AG/MA external pipeline lacks GR/HITL gate (iso42001-safety-sentinel)."
+        )
+    elif requires_hitl and not has_hitl_gate:
+        errors.append(
+            f"Mutation scope '{mutation_scope}' requires Tier 1 HITL gate skill (iso42001-safety-sentinel)."
+        )
+    return errors, families, requires_hitl, has_hitl_gate, ga01_blocked
+
+
+def _pregel_budget(
+    clean_steps: List[str], hops_per_step: int, auto_heal: bool
+) -> Tuple[int, int, bool, List[List[str]], List[str], List[str]]:
+    b_steps = 2 + (len(clean_steps) * int(hops_per_step)) + 2
+    r_limit = int(1.5 * b_steps)
+    within_bounds = (b_steps <= MAX_B_STEPS) and (r_limit <= MAX_R_LIMIT)
+    checkpoint_subchains: List[List[str]] = []
+    errors: List[str] = []
+    warnings: List[str] = []
+    if not within_bounds:
+        max_steps_per_chunk = max(1, (MAX_B_STEPS - 4) // max(1, int(hops_per_step)))
+        for idx in range(0, len(clean_steps), max_steps_per_chunk):
+            checkpoint_subchains.append(clean_steps[idx : idx + max_steps_per_chunk])
+        if auto_heal:
+            warnings.append(
+                f"Auto-partitioned {len(clean_steps)} steps into {len(checkpoint_subchains)} checkpointed sub-DAGs "
+                f"(05_Archives .bak snapshot between sub-DAGs) to stay within B_steps <= {MAX_B_STEPS}."
+            )
+            within_bounds = True
+        else:
+            errors.append(
+                f"Pregel budget exceeded: B_steps={b_steps} (max {MAX_B_STEPS}), R_limit={r_limit} (max {MAX_R_LIMIT})."
+            )
+    return b_steps, r_limit, within_bounds, checkpoint_subchains, errors, warnings
+
+
 def compile_skill_stack_dag(
     steps: Sequence[str],
     mutation_scope: str = "read_only",
@@ -655,27 +760,12 @@ def compile_skill_stack_dag(
     synergy_gate_bps: int = DEFAULT_SYNERGY_GATE_BPS,
 ) -> Dict[str, Any]:
     """Compile, topologically sort, and verify a 5-Wave Acyclic SkillStackPlan DAG."""
-    errors: List[str] = []
     warnings: List[str] = []
     clean_steps = [s.strip() for s in steps if s.strip()]
-
-    if not clean_steps:
-        errors.append("DAG contains zero skill steps.")
-    if mutation_scope not in MUTATION_SCOPES:
-        errors.append(f"Invalid mutation_scope '{mutation_scope}'.")
-
     c_val, a_val, p_val = trinity_mosaic
-    mosaic_ok = all(1 <= x <= 10 for x in (c_val, a_val, p_val)) and (
-        c_val + a_val + p_val <= 24
+    errors, mosaic_ok, missing = _validate_compile_inputs(
+        clean_steps, mutation_scope, trinity_mosaic
     )
-    if not mosaic_ok:
-        errors.append(
-            f"Trinity Mosaic {trinity_mosaic} violates 1<=C,A,P<=10 or C+A+P<=24 (canon:quarantine-alert)."
-        )
-
-    missing = [s for s in clean_steps if s not in GOVERNED_DAG_NODES]
-    if missing:
-        errors.append(f"Unknown skill IDs not in governed registry: {missing}")
 
     injected_adapters: List[str] = []
     if auto_heal and not missing and clean_steps:
@@ -684,14 +774,7 @@ def compile_skill_stack_dag(
         )
         warnings.extend(seam_warns)
     else:
-        for i in range(1, len(clean_steps)):
-            u, v = clean_steps[i - 1], clean_steps[i]
-            if u in GOVERNED_DAG_NODES and v in GOVERNED_DAG_NODES:
-                if not (
-                    set(GOVERNED_DAG_NODES[u]["emits"])
-                    & set(GOVERNED_DAG_NODES[v]["accepts"])
-                ):
-                    warnings.append(f"Contract seam warning: {u} -> {v}.")
+        warnings.extend(_seam_warnings(clean_steps))
 
     unique_nodes = list(dict.fromkeys(clean_steps))
     edges: List[Tuple[str, str]] = (
@@ -705,62 +788,24 @@ def compile_skill_stack_dag(
             f"Cycle detected in SkillStackPlan (canon:quarantine-alert): {cycle_nodes}"
         )
 
-    # Group into 5 Execution Waves with solo-operator WIP <= 3 enforcement
-    waves: Dict[int, Dict[str, List[str]]] = {
-        w: {"active": [], "waitlist_next_sprint": []} for w in range(1, 6)
-    }
-    for nid in (topo_order if is_acyclic else unique_nodes):
-        w_num = GOVERNED_DAG_NODES.get(nid, {}).get("wave", 3)
-        if len(waves[w_num]["active"]) < MAX_WIP_PER_WAVE:
-            waves[w_num]["active"].append(nid)
-        else:
-            waves[w_num]["waitlist_next_sprint"].append(nid)
-            warnings.append(
-                f"Wave {w_num} exceeds WIP <= {MAX_WIP_PER_WAVE}; queued '{nid}' to WAITLIST_NEXT_SPRINT."
-            )
+    waves, wave_warnings = _group_waves(topo_order if is_acyclic else unique_nodes)
+    warnings.extend(wave_warnings)
 
-    # AIPT GA-01 & Tier 1 HITL check
-    families = {
-        GOVERNED_DAG_NODES[s]["aipt_family"]
-        for s in clean_steps
-        if s in GOVERNED_DAG_NODES
-    }
-    requires_hitl = mutation_scope in {"external_write", "deploy"}
-    has_hitl_gate = any(s in HITL_GATE_SKILLS for s in clean_steps)
-    ga01_blocked = (
-        bool(families & {"AG", "MA"})
-        and (mutation_scope in {"external_write", "deploy"})
-        and not has_hitl_gate
+    hitl_errors, families, requires_hitl, has_hitl_gate, ga01_blocked = _hitl_check(
+        clean_steps, mutation_scope
     )
-    if ga01_blocked:
-        errors.append(
-            "GA-01 BLOCK: AG/MA external pipeline lacks GR/HITL gate (iso42001-safety-sentinel)."
-        )
-    elif requires_hitl and not has_hitl_gate:
-        errors.append(
-            f"Mutation scope '{mutation_scope}' requires Tier 1 HITL gate skill (iso42001-safety-sentinel)."
-        )
+    errors.extend(hitl_errors)
 
-    # Pregel bounded recursion invariant & checkpoint splitting
-    b_steps = 2 + (len(clean_steps) * int(hops_per_step)) + 2
-    r_limit = int(1.5 * b_steps)
-    within_bounds = (b_steps <= MAX_B_STEPS) and (r_limit <= MAX_R_LIMIT)
-    checkpoint_subchains: List[List[str]] = []
-    max_steps_per_chunk = max(1, (MAX_B_STEPS - 4) // max(1, int(hops_per_step)))
-
-    if not within_bounds:
-        for idx in range(0, len(clean_steps), max_steps_per_chunk):
-            checkpoint_subchains.append(clean_steps[idx : idx + max_steps_per_chunk])
-        if auto_heal:
-            warnings.append(
-                f"Auto-partitioned {len(clean_steps)} steps into {len(checkpoint_subchains)} checkpointed sub-DAGs "
-                f"(05_Archives .bak snapshot between sub-DAGs) to stay within B_steps <= {MAX_B_STEPS}."
-            )
-            within_bounds = True
-        else:
-            errors.append(
-                f"Pregel budget exceeded: B_steps={b_steps} (max {MAX_B_STEPS}), R_limit={r_limit} (max {MAX_R_LIMIT})."
-            )
+    (
+        b_steps,
+        r_limit,
+        within_bounds,
+        checkpoint_subchains,
+        pregel_errors,
+        pregel_warnings,
+    ) = _pregel_budget(clean_steps, hops_per_step, auto_heal)
+    errors.extend(pregel_errors)
+    warnings.extend(pregel_warnings)
 
     score = max(0, min(100, 100 - len(errors) * 25 - len(warnings) * 5))
     status = "PASS" if not errors else "FAIL"
