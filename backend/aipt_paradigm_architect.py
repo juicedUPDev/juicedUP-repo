@@ -25,21 +25,17 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 try:
     from backend.data.periodic_table_ai import (
-        CATALOG_METADATA,
         COMPLEXITY_ROWS,
         ELEMENTS_BY_SYMBOL,
         FUNCTIONAL_FAMILIES,
-        PERIODIC_TABLE_ELEMENTS,
         compute_catalog_sha256,
         compute_trinity_mosaic,
     )
 except ImportError:
     from data.periodic_table_ai import (  # type: ignore[no-redef]
-        CATALOG_METADATA,
         COMPLEXITY_ROWS,
         ELEMENTS_BY_SYMBOL,
         FUNCTIONAL_FAMILIES,
-        PERIODIC_TABLE_ELEMENTS,
         compute_catalog_sha256,
         compute_trinity_mosaic,
     )
@@ -542,6 +538,174 @@ def compile_acyclic_skill_stack_plan(
     return plan_payload
 
 
+def _normalize_elements(
+    elements: Sequence[str],
+    row_filter: Optional[int],
+    allowed_families: Any,
+) -> Tuple[List[str], List[str], List[str]]:
+    normalized: List[str] = []
+    unknown: List[str] = []
+    filtered_out: List[str] = []
+    for raw in elements:
+        sym = str(raw or "").strip().upper()
+        if not sym:
+            continue
+        el = ELEMENTS_BY_SYMBOL.get(sym)
+        if el is None:
+            if sym not in unknown:
+                unknown.append(sym)
+            continue
+        if row_filter is not None and el["row"] != row_filter:
+            filtered_out.append(sym)
+            continue
+        if allowed_families and el["family"] not in allowed_families:
+            filtered_out.append(sym)
+            continue
+        if sym not in normalized:
+            normalized.append(sym)
+    return normalized, unknown, filtered_out
+
+
+def _agent_guard_finding(
+    symbol_set: Any, tier_1_hitl: bool
+) -> Tuple[bool, List[Dict[str, str]]]:
+    if not ({"AG", "MA"} & symbol_set):
+        return False, []
+    missing: List[str] = []
+    if "GR" not in symbol_set:
+        missing.append("GR")
+    if "RT" not in symbol_set:
+        missing.append("RT")
+    if not tier_1_hitl:
+        missing.append("TIER_1_HITL")
+    if not missing:
+        return False, []
+    return True, [
+        {
+            "code": "GA01_UNGUARDED_AGENT_BLOCK",
+            "severity": "BLOCK",
+            "message": (
+                "GA-01 BLOCK: Autonomous Agent/Multi-Agent architecture (AG/MA) "
+                f"missing mandatory safeguards: {', '.join(missing)}."
+            ),
+        }
+    ]
+
+
+def _hh050_finding(
+    staged: List[Dict[str, Any]], hh050_cleared: bool
+) -> Tuple[bool, List[Dict[str, str]]]:
+    f_block_staged = [el["symbol"] for el in staged if el["requires_hh050"]]
+    if not f_block_staged or hh050_cleared:
+        return False, []
+    return True, [
+        {
+            "code": "HH050_F_BLOCK_LOCKED",
+            "severity": "BLOCK",
+            "message": (
+                f"GA-01 BLOCK: f-Block elements ({', '.join(f_block_staged)}) "
+                "require HH050 milestone clearance before execution."
+            ),
+        }
+    ]
+
+
+def _rag_finding(
+    symbol_set: Any, embedding_dimensions: int, rrf_k_constant: int
+) -> List[Dict[str, str]]:
+    if "RG" not in symbol_set:
+        return []
+    rag_gaps: List[str] = []
+    if "IN" not in symbol_set:
+        rag_gaps.append("Interpretability (IN)")
+    if "GR" not in symbol_set:
+        rag_gaps.append("Guardrails (GR)")
+    if int(embedding_dimensions) != DEFAULT_EMBEDDING_DIMENSIONS:
+        rag_gaps.append(
+            f"pgvector({DEFAULT_EMBEDDING_DIMENSIONS}) [got {embedding_dimensions}]"
+        )
+    if int(rrf_k_constant) != DEFAULT_RRF_K_CONSTANT:
+        rag_gaps.append(f"RRF k={DEFAULT_RRF_K_CONSTANT} [got {rrf_k_constant}]")
+    if not rag_gaps:
+        return []
+    return [
+        {
+            "code": "RAG_GROUNDING_WARN",
+            "severity": "WARN",
+            "message": (
+                "WARN: RAG (RG) architecture missing citation/hybrid retrieval locks: "
+                + ", ".join(rag_gaps)
+            ),
+        }
+    ]
+
+
+def _trinity_finding(
+    staged: List[Dict[str, Any]],
+) -> Tuple[Dict[str, Any], bool, bool, List[Dict[str, str]]]:
+    trinity = compute_trinity_mosaic(staged)
+    trinity_valid = (
+        1 <= trinity["C"] <= 10
+        and 1 <= trinity["A"] <= 10
+        and 1 <= trinity["P"] <= 10
+        and trinity["total"] <= 24
+    )
+    if trinity_valid:
+        return trinity, True, False, []
+    return (
+        trinity,
+        False,
+        True,
+        [
+            {
+                "code": "TRINITY_MOSAIC_OVERFLOW",
+                "severity": "BLOCK",
+                "message": f"Trinity Mosaic exceeded C+A+P<=24 bound: {trinity}",
+            }
+        ],
+    )
+
+
+def _active_bonds(staged: List[Dict[str, Any]], symbol_set: Any) -> List[str]:
+    active_bonds: List[str] = []
+    for el in staged:
+        for partner in el.get("bonds_with", []):
+            if partner in symbol_set:
+                pair = "-".join(sorted((el["symbol"], partner)))
+                if pair not in active_bonds:
+                    active_bonds.append(pair)
+    return active_bonds
+
+
+def _synergy_bps(
+    staged: List[Dict[str, Any]],
+    symbol_set: Any,
+    active_bonds: List[str],
+    synergy_gate_bps: int,
+) -> Tuple[int, bool, List[Dict[str, str]]]:
+    bond_bps = len(active_bonds) * 2_500
+    g4_bps = sum(4_500 for sym in ("GR", "RT", "IN") if sym in symbol_set)
+    row_span_bps = len({el["row"] for el in staged}) * 3_500
+    computed = 10_000 + bond_bps + g4_bps + row_span_bps
+    cleared = computed >= int(synergy_gate_bps)
+    if cleared:
+        return computed, True, []
+    return (
+        computed,
+        False,
+        [
+            {
+                "code": "SYNERGY_BELOW_B2B_GATE_BPS",
+                "severity": "WARN",
+                "message": (
+                    f"WARN: Computed stack synergy ({computed} bps) is below "
+                    f"synergy_gate_bps ({int(synergy_gate_bps)} bps) required for auto-drafting B2B proposals."
+                ),
+            }
+        ],
+    )
+
+
 def audit_aipt_architecture(
     elements: Sequence[str],
     *,
@@ -564,142 +728,29 @@ def audit_aipt_architecture(
         if tok.strip()
     }
 
-    normalized: List[str] = []
-    unknown: List[str] = []
-    filtered_out: List[str] = []
-
-    for raw in elements:
-        sym = str(raw or "").strip().upper()
-        if not sym:
-            continue
-        el = ELEMENTS_BY_SYMBOL.get(sym)
-        if el is None:
-            if sym not in unknown:
-                unknown.append(sym)
-            continue
-        if row_filter is not None and el["row"] != row_filter:
-            filtered_out.append(sym)
-            continue
-        if allowed_families and el["family"] not in allowed_families:
-            filtered_out.append(sym)
-            continue
-        if sym not in normalized:
-            normalized.append(sym)
+    normalized, unknown, filtered_out = _normalize_elements(
+        elements, row_filter, allowed_families
+    )
 
     staged = [ELEMENTS_BY_SYMBOL[s] for s in normalized]
     symbol_set = set(normalized)
 
     findings: List[Dict[str, str]] = []
-    ga01_blocked = False
-
-    # Rule 1: GA-01 BLOCK whenever AG or MA lacks GR + RT + TIER_1_HITL
-    has_agent_or_swarm = bool({"AG", "MA"} & symbol_set)
-    missing_agent_guards: List[str] = []
-    if has_agent_or_swarm:
-        if "GR" not in symbol_set:
-            missing_agent_guards.append("GR")
-        if "RT" not in symbol_set:
-            missing_agent_guards.append("RT")
-        if not tier_1_hitl:
-            missing_agent_guards.append("TIER_1_HITL")
-        if missing_agent_guards:
-            ga01_blocked = True
-            findings.append(
-                {
-                    "code": "GA01_UNGUARDED_AGENT_BLOCK",
-                    "severity": "BLOCK",
-                    "message": (
-                        "GA-01 BLOCK: Autonomous Agent/Multi-Agent architecture (AG/MA) "
-                        f"missing mandatory safeguards: {', '.join(missing_agent_guards)}."
-                    ),
-                }
-            )
-
-    # Rule 2: HH050 f-Block Prerequisite Gate
-    f_block_staged = [el["symbol"] for el in staged if el["requires_hh050"]]
-    if f_block_staged and not hh050_cleared:
-        ga01_blocked = True
-        findings.append(
-            {
-                "code": "HH050_F_BLOCK_LOCKED",
-                "severity": "BLOCK",
-                "message": (
-                    f"GA-01 BLOCK: f-Block elements ({', '.join(f_block_staged)}) "
-                    "require HH050 milestone clearance before execution."
-                ),
-            }
-        )
-
-    # Rule 3: RAG Interpretability & Hybrid RRF(768, k=60) Audit
-    if "RG" in symbol_set:
-        rag_gaps: List[str] = []
-        if "IN" not in symbol_set:
-            rag_gaps.append("Interpretability (IN)")
-        if "GR" not in symbol_set:
-            rag_gaps.append("Guardrails (GR)")
-        if int(embedding_dimensions) != DEFAULT_EMBEDDING_DIMENSIONS:
-            rag_gaps.append(
-                f"pgvector({DEFAULT_EMBEDDING_DIMENSIONS}) [got {embedding_dimensions}]"
-            )
-        if int(rrf_k_constant) != DEFAULT_RRF_K_CONSTANT:
-            rag_gaps.append(f"RRF k={DEFAULT_RRF_K_CONSTANT} [got {rrf_k_constant}]")
-        if rag_gaps:
-            findings.append(
-                {
-                    "code": "RAG_GROUNDING_WARN",
-                    "severity": "WARN",
-                    "message": (
-                        "WARN: RAG (RG) architecture missing citation/hybrid retrieval locks: "
-                        + ", ".join(rag_gaps)
-                    ),
-                }
-            )
-
-    # Rule 4: Trinity Mosaic Bounds (1 <= C, A, P <= 10; C + A + P <= 24)
-    trinity = compute_trinity_mosaic(staged)
-    trinity_valid = (
-        1 <= trinity["C"] <= 10
-        and 1 <= trinity["A"] <= 10
-        and 1 <= trinity["P"] <= 10
-        and trinity["total"] <= 24
+    blocked, found = _agent_guard_finding(symbol_set, tier_1_hitl)
+    ga01_blocked = blocked
+    findings.extend(found)
+    blocked, found = _hh050_finding(staged, hh050_cleared)
+    ga01_blocked = ga01_blocked or blocked
+    findings.extend(found)
+    findings.extend(_rag_finding(symbol_set, embedding_dimensions, rrf_k_constant))
+    trinity, trinity_valid, blocked, found = _trinity_finding(staged)
+    ga01_blocked = ga01_blocked or blocked
+    findings.extend(found)
+    active_bonds = _active_bonds(staged, symbol_set)
+    computed_synergy_bps, synergy_gate_cleared, found = _synergy_bps(
+        staged, symbol_set, active_bonds, synergy_gate_bps
     )
-    if not trinity_valid:
-        ga01_blocked = True
-        findings.append(
-            {
-                "code": "TRINITY_MOSAIC_OVERFLOW",
-                "severity": "BLOCK",
-                "message": f"Trinity Mosaic exceeded C+A+P<=24 bound: {trinity}",
-            }
-        )
-
-    # Compute deterministic compound synergy in integer basis points (_bps)
-    active_bonds: List[str] = []
-    for el in staged:
-        for partner in el.get("bonds_with", []):
-            if partner in symbol_set:
-                pair = "-".join(sorted((el["symbol"], partner)))
-                if pair not in active_bonds:
-                    active_bonds.append(pair)
-
-    base_bps = 10_000  # 1.00x baseline
-    bond_bps = len(active_bonds) * 2_500
-    g4_bps = sum(4_500 for s in ("GR", "RT", "IN") if s in symbol_set)
-    row_span_bps = len({el["row"] for el in staged}) * 3_500
-    computed_synergy_bps = base_bps + bond_bps + g4_bps + row_span_bps
-    synergy_gate_cleared = computed_synergy_bps >= int(synergy_gate_bps)
-
-    if not synergy_gate_cleared:
-        findings.append(
-            {
-                "code": "SYNERGY_BELOW_B2B_GATE_BPS",
-                "severity": "WARN",
-                "message": (
-                    f"WARN: Computed stack synergy ({computed_synergy_bps} bps) is below "
-                    f"synergy_gate_bps ({int(synergy_gate_bps)} bps) required for auto-drafting B2B proposals."
-                ),
-            }
-        )
+    findings.extend(found)
 
     plan = compile_acyclic_skill_stack_plan(
         normalized,

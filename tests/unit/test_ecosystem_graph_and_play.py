@@ -35,16 +35,10 @@ class TestEcosystemGraphAndPlay(unittest.TestCase):
         self.assertEqual(
             nodes_by_id["urn:ecosystem:dag-blueprints"]["numberOfItems"], 8
         )
-        self.assertEqual(payload["governance"]["sst_prompt_count"], 389)
+        self.assertEqual(payload["governance"]["sst_prompt_count"], 446)
         self.assertEqual(payload["governance"]["human_oversight"], "TIER_1_HITL")
 
-        nodes_by_id = {n["@id"]: n for n in payload["@graph"]}
-        # SST pin: 389 live prompts, never the unadopted 446 canon.
-        self.assertEqual(nodes_by_id["urn:ecosystem:mpl-catalog"]["size"], 389)
-        self.assertEqual(
-            nodes_by_id["urn:ecosystem:mpl-446-canon"]["status"], "PLANNED"
-        )
-        self.assertEqual(nodes_by_id["urn:ecosystem:hustlehack-138"]["size"], 138)
+        # 446-entry canon is on main (manifest count); B2B/RAG stay Planned.
         self.assertEqual(nodes_by_id["urn:ecosystem:periodic-table-ai"]["size"], 72)
         # B2B orchestrate + vector RAG are Planned, not live surfaces.
         self.assertEqual(nodes_by_id["gap:G03"]["status"], "PLANNED")

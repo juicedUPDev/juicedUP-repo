@@ -69,7 +69,9 @@ def test_tools_list_is_read_only():
 
 def test_prompt_count_matches_catalog():
     payload = _call("prompt_count").json()["result"]["structuredContent"]
-    assert payload["canonical_prompts"] == 389
+    # Manifest on main carries the 446-entry canon (not yet deployed;
+    # production still serves the earlier catalog).
+    assert payload["canonical_prompts"] == 446
     assert payload["read_only"] is True
 
 

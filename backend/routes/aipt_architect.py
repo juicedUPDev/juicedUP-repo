@@ -5,16 +5,16 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
-import os
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
 
 try:
-    from fastapi import APIRouter, Header, HTTPException, status
+    from fastapi import APIRouter, Header, HTTPException, Request, status
 except ImportError:  # pragma: no cover - minimal stdlib test environments
     APIRouter = None  # type: ignore[assignment]
     Header = None  # type: ignore[assignment]
+    Request = None  # type: ignore[assignment]
     HTTPException = Exception  # type: ignore[assignment]
     status = None  # type: ignore[assignment]
 
@@ -204,6 +204,17 @@ def handle_b2b_orchestration(
 
 
 if APIRouter is not None:
+    try:
+        from backend.routes.api_guards import (
+            enforce_rate_limit,
+            require_leads_admin,
+        )
+    except ImportError:
+        from routes.api_guards import (  # type: ignore[no-redef]
+            enforce_rate_limit,
+            require_leads_admin,
+        )
+
     aipt_router = APIRouter(prefix="/api/v1/aipt", tags=["aipt", "b2b-automation"])
 
     @aipt_router.get("/ecosystem-dag")
@@ -211,7 +222,10 @@ if APIRouter is not None:
         return handle_ecosystem_dag_metadata()
 
     @aipt_router.post("/audit")
-    async def post_aipt_audit(payload: AIPTAuditRequest) -> Dict[str, Any]:
+    async def post_aipt_audit(
+        payload: AIPTAuditRequest, request: Request
+    ) -> Dict[str, Any]:
+        enforce_rate_limit(request, "aipt-audit")
         return audit_aipt_architecture(
             payload.elements,
             architecture_payload=payload.architecture_payload,
@@ -226,7 +240,10 @@ if APIRouter is not None:
         )
 
     @aipt_router.post("/skill-stack-plan")
-    async def post_skill_stack_plan(payload: AIPTAuditRequest) -> Dict[str, Any]:
+    async def post_skill_stack_plan(
+        payload: AIPTAuditRequest, request: Request
+    ) -> Dict[str, Any]:
+        enforce_rate_limit(request, "aipt-skill-stack-plan")
         return compile_acyclic_skill_stack_plan(
             payload.elements,
             mutex_timeout_ms=payload.mutex_timeout_ms,
@@ -240,11 +257,21 @@ if APIRouter is not None:
     async def post_b2b_orchestrate(
         payload: B2BOrchestrateRequest,
         idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
+        x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+        authorization: Optional[str] = Header(default=None),
     ) -> Dict[str, Any]:
+        # Admin-only: lead scoring/orchestration over contact + org data.
+        require_leads_admin(x_api_key, authorization)
         return handle_b2b_orchestration(payload, idempotency_key=idempotency_key)
 
     @aipt_router.post("/ld01-underwrite")
-    async def post_ld01_underwrite(payload: LD01DealRequest) -> Dict[str, Any]:
+    async def post_ld01_underwrite(
+        payload: LD01DealRequest,
+        x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+        authorization: Optional[str] = Header(default=None),
+    ) -> Dict[str, Any]:
+        # Admin-only: deal underwriting is private business logic/data.
+        require_leads_admin(x_api_key, authorization)
         return underwrite_ld01_deal(
             buy_price_cents=payload.buy_price_cents,
             expected_sale_cents=payload.expected_sale_cents,
@@ -255,3 +282,6 @@ if APIRouter is not None:
 
 else:  # pragma: no cover
     aipt_router = None
+
+# Alias matching the `router` name app.py and sibling route modules use.
+router = aipt_router

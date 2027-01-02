@@ -8,7 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -19,6 +19,7 @@ try:
         compile_skill_stack_dag,
     )
     from backend.mpl_rag_vault import HybridRAGVaultIndex, scrub_zemt1
+    from backend.routes.api_guards import enforce_rate_limit
 except ImportError:
     from mpl_dag_orchestrator import (  # type: ignore[no-redef]
         GOVERNED_DAG_NODES,
@@ -26,6 +27,7 @@ except ImportError:
         compile_skill_stack_dag,
     )
     from mpl_rag_vault import HybridRAGVaultIndex, scrub_zemt1  # type: ignore[no-redef]
+    from routes.api_guards import enforce_rate_limit  # type: ignore[no-redef]
 
 router = APIRouter(prefix="/api/mpl", tags=["mpl-dag-rag-skills"])
 
@@ -110,8 +112,9 @@ async def mpl_engine_health() -> JSONResponse:
 
 
 @router.post("/rag/query")
-async def query_rag_vault(body: RAGQueryRequest) -> JSONResponse:
+async def query_rag_vault(body: RAGQueryRequest, request: Request) -> JSONResponse:
     """Run Hybrid 768-d Dense + BM25 Sparse Reciprocal Rank Fusion (`k=60, 0.70/0.30`)."""
+    enforce_rate_limit(request, "mpl-rag-query")
     result = _get_rag_index().query(
         query_text=body.query,
         category=body.category,
@@ -143,8 +146,11 @@ async def list_dag_blueprints() -> JSONResponse:
 
 
 @router.post("/dag/compile")
-async def compile_dag_endpoint(body: DAGCompileRequest) -> JSONResponse:
+async def compile_dag_endpoint(
+    body: DAGCompileRequest, request: Request
+) -> JSONResponse:
     """Compile, topologically sort, and verify a custom SkillStackPlan DAG."""
+    enforce_rate_limit(request, "mpl-dag-compile")
     verdict = compile_skill_stack_dag(
         steps=body.steps,
         mutation_scope=body.mutation_scope,
@@ -211,8 +217,11 @@ async def get_governed_skill(slug: str) -> JSONResponse:
 
 
 @router.post("/audit")
-async def audit_payload_and_rubric(body: GovernanceAuditRequest) -> JSONResponse:
+async def audit_payload_and_rubric(
+    body: GovernanceAuditRequest, request: Request
+) -> JSONResponse:
     """Audit a draft payload against ISO/IEC 42001 Safety Valve, ZEMT-1, and 7-Dimension Studio Rubric."""
+    enforce_rate_limit(request, "mpl-audit")
     redacted_text, redaction_count = scrub_zemt1(body.payload)
     safety_hit = bool(_SAFETY_VALVE_RE.search(body.payload))
     step_exhausted = body.steps > (33 - 7)
@@ -264,11 +273,11 @@ async def audit_payload_and_rubric(body: GovernanceAuditRequest) -> JSONResponse
 
 @router.get("/mcp-tools")
 async def list_fastmcp_tool_descriptors() -> JSONResponse:
-    """Return OAuth 2.1 scope-bound FastMCP tool descriptors with MCP ToolAnnotations."""
+    """Return read-only MCP tool descriptors (no auth enforced; OAuth is Planned)."""
     tools = [
         {
             "name": "mpl_rag_hybrid_search",
-            "oauth_scope": "mcp:tool:mpl_rag:read",
+            "planned_oauth_scope": "mcp:tool:mpl_rag:read",
             "description": (
                 "Search APPROVED_CANON MPL & SKILL.md chunks via Hybrid pgvector(768) + BM25 RRF."
             ),
@@ -281,7 +290,7 @@ async def list_fastmcp_tool_descriptors() -> JSONResponse:
         },
         {
             "name": "mpl_dag_compile_plan",
-            "oauth_scope": "mcp:tool:mpl_dag:compile",
+            "planned_oauth_scope": "mcp:tool:mpl_dag:compile",
             "description": (
                 "Compile & verify a 5-Wave Acyclic SkillStackPlan DAG with Kahn sort & Pregel bounds."
             ),
@@ -294,7 +303,7 @@ async def list_fastmcp_tool_descriptors() -> JSONResponse:
         },
         {
             "name": "mpl_skill_audit_zemt1",
-            "oauth_scope": "mcp:tool:mpl_skill:lint",
+            "planned_oauth_scope": "mcp:tool:mpl_skill:lint",
             "description": "Audit prompt or SKILL.md drafts against ISO/IEC 42001 Clause 8.2, EU AI Act Art. 50, and ZEMT-1.",
             "annotations": {
                 "readOnlyHint": True,
@@ -307,7 +316,16 @@ async def list_fastmcp_tool_descriptors() -> JSONResponse:
     return JSONResponse(
         content={
             "mcp_spec_version": "2025-11-25",
-            "oauth_version": "2.1-PKCE-S256",
+            "auth": {
+                "status": "Planned",
+                "enforced": False,
+                "note": (
+                    "No OAuth or other authentication is enforced on these "
+                    "descriptors today; planned_oauth_scope values are "
+                    "design intent only, not live scope-bound access."
+                ),
+                "planned_oauth_version": "2.1-PKCE-S256",
+            },
             "tools": tools,
         }
     )
