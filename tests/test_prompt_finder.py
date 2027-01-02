@@ -142,7 +142,7 @@ def test_index_wires_finder_no_account():
     assert 'id="finder-result"' in html
     assert 'src="prompt-finder.js"' in html
     assert "no account, no key" in html
-    assert "[Pending Update]" in html
+    assert "[Pending Update]" not in html
 
 
 def test_stalled_metrics_do_not_block_results():
