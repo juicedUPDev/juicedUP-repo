@@ -1,5 +1,6 @@
 // Grounded site actions for the ejesse.com agentic prototype.
-// Facts verified live 2026-12-21: /health healthy, prompt_count 389,
+// Catalog: 446 entries (395 prompts + 51 governed SKILL.md packages);
+// prompt_count/total_prompts below are legacy field names for entry count.
 // pricing $250 / $2,500 / $5,000 / $12,500 on https://ejesse.com/
 (function () {
   "use strict";
@@ -30,14 +31,14 @@
     }).filter(function (s) { return s.score > 0; })
       .sort(function (a, b) { return b.score - a.score; });
     if (!scored.length) {
-      return { ok: true, abstain: true, reason: "Generic-only request: no shard terms matched. Ask one clarifying question instead of guessing.", negated_clauses: negated, total_prompts: 389 };
+      return { ok: true, abstain: true, reason: "Generic-only request: no shard terms matched. Ask one clarifying question instead of guessing.", negated_clauses: negated, total_prompts: 446, total_entries: 446, prompt_entries: 395, skill_entries: 51 };
     }
     var top = scored[0];
     return {
       ok: true, abstain: false, shard: top.shard, shard_size: top.shard_size,
       matched_terms: top.matched_terms, negated_clauses: negated,
       runners_up: scored.slice(1, 3).map(function (s) { return s.shard; }),
-      total_prompts: 389, verified_canon: 91,
+      total_prompts: 446, total_entries: 446, prompt_entries: 395, skill_entries: 51, verified_canon: 91,
       search_url: "https://prompts.ejesse.com",
       note: "Shard routing only; no prompt ID or prompt text is claimed."
     };
@@ -45,7 +46,7 @@
 
   function getSiteState() {
     var base = {
-      ok: true, site: "https://ejesse.com", prompt_count: 389, verified_canon: 91,
+      ok: true, site: "https://ejesse.com", prompt_count: 446, entry_count: 446, prompt_entries: 395, skill_entries: 51, verified_canon: 91,
       cards: 138, contact: "jesse@ejesse.com",
       links: { cards: "https://ejesse.com/cards", prompts: "https://prompts.ejesse.com", hustle: "https://hustle.ejesse.com", docs: "https://ejesse.com/docs" }
     };
@@ -58,7 +59,7 @@
   var ACTIONS = {
     get_site_state: {
       effect: "read",
-      description: "Live ejesse.com state: health (best-effort), 389-prompt catalog, 91 verified canon, 138 cards, contact and links.",
+      description: "Live ejesse.com state: health (best-effort), 446-entry catalog (395 prompts + 51 skills), 91 verified canon, 138 cards, contact and links.",
       parameters: { type: "object", properties: {}, additionalProperties: false },
       handler: getSiteState
     },

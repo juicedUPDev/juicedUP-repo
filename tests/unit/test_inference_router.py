@@ -1,7 +1,7 @@
 """Inference Model port: TF-IDF router, /api/route, /studio page.
 
 The 10 labeled cases are the eval harness ported from the Space,
-re-grounded on the real 389-prompt catalog. Release bar for the wider
+re-grounded on the real 446-entry catalog (395 prompts + 51 skills). Release bar for the wider
 30-case JuiceBot suite stays 26/30 overall, 8/9 adversarial clean;
 this harness asserts top-1 at default weights for its 10 cases.
 """

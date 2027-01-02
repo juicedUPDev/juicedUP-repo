@@ -1,4 +1,5 @@
-"""Field-weighted TF-IDF intent router over the 389-prompt catalog.
+"""Field-weighted TF-IDF intent router over the 446-entry catalog
+(395 prompts + 51 governed SKILL.md packages; not 446 prompts).
 
 Ported from the ejesse.com Inference Model Space (Dec 15, 2026): synonym
 expansion, tunable title/description/ID weights, ranked results with

@@ -42,10 +42,13 @@ def test_health_and_favicon_endpoints():
     assert health.status_code == 200
     body = health.json()
     assert body["status"] == "healthy"
-    assert body["version"] == "2.4.0"
-    assert body["release_tag"] == "v2.4.0-governed-systems"
+    assert body["version"] == "2.5.0"
+    assert body["release_tag"] == "v2.5.0-446-entry-canon"
     assert body["last_known_good_tag"] == "last-known-good"
-    assert body["prompt_count"] == 446
+    assert body["prompt_count"] == 446  # legacy name, entry count
+    assert body["entry_count"] == 446
+    assert body["prompt_entries"] == 395
+    assert body["skill_entries"] == 51
 
     fav = client.get("/favicon.ico")
     assert fav.status_code == 200

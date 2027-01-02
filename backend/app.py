@@ -207,8 +207,8 @@ def _release_file_data(_mtime: int) -> Dict[str, Any]:
 
 def _load_release_metadata() -> Dict[str, Any]:
     data: Dict[str, Any] = {
-        "version": "2.4.0",
-        "tag": "v2.4.0-governed-systems",
+        "version": "2.5.0",
+        "tag": "v2.5.0-446-entry-canon",
         "last_known_good_tag": "last-known-good",
         "previous_working_vercel_sha": "1c2fd1d43125fff5c6af0c9a0ab5ebf709855e6b",
         "previous_working_vercel_tag": "last-working-vercel-2026-07-07",
@@ -245,12 +245,22 @@ def _load_catalog_overview_cached() -> Dict[str, Any]:
     sync = _load_json_dict(data_dir / "sync_state.json")
     prompts = manifest.get("prompts", [])
     sha = str(manifest.get("bundle_sha256", ""))
+    skill_entries = sum(
+        1
+        for p in prompts
+        if p.get("category") == "Skills" or str(p.get("id", "")).startswith("skill.")
+    )
+    entry_count = len(prompts) if prompts else 446
     return {
-        "prompt_count": len(prompts) if prompts else 389,
+        # Legacy name; entry count: 446 = 395 prompts + 51 skills.
+        "prompt_count": entry_count,
+        "entry_count": entry_count,
+        "prompt_entries": entry_count - (skill_entries or 51),
+        "skill_entries": skill_entries or 51,
         "variable_count": (
-            sum(len(p.get("variables", [])) for p in prompts) if prompts else 1339
+            sum(len(p.get("variables", [])) for p in prompts) if prompts else 1518
         ),
-        "eval_count": int(sync.get("eval_count", 1076)),
+        "eval_count": int(sync.get("eval_count", 1338)),
         "avg_quality_score": float(manifest.get("avg_quality_score", 100.0)),
         "catalog_status": manifest.get("catalog_status", "VERIFIED_LOCKED_CANON_100"),
         "bundle_sha256": sha,
@@ -1136,6 +1146,9 @@ async def health_check():
         "platform": release["platform"],
         "last_known_good_tag": release["last_known_good_tag"],
         "prompt_count": overview["prompt_count"],
+        "entry_count": overview["entry_count"],
+        "prompt_entries": overview["prompt_entries"],
+        "skill_entries": overview["skill_entries"],
         "bundle_sha256": overview["bundle_sha256"],
     }
 

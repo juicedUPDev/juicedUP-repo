@@ -1,12 +1,11 @@
 {
-  "version": "2.4.0",
-  "tag": "v2.4.0-governed-systems",
+  "version": "2.5.0",
+  "tag": "v2.5.0-446-entry-canon",
   "last_known_good_tag": "last-known-good",
   "previous_working_vercel_sha": "1c2fd1d43125fff5c6af0c9a0ab5ebf709855e6b",
   "previous_working_vercel_tag": "last-working-vercel-2026-07-07",
-  "updated_at": "2026-12-31T22:06:00Z",
-  "notes": "Governed-systems consolidation since 2.3.1, all merged and deployed to production 5d616bb (healthy, 389 prompts): CSP enforcing on /docs, /redoc, /static/agentic/* (#168); canvas deterministic SVG preview renderer, admin-only, publishable always false (#169); Sheets log outcome persistence + admin retry + idempotency (#170) \u2014 Sheets logging itself still NOT live, webhook HTTP 401, no row, pending Apps Script new-version redeploy; Learn tuning proposals report-only, human approval, applies nothing (#171); manual warm-lead nurture queue draft-only (#172); CubeUI durable operator snapshots in Neon, selection-restore only, not true rollback (#174); card-progress HMAC proof verification, strict canon ids, cap 15 unchanged (#175); public read-only MCP proof POST /mcp (#176, partial: no SSE/sessions/resources/prompts/auth). Canvas video/publish and Learn auto-tuning remain Planned. This 2.4.0 metadata ships in the consolidation PR; git tag v2.4.0-governed-systems to be created manually on its deployed commit.",
-  "render_deploy_id": "dep-dcrd16m8bjmc73b83pvg",
-  "git_sha": "5d616bb4008b831243af9bf8cad193cf45844742",
+  "updated_at": "2027-01-02T14:26:00Z",
+  "notes": "446-entry canon release: Master Prompt Library SST is 446 entries (395 prompts + 51 governed SKILL.md packages; 446 is the entry count, not a prompt count), live in production at a5bafec with ecosystem graph GET /api/graph.jsonld and /play. Counts/docs/process/MCP/graph reconciled to 446-entry semantics; legacy prompt_count/canonical_prompts fields keep their names and now carry explicit entry/prompt/skill breakdown fields. Planned, not live: direct Sheets lead logging (Apps Script webhook HTTP 401, no row landed), canvas video/publish (publishable always false), Learn auto-tuning (report/proposals only), full MCP surface (partial read-only proof; no SSE/sessions/resources/prompts/auth), Masterlist/XP proof issuance (HMAC verification only, no issuer), pgvector/RRF RAG (migration not run). Git tag v2.5.0-446-entry-canon to be created manually on its deployed commit.",
+  "git_sha": "a5bafec17a87ed71b06c777a9e9025c2f8b959cf",
   "smoke_verified": true
 }

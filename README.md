@@ -3,11 +3,11 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-blue.svg)](.python-version)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.128-009688.svg)](backend/app.py)
-[![Release v2.4.0](https://img.shields.io/badge/Version-2.4.0-informational.svg)](.release/current.json)
+[![Release v2.5.0](https://img.shields.io/badge/Version-2.5.0-informational.svg)](.release/current.json)
 
 Production FastAPI web portal and REST API for **[ejesse.com](https://ejesse.com)**, engineered and maintained by **Jesse Campbell** (renamed *LEROY* (originally scaffolded as *Maypo*) under `juicedUPDev/juicedUP-repo`).
 
-It serves the SHA-256-verified **Master Prompt Library** (389 canonical prompts, 1,339 governed variables, 1,076 offline evaluations) synchronized from [`hockhocking/master-prompt-library`](https://github.com/hockhocking/master-prompt-library), an interactive Prompt Studio modal, consultation intake endpoints, and an auth-gated Gemini streaming router.
+It serves the SHA-256-verified **Master Prompt Library** (446 entries (395 prompts + 51 governed SKILL.md packages), 1,518 governed variables, 1,338 offline evaluations; 446 is the entry count, not a prompt count) synchronized from [`hockhocking/master-prompt-library`](https://github.com/hockhocking/master-prompt-library), an interactive Prompt Studio modal, consultation intake endpoints, and an auth-gated Gemini streaming router.
 
 ---
 
@@ -56,7 +56,7 @@ Open `http://127.0.0.1:8000` (interactive UI) or `http://127.0.0.1:8000/docs` (O
 # 1. Inspect health & release provenance
 curl -s http://127.0.0.1:8000/health | jq .
 
-# 2. Search the 389-prompt canonical catalog
+# 2. Search the 446-entry canonical catalog (395 prompts + 51 skills)
 curl -s "http://127.0.0.1:8000/api/prompts/?q=architecture&limit=2" | jq .
 
 # 3. Render a governed template server-side
@@ -117,6 +117,7 @@ bandit -r backend/ src/ scripts/ -ll
 - [Lead Scoring Canon](docs/LEAD_SCORING.md)
 - [Configuration](docs/CONFIGURATION.md)
 - [CI Tests — why they were skipped](docs/CI_TESTS.md)
+- [Release Notes — 2.5.0 (2027-01-02)](docs/RELEASE_2027-01-02.md)
 - [Release Notes — 2026-12-28](docs/RELEASE_2026-12-28.md)
 - [HustleHack Mindmap](docs/HUSTLEHACK_MINDMAP.md)
 - [Inference Router Scaling](docs/inference-router-scaling.md)

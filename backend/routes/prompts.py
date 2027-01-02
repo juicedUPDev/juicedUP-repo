@@ -250,8 +250,13 @@ async def get_library_stats(response: Response) -> Dict[str, Any]:
 
     return JSONResponse(
         content={
+            # Legacy *_prompts keys count catalog entries: 446
+            # entries = 395 prompts + 51 governed SKILL.md packages.
             "total_prompts": len(prompts) + len(_CUSTOM_PROMPTS),
             "canonical_prompts": len(prompts),
+            "canonical_entries": len(prompts),
+            "prompt_entries": len(prompts) - skill_count,
+            "skill_entries": skill_count,
             "governed_skills": skill_count,
             "custom_prompts": len(_CUSTOM_PROMPTS),
             "total_variables": aggregates["total_variables"],
