@@ -13,12 +13,11 @@ for path in (str(repo_root), str(backend_path)):
     if path not in sys.path:
         sys.path.insert(0, path)
 
-from src.main import app as vercel_entrypoint_app  # noqa: E402
-
 from backend import app as backend_app_module  # noqa: E402
 from backend import config as backend_config  # noqa: E402
 from backend.app import app  # noqa: E402
 from backend.routes import v1  # noqa: E402
+from src.main import app as vercel_entrypoint_app  # noqa: E402
 
 client = TestClient(app)
 
