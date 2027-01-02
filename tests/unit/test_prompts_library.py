@@ -29,7 +29,10 @@ def test_prompts_stats_endpoint():
     assert response.status_code == 200
     assert "s-maxage=3600" in response.headers.get("cache-control", "")
     data = response.json()
-    assert data["canonical_prompts"] == 446
+    assert data["canonical_prompts"] == 446  # legacy name, entry count
+    assert data["canonical_entries"] == 446
+    assert data["prompt_entries"] == 395
+    assert data["skill_entries"] == 51
     assert data["total_variables"] == 1518
     assert data["total_evals"] == 1338
     assert data["avg_quality_score"] == 100.0
@@ -42,7 +45,7 @@ def test_prompts_list_search_and_filter():
     res_all = client.get("/api/prompts/?limit=10")
     assert res_all.status_code == 200
     body = res_all.json()
-    assert body["total"] >= 389
+    assert body["total"] >= 446
     assert len(body["prompts"]) == 10
     assert body["has_more"] is True
 

@@ -36,6 +36,14 @@ class TestEcosystemGraphAndPlay(unittest.TestCase):
             nodes_by_id["urn:ecosystem:dag-blueprints"]["numberOfItems"], 8
         )
         self.assertEqual(payload["governance"]["sst_prompt_count"], 446)
+        # 446 entries = 395 prompts + 51 governed SKILL.md packages.
+        self.assertEqual(payload["governance"]["sst_entry_count"], 446)
+        self.assertEqual(payload["governance"]["sst_prompt_entries"], 395)
+        self.assertEqual(payload["governance"]["sst_skill_entries"], 51)
+        mpl = nodes_by_id["urn:ecosystem:mpl-catalog"]
+        self.assertEqual(mpl["entryCount"], 446)
+        self.assertEqual(mpl["promptEntries"], 395)
+        self.assertEqual(mpl["skillEntries"], 51)
         self.assertEqual(payload["governance"]["human_oversight"], "TIER_1_HITL")
 
         # 446-entry canon is on main (manifest count); B2B/RAG stay Planned.

@@ -1,4 +1,5 @@
-"""Inference Model API: POST /api/route[/batch] over the 389-prompt catalog.
+"""Inference Model API: POST /api/route[/batch] over the 446-entry catalog
+(395 prompts + 51 governed SKILL.md packages; not 446 prompts).
 
 Deterministic TF-IDF routing (see backend/inference_router.py). No
 storage, no PII: the query is scored in memory and not logged.

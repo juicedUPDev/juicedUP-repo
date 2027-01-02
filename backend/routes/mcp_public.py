@@ -66,7 +66,7 @@ PROCESS_STATUS: Dict[str, Any] = {
         "enterprise alerts via Resend + IFTTT push",
         "nurture re-score, quarantine/human review, proposal draft loop",
         "inference router in public consult chat + Prompt Finder",
-        "389-prompt SST catalog search",
+        "446-entry SST catalog search (395 prompts + 51 governed SKILL.md packages)",
         "public read-only MCP endpoint proof (this endpoint, partial)",
     ],
     "planned": [
@@ -82,6 +82,8 @@ PROCESS_STATUS: Dict[str, Any] = {
         "HTTP 401, no row landed; not live)",
         "full MCP surface (SSE/sessions, resources, prompts, auth) "
         "beyond this read-only proof",
+        "pgvector/RRF RAG vault (migration not run; no vector store "
+        "wired in production)",
     ],
     "note": "Planned means not live in production; partial items are "
     "built in code but not wired end to end.",
@@ -109,7 +111,8 @@ def _tool(name: str, description: str, properties: Dict[str, Any]) -> Dict[str, 
 TOOLS: List[Dict[str, Any]] = [
     _tool(
         "prompt_search",
-        "Search the public 389-prompt SST catalog by keyword. Returns "
+        "Search the public 446-entry SST catalog (395 prompts + "
+        "51 governed SKILL.md packages; not 446 prompts) by keyword. Returns "
         "catalog summaries only (no template bodies). Read-only.",
         {
             "query": {"type": "string", "maxLength": 200},
@@ -123,7 +126,8 @@ TOOLS: List[Dict[str, Any]] = [
     ),
     _tool(
         "prompt_count",
-        "Count canonical prompts in the SST catalog, with category "
+        "Count canonical entries in the SST catalog (446 entries = "
+        "395 prompts + 51 governed SKILL.md packages), with category "
         "totals. Read-only.",
         {},
     ),
@@ -243,8 +247,19 @@ def _prompt_search(arguments: Dict[str, Any]) -> Dict[str, Any]:
 
 def _prompt_count() -> Dict[str, Any]:
     manifest = _load_manifest()
+    entries = manifest.get("prompts", [])
+    skill_entries = sum(
+        1
+        for p in entries
+        if p.get("category") == "Skills" or str(p.get("id", "")).startswith("skill.")
+    )
     return {
-        "canonical_prompts": len(manifest.get("prompts", [])),
+        # Legacy field name: value is the entry count (446), i.e.
+        # 395 prompts + 51 governed SKILL.md packages, not 446 prompts.
+        "canonical_prompts": len(entries),
+        "canonical_entries": len(entries),
+        "prompt_entries": len(entries) - skill_entries,
+        "skill_entries": skill_entries,
         "catalog_status": manifest.get("catalog_status", ""),
         "bundle_sha256": manifest.get("bundle_sha256", ""),
         "categories": _canonical_stats()["categories"],

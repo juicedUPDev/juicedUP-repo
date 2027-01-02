@@ -69,9 +69,11 @@ def test_tools_list_is_read_only():
 
 def test_prompt_count_matches_catalog():
     payload = _call("prompt_count").json()["result"]["structuredContent"]
-    # Manifest on main carries the 446-entry canon (not yet deployed;
-    # production still serves the earlier catalog).
-    assert payload["canonical_prompts"] == 446
+    # 446 entries = 395 prompts + 51 governed SKILL.md packages.
+    assert payload["canonical_prompts"] == 446  # legacy name, entries
+    assert payload["canonical_entries"] == 446
+    assert payload["prompt_entries"] == 395
+    assert payload["skill_entries"] == 51
     assert payload["read_only"] is True
 
 

@@ -54,14 +54,14 @@ section{margin-top:2.5rem}a{color:var(--brand)}
 <main>
 <nav><a href="/">ejesse.com</a><a href="/consult">Consult</a><a href="/hustlehack/resources">Resources</a><a href="/cards">HustleHack Cards</a><a href="/docs">API Docs</a></nav>
 <h1>How ejesse.com works</h1>
-<p class="lede">JuicedUP creates demand. HustleHack qualifies and educates. ejesse.com converts and governs. This page is split into <span class="badge live">Live</span> (verified in production) and <span class="badge planned">Planned</span> (not built yet), so planned work is never presented as fact — the same discipline as the 389-prompt SST.</p>
+<p class="lede">JuicedUP creates demand. HustleHack qualifies and educates. ejesse.com converts and governs. This page is split into <span class="badge live">Live</span> (verified in production) and <span class="badge planned">Planned</span> (not built yet), so planned work is never presented as fact — the same discipline as the 446-entry SST (395 prompts + 51 governed SKILL.md packages — 446 entries, not 446 prompts).</p>
 
 <section aria-labelledby="live-h">
 <h2 id="live-h"><span class="badge live">Live</span> The process today</h2>
 <div class="flow" role="img" aria-label="Live process flow: JuicedUP demand and HustleHack qualification feed lead intake at /consult, scoring, routing by band, the 4.50x proposal gate, zero-trust approval, alerts, and Neon storage.">
 <div class="node demand"><b>JuicedUP</b><small>creates demand</small></div><span class="arrow">→</span>
 <div class="node qualify"><b>HustleHack</b><small>qualifies + educates · 138 cards</small></div><span class="arrow">→</span>
-<div class="node convert"><b>Lead intake</b><small>/consult · 389 prompts</small></div><span class="arrow">→</span>
+<div class="node convert"><b>Lead intake</b><small>/consult · 446 entries (395 prompts + 51 skills)</small></div><span class="arrow">→</span>
 <div class="node convert"><b>Score lead</b><small>Fit + Intent + Velocity − Risk</small></div><span class="arrow">→</span>
 <div class="node convert"><b>Route by band</b><small>see table below</small></div>
 </div>
@@ -91,7 +91,7 @@ section{margin-top:2.5rem}a{color:var(--brand)}
 <p>An admin-only summary endpoint reads the Neon-backed lead records and returns <strong>counts only — no PII</strong>: last-24-hour and last-7-day volume by tier, route, and quarantine status, pending review and draft queues, recorded outcomes, and alert / Sheets-log delivery counts. It feeds the daily State of the Union.</p>
 <p>An automated enterprise proposal <em>draft</em> is allowed only when the value multiplier clears <strong>4.50x</strong>; below that, a human reviews and no draft is auto-generated. Eligible enterprise leads get a versioned, draft-only proposal record awaiting Juice's <strong>approve / revise / reject</strong> call — revise regenerates a new version, and approve only marks it approved to send. Drafting may be automated — sending never is: <strong>zero-trust approval</strong> is required for every outbound message, and Juice sends manually. Leads, scores, routes, drafts, and alert outcomes are stored durably in <strong>Neon Postgres</strong>.</p>
 
-<p><strong>Governed systems (release 2.4.0)</strong> are live in production: enforcing CSP on <code>/docs</code>, <code>/redoc</code>, and agentic pages; a deterministic canvas SVG preview renderer (admin-only, publishable always false — video/publish still Planned); Sheets-log outcome persistence with admin retry and idempotency (Sheets logging itself is still <strong>not live</strong> — webhook HTTP 401, no row landed); report-only Learn tuning proposals that apply nothing (auto-tuning still Planned); a manual warm-lead nurture queue with draft-only messages; CubeUI durable operator snapshots in Neon (selection-restore only, not true rollback); HMAC card-progress proof verification at the same capped points; and a public read-only MCP proof endpoint (<code>POST /mcp</code>, partial — no SSE/sessions, resources, prompts, or auth yet). Built in code, not live until merged and deployed: a JSON-LD ecosystem graph (<code>GET /api/graph.jsonld</code>, counts pinned to the 389-prompt SST, Planned pieces labeled Planned) and the CSP-nonce <code>/play</code> game, split from PR #173 — the 446-entry MPL canon itself remains a Tier 1 decision, not adopted.</p>
+<p><strong>446-entry canon (release 2.5.0)</strong> is live in production: the Master Prompt Library SST is 446 entries (395 prompts + 51 governed SKILL.md packages), with the JSON-LD ecosystem graph (<code>GET /api/graph.jsonld</code>) and CSP-nonce <code>/play</code> game. <strong>Governed systems (release 2.4.0)</strong> remain live: enforcing CSP on <code>/docs</code>, <code>/redoc</code>, and agentic pages; a deterministic canvas SVG preview renderer (admin-only, publishable always false — video/publish still Planned); Sheets-log outcome persistence with admin retry and idempotency (Sheets logging itself is still <strong>not live</strong> — webhook HTTP 401, no row landed); report-only Learn tuning proposals that apply nothing (auto-tuning still Planned); a manual warm-lead nurture queue with draft-only messages; CubeUI durable operator snapshots in Neon (selection-restore only, not true rollback); HMAC card-progress proof verification at the same capped points; and a public read-only MCP proof endpoint (<code>POST /mcp</code>, partial — no SSE/sessions, resources, prompts, or auth yet). Planned pieces stay labeled Planned below: direct Sheets lead logging (webhook HTTP 401, not live), canvas video/publish, Learn auto-tuning, full MCP surface (SSE/sessions, resources, prompts, auth), Masterlist/XP proof issuance, and pgvector RAG (migration not run).</p>
 <h3>Pricing</h3>
 <div class="grid">
 <div class="card"><h3>Consult</h3><p class="price">$250/hr</p><p>Architecture review and next-step plan.</p></div>
@@ -119,7 +119,7 @@ section{margin-top:2.5rem}a{color:var(--brand)}
 <ul>
 <li><a href="https://github.com/juicedUPDev/juicedUP-repo/blob/main/docs/PROCESS_DAG.md">docs/PROCESS_DAG.md</a> — Live/Planned DAG in the repo</li>
 <li><a href="/api/v1/lead-scoring/rules">GET /api/v1/lead-scoring/rules</a> — live gates: enterprise 100, warm 60, multiplier 4.5, outbound approval required</li>
-<li>Prompt SST: <code>backend/data/prompt_library_master_manifest.json</code> (SHA-256, 389 prompts)</li>
+<li>Prompt SST: <code>backend/data/prompt_library_master_manifest.json</code> (SHA-256, 446 entries: 395 prompts + 51 governed SKILL.md packages)</li>
 </ul>
 <p>Business? <a href="/consult">Request a consultation</a>. Builder? Start with <a href="/hustlehack/resources">HustleHack resources</a>.</p>
 </section>

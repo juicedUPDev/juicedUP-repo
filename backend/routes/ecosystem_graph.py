@@ -145,8 +145,17 @@ def build_unified_ecosystem_graph() -> Dict[str, Any]:
             "version": str(manifest.get("version", "")),
             "url": f"{CANONICAL_ORIGIN}/api/prompts/stats",
             "identifier": str(manifest.get("bundle_sha256", "")),
+            # size/entryCount count catalog entries: 446 entries =
+            # 395 prompts + 51 governed SKILL.md packages.
             "size": prompt_count,
+            "entryCount": prompt_count,
+            "promptEntries": prompt_count - skills_count,
+            "skillEntries": skills_count,
             "governedSkillsCount": skills_count,
+            "description": (
+                "446 entries (395 prompts + 51 governed SKILL.md "
+                "packages); entry count, not a prompt count."
+            ),
         },
         {
             "@id": "urn:ecosystem:hustlehack-138",
@@ -217,7 +226,11 @@ def build_unified_ecosystem_graph() -> Dict[str, Any]:
             "human_oversight": "TIER_1_HITL",
             "zero_trust_outbound_approval": True,
             "proposal_gate_multiplier": 4.5,
+            # Legacy key kept for compatibility; value is entries.
             "sst_prompt_count": prompt_count,
+            "sst_entry_count": prompt_count,
+            "sst_prompt_entries": prompt_count - skills_count,
+            "sst_skill_entries": skills_count,
             "bounded_recursion": {
                 "B_steps": 22,
                 "R_limit": 33,

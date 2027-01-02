@@ -13,11 +13,12 @@ for path in (str(repo_root), str(backend_path)):
     if path not in sys.path:
         sys.path.insert(0, path)
 
+from src.main import app as vercel_entrypoint_app  # noqa: E402
+
 from backend import app as backend_app_module  # noqa: E402
 from backend import config as backend_config  # noqa: E402
 from backend.app import app  # noqa: E402
 from backend.routes import v1  # noqa: E402
-from src.main import app as vercel_entrypoint_app  # noqa: E402
 
 client = TestClient(app)
 
@@ -42,10 +43,13 @@ def test_health_and_favicon_endpoints():
     assert health.status_code == 200
     body = health.json()
     assert body["status"] == "healthy"
-    assert body["version"] == "2.4.0"
-    assert body["release_tag"] == "v2.4.0-governed-systems"
+    assert body["version"] == "2.5.0"
+    assert body["release_tag"] == "v2.5.0-446-entry-canon"
     assert body["last_known_good_tag"] == "last-known-good"
-    assert body["prompt_count"] == 446
+    assert body["prompt_count"] == 446  # legacy name, entry count
+    assert body["entry_count"] == 446
+    assert body["prompt_entries"] == 395
+    assert body["skill_entries"] == 51
 
     fav = client.get("/favicon.ico")
     assert fav.status_code == 200

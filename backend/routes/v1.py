@@ -2454,7 +2454,8 @@ async def get_submission(submission_id: str):
     status_code=status.HTTP_200_OK,
     response_model=PromptListResponse,
     summary="List v1 reference prompts",
-    description="Retrieve v1 reference prompt summaries (use /api/prompts/ for full 389-prompt SST).",
+    description="Retrieve v1 reference prompt summaries; see /api/prompts/ "
+    "for the full 446-entry SST (395 prompts + 51 skills).",
 )
 async def list_prompts():
     """List v1 prompts."""

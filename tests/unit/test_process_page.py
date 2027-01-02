@@ -19,7 +19,7 @@ def test_process_page():
 def test_process_page_live_canon():
     response = client.get("/process")
     for token in (
-        "389 prompts",
+        "446 entries (395 prompts + 51 governed SKILL.md packages",
         "138 cards",
         "4.50x",
         "Zero-trust approval",
