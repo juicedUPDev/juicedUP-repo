@@ -244,6 +244,7 @@
         </div>
       </div>
 
+      <p class="section-sub"><strong>Demo / sandbox console:</strong> the sync, snapshot, and rollback controls below are public previews (dry-run / browser-local). They do not change production; production sync or rollback requires operator authorization. Element reactor names such as Carbon and Hydrogen are internal codenames, not public Google model names.</p>
       <!-- Front Hardware Control Bar (4 Safety-Guarded Console Triggers) -->
       <div class="hardware-bar" role="region" aria-label="Console Hardware Safety Controls">
         <button id="capture-airgap-btn" type="button" class="hw-switch hw-cyan">
@@ -253,7 +254,7 @@
 
         <button id="trilayer-sync-btn" type="button" class="hw-switch hw-emerald">
           <span class="hw-kicker mono">ONE-BUTTON MESH SYNC</span>
-          <span class="hw-title">Extract &amp; Sync HH / jU / ejesse.com</span>
+          <span class="hw-title">Demo: Extract &amp; Sync Preview HH / jU / ejesse.com</span>
         </button>
 
         <label class="hw-switch hw-magenta hh050-hw-label" for="hh050-clearance-toggle">
@@ -266,7 +267,7 @@
 
         <button id="open-rollback-btn" type="button" class="hw-switch hw-amber">
           <span class="hw-kicker mono">ROLLBACK · {{ release.last_known_good_tag }}</span>
-          <span class="hw-title">Rollback to Prior Version</span>
+          <span class="hw-title">Demo: Rollback Preview</span>
         </button>
       </div>
 
@@ -661,7 +662,7 @@
       </div>
       <div class="output-actions">
         <a href="/api/release" class="btn btn-sm">Release Ledger JSON</a>
-        <button id="strip-rollback-btn" type="button" class="btn btn-sm btn-warn">Rollback to Prior Version</button>
+        <button id="strip-rollback-btn" type="button" class="btn btn-sm btn-warn">Demo: Rollback Preview</button>
       </div>
     </section>
   </main>
@@ -729,6 +730,7 @@
         <a href="/cards">HustleHack Cards</a>
         <a href="/api/v1/console/state">Console JSON</a>
         <a href="/api/v1/mcp/periodic-table-ai">FastMCP API</a>
+        <a href="/consult">Consultation</a>
         <a href="/sitemap.xml">Sitemap</a>
       </div>
     </div>
