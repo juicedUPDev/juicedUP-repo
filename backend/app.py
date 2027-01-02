@@ -53,7 +53,7 @@ MAX_CSP_DIRECTIVE_BUCKETS = 64
 _CSP_VIOLATION_SUMMARY: Dict[str, int] = {}
 
 
-def _build_csp_policy(nonce: str, path: str = "") -> str:
+def _build_csp_policy(nonce: str, path: str = "", root_path: str = "") -> str:
     """Enforcing CSP, tailored per surface (no report-only exemptions).
 
     - Site pages: nonce + strict-dynamic scripts, nonced styles.
@@ -72,6 +72,16 @@ def _build_csp_policy(nonce: str, path: str = "") -> str:
       browser must be able to call it. That widening is scoped to this
       prefix only; scripts/styles/frames stay locked down.
     """
+    root = root_path.rstrip("/")
+    if root and path.startswith(root + "/"):
+        # Only strip a deployment prefix: a StaticFiles mount also
+        # sets root_path (e.g. /static), and stripping that would
+        # lose the agentic prefix this policy keys on.
+        remainder = path[len(root) :]
+        if remainder in {"/docs", "/redoc", "/docs/oauth2-redirect"} or (
+            remainder.startswith("/static/agentic/")
+        ):
+            path = remainder
     if path in {"/docs", "/redoc", "/docs/oauth2-redirect"}:
         return (
             "default-src 'self'; "
@@ -197,8 +207,8 @@ def _release_file_data(_mtime: int) -> Dict[str, Any]:
 
 def _load_release_metadata() -> Dict[str, Any]:
     data: Dict[str, Any] = {
-        "version": "2.3.1",
-        "tag": "v2.3.1-inference-router",
+        "version": "2.4.0",
+        "tag": "v2.4.0-governed-systems",
         "last_known_good_tag": "last-known-good",
         "previous_working_vercel_sha": "1c2fd1d43125fff5c6af0c9a0ab5ebf709855e6b",
         "previous_working_vercel_tag": "last-working-vercel-2026-07-07",
@@ -428,10 +438,11 @@ if _SHOW_DOCS:
     @app.get("/docs", include_in_schema=False)
     async def swagger_docs(request: Request) -> HTMLResponse:
         """Swagger UI with CSP nonce injected (see _build_csp_policy)."""
+        root = request.scope.get("root_path", "").rstrip("/")
         html = get_swagger_ui_html(
-            openapi_url="/openapi.json",
+            openapi_url=f"{root}/openapi.json",
             title=f"{app.title} - Swagger UI",
-            oauth2_redirect_url="/docs/oauth2-redirect",
+            oauth2_redirect_url=f"{root}/docs/oauth2-redirect",
         ).body.decode("utf-8")
         return HTMLResponse(_nonce_docs_html(html, request.state.csp_nonce))
 
@@ -443,8 +454,9 @@ if _SHOW_DOCS:
     @app.get("/redoc", include_in_schema=False)
     async def redoc_docs(request: Request) -> HTMLResponse:
         """ReDoc with CSP nonce injected (see _build_csp_policy)."""
+        root = request.scope.get("root_path", "").rstrip("/")
         html = get_redoc_html(
-            openapi_url="/openapi.json",
+            openapi_url=f"{root}/openapi.json",
             title=f"{app.title} - ReDoc",
         ).body.decode("utf-8")
         return HTMLResponse(_nonce_docs_html(html, request.state.csp_nonce))
@@ -508,7 +520,7 @@ async def apply_security_headers(request: Request, call_next):
     # and the static agentic bundle loads external scripts only.
     response.headers.setdefault(
         "Content-Security-Policy",
-        _build_csp_policy(nonce, request.url.path),
+        _build_csp_policy(nonce, request.url.path, request.scope.get("root_path", "")),
     )
 
     path = request.url.path
@@ -1065,6 +1077,12 @@ async def sitemap_xml():
         "    <priority>0.8</priority>\n"
         "  </url>\n"
         "  <url>\n"
+        f"    <loc>{CANONICAL_ORIGIN}/play</loc>\n"
+        f"    <lastmod>{home_lastmod}</lastmod>\n"
+        "    <changefreq>weekly</changefreq>\n"
+        "    <priority>0.7</priority>\n"
+        "  </url>\n"
+        "  <url>\n"
         f"    <loc>{CANONICAL_ORIGIN}/hustlehack/resources</loc>\n"
         f"    <lastmod>{cards_lastmod}</lastmod>\n"
         "    <changefreq>weekly</changefreq>\n"
@@ -1248,6 +1266,21 @@ try:
     app.include_router(ecosystem_graph_router)
 except ImportError as e:
     print(f"Warning: Could not import ecosystem_graph router: {e}")
+        from backend.routes.ecosystem_graph import router as ecosystem_graph_router
+    except ImportError:
+        from routes.ecosystem_graph import router as ecosystem_graph_router
+    app.include_router(ecosystem_graph_router)
+except ImportError as e:
+    print(f"Warning: Could not import ecosystem_graph router: {e}")
+
+try:
+    try:
+        from backend.routes.mcp_public import router as mcp_public_router
+    except ImportError:
+        from routes.mcp_public import router as mcp_public_router
+    app.include_router(mcp_public_router)
+except ImportError as e:
+    print(f"Warning: Could not import mcp_public router: {e}")
 
 
 if __name__ == "__main__":

@@ -19,11 +19,14 @@ from pydantic import BaseModel, Field, field_validator
 
 try:
     from backend import lead_store
+    from backend.admin_console import build_admin_console_summary
     from backend.canvas_bundle import build_render_bundle
     from backend.canvas_render import render_preview
+    from backend.card_progress_proof import verify_card_progress_proof
     from backend.config import FirestoreService
     from backend.lead_alerts import configured_channels, dispatch_alert
     from backend.lead_learn import build_learn_report, build_tuning_proposals
+    from backend.lead_nurture import apply_nurture_decision, build_nurture_queue
     from backend.lead_proposals import (
         apply_draft_decision,
         build_proposal_draft,
@@ -35,6 +38,7 @@ try:
         normalize_card_ids,
         score_lead,
         scoring_rules,
+        validate_card_ids,
     )
     from backend.lead_sheets_log import append_lead_to_sheet
     from backend.lead_sheets_log import idempotency_key as sheets_idempotency_key
@@ -42,11 +46,14 @@ try:
     from backend.lead_summary import build_lead_summary
 except ImportError:  # pragma: no cover - flat backend/ import layout
     import lead_store
+    from admin_console import build_admin_console_summary
     from canvas_bundle import build_render_bundle
     from canvas_render import render_preview
+    from card_progress_proof import verify_card_progress_proof
     from config import FirestoreService
     from lead_alerts import configured_channels, dispatch_alert
     from lead_learn import build_learn_report, build_tuning_proposals
+    from lead_nurture import apply_nurture_decision, build_nurture_queue
     from lead_proposals import (
         apply_draft_decision,
         build_proposal_draft,
@@ -58,6 +65,7 @@ except ImportError:  # pragma: no cover - flat backend/ import layout
         normalize_card_ids,
         score_lead,
         scoring_rules,
+        validate_card_ids,
     )
     from lead_sheets_log import append_lead_to_sheet
     from lead_sheets_log import idempotency_key as sheets_idempotency_key
@@ -157,6 +165,12 @@ class ConsultationRequest(BaseModel):
         max_length=138,
         description="Implemented HustleHack card ids, e.g. ['HH001', 'HH050']",
     )
+    card_progress_proof: Optional[str] = Field(
+        default=None,
+        max_length=200,
+        description="Optional HMAC proof of card progress (v1.<hex>); "
+        "verified server-side, earns no extra points",
+    )
 
     @field_validator("cards_implemented", mode="before")
     @classmethod
@@ -176,11 +190,16 @@ class ConsultationRequest(BaseModel):
 
     @field_validator("card_ids")
     @classmethod
-    def validate_card_ids(cls, value: List[str]) -> List[str]:
-        normalized = normalize_card_ids(value)
-        if len(normalized) != len({str(v).strip().upper() for v in value}):
-            raise ValueError("card_ids must be valid HH001-HH138 ids")
-        return normalized
+    def validate_card_ids_field(cls, value: List[str]) -> List[str]:
+        # Strict canon check: unknown or duplicate ids are a 422.
+        return validate_card_ids(value)
+
+    @field_validator("card_progress_proof", mode="before")
+    @classmethod
+    def normalize_blank_proof(cls, value: Any) -> Any:
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return None
+        return value
 
     @field_validator("contact_email")
     @classmethod
@@ -270,6 +289,8 @@ class ConsultationResponse(BaseModel):
     card_ids: List[str] = Field(default_factory=list)
     card_progress_points: int = 0
     card_progress_points_cap: int = 15
+    card_progress_verified: bool = False
+    card_progress_verification_status: str = "self_reported"
     proposal_draft_status: Optional[str] = None
     proposal_draft_version: Optional[int] = None
     review_decision: Optional[str] = None
@@ -418,6 +439,48 @@ class ProposalDraftResponse(BaseModel):
     proposal_draft: Dict[str, Any]
     proposal_draft_status: str
     proposal_draft_version: int
+    outbound_sent: bool = False
+    persisted_to: List[str] = Field(default_factory=list)
+
+
+NURTURE_DECISIONS = frozenset({"approve", "reject"})
+
+
+class NurtureDecisionRequest(BaseModel):
+    """Juice's call on a warm-lead nurture draft (admin-only).
+
+    ``approve`` only marks the draft ``approved_to_send`` --
+    nothing is sent outbound; Juice sends manually. ``reject``
+    closes the draft. Either removes the lead from the queue.
+    """
+
+    decision: str
+    note: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("decision")
+    @classmethod
+    def validate_decision(cls, value: str) -> str:
+        cleaned = (value or "").strip().lower()
+        if cleaned not in NURTURE_DECISIONS:
+            raise ValueError("decision must be one of: approve, reject")
+        return cleaned
+
+    @field_validator("note")
+    @classmethod
+    def validate_note(cls, value: Optional[str]) -> Optional[str]:
+        cleaned = (value or "").strip()
+        return cleaned or None
+
+
+class NurtureDecisionResponse(BaseModel):
+    """Nurture decision result; ``outbound_sent`` is always False."""
+
+    lead_id: str
+    nurture_status: str
+    nurture_decision: str
+    nurture_note: Optional[str] = None
+    nurture_decided_at: str
+    nurture_draft: Dict[str, Any]
     outbound_sent: bool = False
     persisted_to: List[str] = Field(default_factory=list)
 
@@ -594,6 +657,19 @@ def _prior_card_progress(priors: List[Dict[str, Any]]) -> Tuple[int, List[str]]:
     return best, normalize_card_ids(ids)
 
 
+def _prior_verified_card_progress(
+    priors: List[Dict[str, Any]],
+) -> Tuple[int, List[str]]:
+    """Progress covered by a verified claim on prior leads from this email."""
+    best = 0
+    ids: List[str] = []
+    for record in priors:
+        if record.get("card_progress_verified"):
+            best = max(best, int(record.get("cards_implemented") or 0))
+            ids.extend(record.get("card_ids") or [])
+    return best, normalize_card_ids(ids)
+
+
 def _score_consultation_lead(
     req: ConsultationRequest,
     prior_submissions_24h: int = 0,
@@ -602,6 +678,35 @@ def _score_consultation_lead(
 ) -> Dict[str, Any]:
     """Run the explainable lead-scoring router (see backend/lead_scoring.py)."""
     prior_cards, prior_ids = _prior_card_progress(priors or [])
+    effective_cards = max(req.cards_implemented, prior_cards)
+    effective_ids = normalize_card_ids([*req.card_ids, *prior_ids])
+    proof = verify_card_progress_proof(
+        req.contact_email,
+        req.card_ids,
+        req.cards_implemented,
+        req.card_progress_proof,
+    )
+    verified_cards, verified_ids = _prior_verified_card_progress(priors or [])
+    if proof["verified"]:
+        verified_cards = max(verified_cards, req.cards_implemented, len(req.card_ids))
+        verified_ids = normalize_card_ids([*verified_ids, *req.card_ids])
+    # Verified only while a verified claim covers the effective
+    # progress; a larger unverified claim on top demotes the label
+    # (points are capped the same either way).
+    effective = max(effective_cards, len(effective_ids))
+    verified = (
+        effective > 0
+        and verified_cards >= effective
+        and set(effective_ids).issubset(set(verified_ids))
+    )
+    if verified:
+        verification_status = "verified"
+    elif proof["status"] in ("invalid_proof", "not_configured"):
+        verification_status = proof["status"]
+    elif verified_cards or verified_ids:
+        verification_status = "partially_verified"
+    else:
+        verification_status = "self_reported"
     return score_lead(
         LeadSignals(
             query=req.query,
@@ -619,8 +724,10 @@ def _score_consultation_lead(
             prior_submissions_30d=prior_submissions_30d,
             estimated_value_usd=req.estimated_value_usd,
             estimated_delivery_cost_usd=req.estimated_delivery_cost_usd,
-            cards_implemented=max(req.cards_implemented, prior_cards),
-            card_ids=tuple(normalize_card_ids([*req.card_ids, *prior_ids])),
+            cards_implemented=effective_cards,
+            card_ids=tuple(effective_ids),
+            card_progress_verified=verified,
+            card_progress_verification_status=verification_status,
         )
     )
 
@@ -827,6 +934,13 @@ _PROPOSAL_KEYS = (
     "proposal_draft_version",
     "proposal_draft_updated_at",
 )
+_NURTURE_KEYS = (
+    "nurture_status",
+    "nurture_decision",
+    "nurture_note",
+    "nurture_decided_at",
+    "nurture_draft",
+)
 _SHEETS_LOG_KEYS = (
     "sheets_log_status",
     "sheets_log_error",
@@ -855,6 +969,7 @@ def _merge_consultation_copies(copies: List[Dict[str, Any]]) -> Dict[str, Any]:
     latest_review: Dict[str, Any] = {}
     latest_proposal: Dict[str, Any] = {}
     latest_sheets: Dict[str, Any] = {}
+    latest_nurture: Dict[str, Any] = {}
     for copy in copies:
         if not copy:
             continue
@@ -886,11 +1001,18 @@ def _merge_consultation_copies(copies: List[Dict[str, Any]]) -> Dict[str, Any]:
             latest_sheets.get("sheets_log_attempted_at") or ""
         ):
             latest_sheets = {key: copy[key] for key in _SHEETS_LOG_KEYS if key in copy}
+        # Newest nurture decision wins, so a stale undecided copy
+        # cannot re-queue a lead Juice already approved/rejected.
+        if str(copy.get("nurture_decided_at") or "") > str(
+            latest_nurture.get("nurture_decided_at") or ""
+        ):
+            latest_nurture = {key: copy[key] for key in _NURTURE_KEYS if key in copy}
     merged.update(terminal)
     merged.update(latest_outcome)
     merged.update(latest_review)
     merged.update(latest_proposal)
     merged.update(latest_sheets)
+    merged.update(latest_nurture)
     return merged
 
 
@@ -1809,6 +1931,37 @@ async def lead_scoring_summary(
 
 
 @v1_router.get(
+    "/admin/console-summary",
+    status_code=status.HTTP_200_OK,
+    summary="Admin console summary (admin, counts only, no PII)",
+    description=(
+        "Admin-only (LEADS_API_KEY, fail-closed): one counts-only "
+        "aggregate over the governed systems -- quarantine review, "
+        "manual nurture due, proposal drafts pending, Learn tuning "
+        "proposals pending, Sheets-log failed/queued, canvas gate "
+        "posture (publishable always false), and public MCP "
+        "read-only status. No PII; applies and sends nothing."
+    ),
+)
+async def admin_console_summary(
+    x_api_key: Optional[str] = Header(default=None),
+    authorization: Optional[str] = Header(default=None),
+):
+    """Juice's steering numbers in one read: counts, never PII."""
+    _require_leads_admin(x_api_key, authorization)
+    records = await asyncio.to_thread(_list_consultations, skip=0, limit=1000)
+    try:
+        from backend.routes.mcp_public import TOOLS as _mcp_tools
+    except ImportError:  # pragma: no cover - flat layout
+        from routes.mcp_public import TOOLS as _mcp_tools  # type: ignore
+    return build_admin_console_summary(
+        records,
+        generated_at=_utc_now_iso(),
+        mcp_tool_names=[tool["name"] for tool in _mcp_tools],
+    )
+
+
+@v1_router.get(
     "/lead-scoring/quarantine",
     status_code=status.HTTP_200_OK,
     summary="Quarantine human-review queue (admin)",
@@ -2069,6 +2222,123 @@ async def decide_proposal_draft(
         "proposal_draft": updated,
         "proposal_draft_status": updated["status"],
         "proposal_draft_version": updated["version"],
+        "outbound_sent": False,
+        "persisted_to": persisted,
+    }
+
+
+# Serializes nurture read-check-write so overlapping decisions
+# (double submit, two tabs) cannot both pass the undecided check.
+_NURTURE_DECISION_LOCK = threading.Lock()
+
+
+def _decide_nurture_sync(lead_id, decision, note, decided_at):
+    with _NURTURE_DECISION_LOCK:
+        record = _get_consultation_by_id(lead_id)
+        if record is None:
+            raise LookupError(lead_id)
+        # A newer brief from the same contact supersedes this draft,
+        # matching the queue's newest-per-email selection.
+        email = str(record.get("contact_email") or "").strip().lower()
+        if email:
+            for other in _merged_consultations(20000):
+                if other.get("id") == lead_id:
+                    continue
+                if str(other.get("contact_email") or "").strip().lower() != email:
+                    continue
+                if str(other.get("created_at") or "") > str(
+                    record.get("created_at") or ""
+                ):
+                    raise ValueError(
+                        "nurture draft superseded by a newer brief " "from this contact"
+                    )
+        fields = apply_nurture_decision(
+            record,
+            decision,
+            note,
+            decided_at,
+            datetime.now(timezone.utc),
+        )
+        persisted = _persist_lead_fields(record, fields)
+        return record, fields, persisted
+
+
+@v1_router.get(
+    "/lead-scoring/nurture-queue",
+    status_code=status.HTTP_200_OK,
+    summary="Manual nurture queue (admin, draft-only)",
+    description=(
+        "Admin-only (LEADS_API_KEY): warm 60-99 leads due manual "
+        "follow-up (48h after brief, no won/lost outcome, outside "
+        "quarantine, newest brief per email), each with a "
+        "draft-only message and suggested branch. Nothing is sent."
+    ),
+)
+async def list_nurture_queue(
+    limit: int = Query(50, ge=1, le=100, description="Max leads to return"),
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    authorization: Optional[str] = Header(default=None),
+):
+    """Warm leads awaiting Juice's manual nurture call."""
+    _require_leads_admin(x_api_key, authorization)
+    # Scan past the 1,000 newest: due leads are the oldest, so a
+    # newest-first truncation would hide exactly the due queue.
+    records = await asyncio.to_thread(_merged_consultations, 20000)
+    now = datetime.now(timezone.utc)
+    return build_nurture_queue(
+        records, now=now, generated_at=_utc_now_iso(), limit=limit
+    )
+
+
+@v1_router.post(
+    "/leads/{lead_id}/nurture-decision",
+    status_code=status.HTTP_200_OK,
+    response_model=NurtureDecisionResponse,
+    summary="Approve/reject nurture draft (admin, draft-only)",
+    description=(
+        "Admin-only (LEADS_API_KEY), zero-trust: approve only marks "
+        "the nurture draft approved_to_send for Juice to send "
+        "manually -- no outbound send happens here. Reject closes "
+        "it. Non-warm, not-yet-due, quarantined, outcome-decided, "
+        "or already-decided leads return 409."
+    ),
+)
+async def decide_nurture_draft(
+    lead_id: str,
+    request: NurtureDecisionRequest,
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    authorization: Optional[str] = Header(default=None),
+):
+    """Record Juice's approve/reject call on one nurture draft."""
+    _require_leads_admin(x_api_key, authorization)
+    if not lead_id.startswith("c_"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid lead ID format",
+        )
+    decided_at = _utc_now_iso()
+    try:
+        record, fields, persisted = await asyncio.to_thread(
+            _decide_nurture_sync,
+            lead_id,
+            request.decision,
+            request.note,
+            decided_at,
+        )
+    except LookupError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Lead '{lead_id}' not found",
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return {
+        "lead_id": lead_id,
+        "nurture_status": fields["nurture_status"],
+        "nurture_decision": fields["nurture_decision"],
+        "nurture_note": fields["nurture_note"],
+        "nurture_decided_at": fields["nurture_decided_at"],
+        "nurture_draft": fields["nurture_draft"],
         "outbound_sent": False,
         "persisted_to": persisted,
     }

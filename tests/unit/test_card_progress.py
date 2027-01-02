@@ -121,14 +121,9 @@ def test_intake_accepts_card_progress_and_caps_points():
 
 def test_intake_rejects_invalid_card_ids_and_counts():
     for bad in (["HH139"], ["HH000"], ["nope"], ["HH001", "HH001"]):
-        # Duplicates collapse in normalization but are not an error
-        # unless an id itself is invalid; only invalid ids 422.
+        # Unknown and duplicate ids both 422 (strict canon check).
         response = client.post("/api/v1/consultations", json=_payload(card_ids=bad))
-        if bad == ["HH001", "HH001"]:
-            assert response.status_code == 201
-            assert response.json()["card_ids"] == ["HH001"]
-        else:
-            assert response.status_code == 422
+        assert response.status_code == 422
     response = client.post(
         "/api/v1/consultations", json=_payload(cards_implemented=139)
     )

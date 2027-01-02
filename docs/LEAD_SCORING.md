@@ -67,13 +67,24 @@ Canon preserved exactly:
   unchanged.
 - **Card-progress signal (live in production):** intake
   accepts optional `cards_implemented` (0-138) and `card_ids`
-  (validated/deduped `HH001`-`HH138`, invalid ids 422). Effective
-  progress is the larger of the claimed count and distinct valid ids,
-  worth `intent.card_progress` 5 pts at 1+ cards, 10 at 5+, 15 at 15+,
-  hard-capped at 15. It is self-reported: no trust beyond the capped
-  points, and verified Masterlist/XP sync remains Planned. Best prior
-  progress (max count, union of ids) carries into email-matched
-  nurture re-scores, so progress reported once is not lost.
+  (strict canon check: unknown or duplicate `HH001`-`HH138` ids 422).
+  Effective progress is the larger of the claimed count and distinct
+  valid ids, worth `intent.card_progress` 5 pts at 1+ cards, 10 at
+  5+, 15 at 15+, hard-capped at 15. Best prior progress (max count,
+  union of ids) carries into email-matched nurture re-scores, so
+  progress reported once is not lost.
+- **Card-progress proof (partial, built in code):** intake also
+  accepts `card_progress_proof` (`v1.<hex>`), an HMAC-SHA256
+  signature over `email + card_ids + cards_implemented` under
+  `CARD_PROGRESS_PROOF_SECRET` (env name only; value never in repo
+  or chat). A valid signature sets `card_progress_verified: true`;
+  secret unset (`not_configured`), proof missing, or signature wrong
+  all fail closed to self-reported. Verified earns **no extra
+  points** -- same 15-pt cap -- and a larger unverified claim on top
+  of verified progress demotes the label to `partially_verified`.
+  The Masterlist/XP sync that would issue proofs is **not wired**:
+  no sheet sync is live, and until an issuer exists and the secret
+  is configured, nothing verifies in production.
 
 ## Calibration (measured against the shipped rules)
 
@@ -258,3 +269,35 @@ verifies the canon constants in `backend/lead_scoring.py`.
    Sheets-log delivery status counts. No PII (email, organization,
    query, notes, draft bodies) is included, so the daily State of
    the Union can quote it directly.
+8. **Manual nurture branches (built, partial):** warm 60-99 leads
+   become due for manual follow-up 48 hours after their brief when
+   no won/lost outcome is recorded and they are outside quarantine;
+   only the newest brief per contact email queues, so a nurture
+   re-score supersedes older records. Admin
+   `GET /api/v1/lead-scoring/nurture-queue` (`LEADS_API_KEY`) lists
+   due leads oldest-first, each with a deterministic draft-only
+   message and a suggested branch by score (`resource_nudge`
+   60-69, `resource_plus_checkin` 70-84, `consult_invite` 85-99).
+   `POST /api/v1/leads/{id}/nurture-decision` records Juice's
+   `approve` / `reject`: approve only marks the draft
+   `approved_to_send` (`outbound_sent` always false) -- no outbound
+   message is sent by this code; Juice sends manually. Either
+   decision removes the lead from the queue. Automated nurture
+   sending/sequencing remains Planned (not built).
+
+9. **Admin console summary (built in code, this PR):**
+   `GET /api/v1/admin/console-summary` (admin, `LEADS_API_KEY`,
+   fail-closed: 401 without the key, 503 until configured)
+   aggregates the governed systems in one counts-only read:
+   quarantine-review count, manual nurture due, proposal drafts
+   pending, Learn tuning proposals pending, Sheets-log
+   failed/queued/retryable counts, canvas gate posture
+   (`publishable` always false, video/publish Planned), and public
+   MCP read-only status/tool list, plus windows/outcomes/delivery
+   from the admin summary and concrete next actions for non-empty
+   queues. No PII is included; it applies and sends nothing.
+   Sheets logging itself remains not verified live (webhook HTTP
+   401, no row) -- the console reports `logging_verified_live:
+   false` until Juice confirms a row landed and sets
+   `SHEETS_LOGGING_VERIFIED_LIVE=true` in Render (a 2xx webhook
+   status alone does not prove a row was appended).

@@ -43,4 +43,4 @@ def test_sitemap_lists_process():
     response = client.get("/sitemap.xml")
     assert response.status_code == 200
     assert "https://ejesse.com/process</loc>" in response.text
-    assert response.text.count("<loc>") == 12
+    assert response.text.count("<loc>") == 13  # + /play (graph/play split)

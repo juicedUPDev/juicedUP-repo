@@ -100,3 +100,22 @@ If Vercel blocks or pauses deployments (`HTTP 402 Deployment Paused`), traffic c
    python3 scripts/verify_live.py https://ejesse.com
    ```
 3. To revert DNS back to Vercel after unblocking, restore `@` `A 76.76.21.21` and `www` `CNAME cname.vercel-dns.com`.
+
+---
+
+## 7. CubeUI Console Snapshots (Selection-Restore Only)
+
+Operator Air-Gap snapshots (`POST /api/v1/console/snapshots/admin`,
+`GET /api/v1/console/snapshots/admin`,
+`POST /api/v1/console/snapshots/admin/{id}/restore-selection`, all
+guarded by the separate `ROLLBACK_API_KEY`) persist in Neon Postgres
+(`console_snapshots` table) when `DATABASE_URL` is configured, so they
+survive restarts/redeploys; without it they fall back to process memory
+and are labeled `storage: memory`, `durable: false`. Retention is the
+newest 16 operator snapshots.
+
+A snapshot records a console selection (reactor, allotrope, staged
+elements, bundle hashes). Restoring one replays that selection only
+(`true_rollback: false`) — it does not roll back synced card data,
+shared state, or hosting. True release rollback remains Layer 2
+(sections 3–5 above) with its dry-run preview and explicit target.

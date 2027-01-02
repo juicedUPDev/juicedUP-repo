@@ -298,6 +298,29 @@ def _confidence(with_n: int, without_n: int, effect: float) -> str:
     return "low"
 
 
+# Synthetic reconciliation events and capped signals: score_floor is
+# not a tunable weight, and capped rules may never be proposed past
+# their cap (guardrails promise caps are not proposed for change).
+_NON_TUNABLE_RULES = frozenset({"risk.score_floor"})
+_RULE_CAPS = {
+    "intent.card_progress": 15,
+    "velocity.signals_24h": 15,
+    "velocity.repeat_brief": 15,
+    "fit.enterprise_scale": 15,
+    "fit.company_size": 15,
+    "intent.timeline": 15,
+    "intent.estimated_value": 15,
+    "intent.detailed_brief": 10,
+}
+
+
+def _has_scoring_evidence(record) -> bool:
+    breakdown = record.get("score_breakdown")
+    return isinstance(breakdown, list) and any(
+        isinstance(event, dict) and event.get("rule_id") for event in breakdown
+    )
+
+
 def _rule_stats(decided):
     rules = {}
     for record in decided:
@@ -309,7 +332,7 @@ def _rule_stats(decided):
             if not isinstance(event, dict):
                 continue
             rule_id = str(event.get("rule_id") or "")
-            if not rule_id or rule_id in seen:
+            if not rule_id or rule_id in seen or rule_id in _NON_TUNABLE_RULES:
                 continue
             seen.add(rule_id)
             entry = rules.setdefault(
@@ -325,12 +348,17 @@ def _rule_stats(decided):
     return rules
 
 
-def _proposed_points(current, effect):
+def _proposed_points(current, effect, rule_id=""):
     if current >= 0:
         delta = MAX_DELTA_POINTS if effect > 0 else -MAX_DELTA_POINTS
-        return max(0.0, current + delta)
-    delta = -MAX_DELTA_POINTS if effect < 0 else MAX_DELTA_POINTS
-    return min(0.0, current + delta)
+        proposed = max(0.0, current + delta)
+    else:
+        delta = -MAX_DELTA_POINTS if effect < 0 else MAX_DELTA_POINTS
+        proposed = min(0.0, current + delta)
+    cap = _RULE_CAPS.get(rule_id)
+    if cap is not None:
+        proposed = min(proposed, float(cap))
+    return proposed
 
 
 def _proposal_for_rule(rule_id, entry, decided_n, total_won):
@@ -344,7 +372,9 @@ def _proposal_for_rule(rule_id, entry, decided_n, total_won):
     if abs(effect) < MIN_EFFECT:
         return None
     current = round(entry["points_sum"] / with_n, 2)
-    proposed = _proposed_points(current, effect)
+    proposed = _proposed_points(current, effect, rule_id)
+    if round(proposed - current, 2) == 0:
+        return None
     return {
         "id": f"tune:{rule_id}",
         "rule_id": rule_id,
@@ -381,7 +411,13 @@ def build_tuning_proposals(
     4.50x) and caps are never proposed for change.
     """
     rows = [r for r in records if isinstance(r, dict)]
-    decided = [r for r in rows if r.get("outcome_status") in ("won", "lost")]
+    # Records without scoring evidence (e.g. unscored seeds) cannot
+    # establish a rule was absent, so they enter neither group.
+    decided = [
+        r
+        for r in rows
+        if r.get("outcome_status") in ("won", "lost") and _has_scoring_evidence(r)
+    ]
     rules = _rule_stats(decided)
     total_won = sum(1 for r in decided if r.get("outcome_status") == "won")
     proposals = [

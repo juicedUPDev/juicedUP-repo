@@ -28,11 +28,13 @@ MULTIPLIER_GATE = 4.50
 # returns; at this many priors inside 24h it reads as spam velocity.
 QUARANTINE_SPAM_PRIORS_24H = 3
 # HustleHack card progress: 138-card canon (HH001-HH138). Progress is
-# self-reported at intake, so its contribution is hard-capped -- it can
-# nudge a warm lead, never buy the enterprise track on its own. Verified
-# progress (Masterlist/XP sync) remains Planned; nothing here trusts the
-# claim beyond the capped points.
+# self-reported at intake unless an HMAC proof verifies it (see
+# backend/card_progress_proof.py), so its contribution is hard-capped
+# either way -- it can nudge a warm lead, never buy the enterprise
+# track on its own. Verified is a trust label, not extra points, and
+# the Masterlist/XP sync that would issue proofs remains Planned.
 CARD_COUNT = 138
+CANON_CARD_IDS = frozenset(f"HH{i:03d}" for i in range(1, CARD_COUNT + 1))
 CARD_PROGRESS_POINTS_CAP = 15
 _CARD_ID_RE = re.compile(r"^HH(\d{3})$")
 
@@ -143,6 +145,10 @@ class LeadSignals:
     # progress reported once carries into nurture re-scores.
     cards_implemented: int = 0
     card_ids: Tuple[str, ...] = ()
+    # Server-determined only (proof verification at intake); a client
+    # can never set these directly.
+    card_progress_verified: bool = False
+    card_progress_verification_status: str = "self_reported"
     estimated_value_usd: Optional[float] = None
     estimated_delivery_cost_usd: Optional[float] = None
 
@@ -183,6 +189,26 @@ def normalize_card_ids(raw: Optional[Iterable[Any]]) -> List[str]:
     return sorted(valid)
 
 
+def validate_card_ids(raw: Optional[Iterable[Any]]) -> List[str]:
+    """Strict canon validation: sorted ids, unknown/duplicate rejected.
+
+    Unlike normalize_card_ids (lenient, for merging stored records),
+    intake uses this so a claim naming a non-canon or repeated card
+    is a 422, not silently cleaned up.
+    """
+    seen = set()
+    for item in raw or ():
+        if not isinstance(item, str):
+            raise ValueError("card_ids must be valid HH001-HH138 ids")
+        card_id = item.strip().upper()
+        if card_id not in CANON_CARD_IDS:
+            raise ValueError("card_ids must be valid HH001-HH138 ids")
+        if card_id in seen:
+            raise ValueError("card_ids must not contain duplicates")
+        seen.add(card_id)
+    return sorted(seen)
+
+
 def card_progress(signals: LeadSignals) -> Dict[str, Any]:
     """Effective card progress and its capped scoring contribution.
 
@@ -199,12 +225,17 @@ def card_progress(signals: LeadSignals) -> Dict[str, Any]:
         if effective >= 15
         else 10 if effective >= 5 else 5 if effective >= 1 else 0
     )
+    verified = bool(signals.card_progress_verified) and effective > 0
     return {
         "cards_implemented": effective,
         "card_ids": card_ids,
         "card_progress_points": points,
         "card_progress_points_cap": CARD_PROGRESS_POINTS_CAP,
-        "self_reported": True,
+        "self_reported": not verified,
+        "card_progress_verified": verified,
+        "card_progress_verification_status": (
+            "verified" if verified else signals.card_progress_verification_status
+        ),
     }
 
 
@@ -491,8 +522,9 @@ def score_lead(signals: LeadSignals) -> Dict[str, Any]:
         "intent",
         progress["card_progress_points"],
         f"HustleHack card progress: {progress['cards_implemented']} "
-        f"card(s) implemented (self-reported, capped at "
-        f"{CARD_PROGRESS_POINTS_CAP} pts)",
+        f"card(s) implemented ("
+        f"{'verified' if progress['card_progress_verified'] else 'self-reported'}"
+        f", capped at {CARD_PROGRESS_POINTS_CAP} pts)",
     )
 
     raw_total = breakdown.total
@@ -564,6 +596,10 @@ def score_lead(signals: LeadSignals) -> Dict[str, Any]:
         "card_ids": progress["card_ids"],
         "card_progress_points": progress["card_progress_points"],
         "card_progress_points_cap": progress["card_progress_points_cap"],
+        "card_progress_verified": progress["card_progress_verified"],
+        "card_progress_verification_status": progress[
+            "card_progress_verification_status"
+        ],
     }
 
 
@@ -616,13 +652,22 @@ def scoring_rules() -> Dict[str, Any]:
             "nothing is sent outbound, Juice sends manually",
         },
         "card_progress": {
-            "intake_fields": ["cards_implemented", "card_ids"],
-            "card_ids": "HH001-HH138, validated and deduped",
+            "intake_fields": [
+                "cards_implemented",
+                "card_ids",
+                "card_progress_proof",
+            ],
+            "card_ids": "HH001-HH138 canon; unknown or duplicate ids " "rejected (422)",
             "points": "5 at 1+ cards, 10 at 5+, 15 at 15+",
             "points_cap": CARD_PROGRESS_POINTS_CAP,
-            "trust": "self-reported; capped points only, verified "
-            "Masterlist/XP sync remains Planned",
-            "nurture": "best prior progress carries into email-matched " "re-scores",
+            "trust": "self-reported unless card_progress_proof is a "
+            "valid HMAC signature (CARD_PROGRESS_PROOF_SECRET) over "
+            "email + card_ids + count; unverified when the secret is "
+            "unset. Verified earns no extra points; the Masterlist/XP "
+            "sync that would issue proofs remains Planned",
+            "nurture": "best prior progress carries into email-matched "
+            "re-scores; verified only while the effective progress is "
+            "covered by a verified claim",
         },
         "quarantine": {
             "tier": "quarantine",

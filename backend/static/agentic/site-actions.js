@@ -49,7 +49,7 @@
       cards: 138, contact: "jesse@ejesse.com",
       links: { cards: "https://ejesse.com/cards", prompts: "https://prompts.ejesse.com", hustle: "https://hustle.ejesse.com", docs: "https://ejesse.com/docs" }
     };
-    // Live health is best-effort: CORS on ejesse.com is [Pending Update].
+    // Live health is best-effort: CORS on ejesse.com is not yet enabled for this.
     return fetch("https://ejesse.com/health").then(function (r) { return r.json(); })
       .then(function (h) { base.health = h; base.health_source = "live fetch"; return base; })
       .catch(function () { base.health = "unverified from this origin (CORS)"; base.health_source = "fallback facts verified 2026-12-21"; return base; });
